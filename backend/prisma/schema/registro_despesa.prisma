@@ -1,0 +1,21 @@
+model Registro_Despesa {
+    id                 String            @id @default(uuid())
+    loja               Loja              @relation(fields: [lojaId], references: [id])
+    lojaId             String            @unique
+    categoriaDespesa   Categoria_Despesa @relation(fields: [categoriaDespesaId], references: [id])
+    categoriaDespesaId String            @unique
+    tipoDespesa        Tipo_Despesa      @relation(fields: [tipoDespesaId], references: [id])
+    tipoDespesaId      String
+    valor              Float             @default(0)
+    data               DateTime          @default(now())
+    descricao          String?
+    usuario            User              @relation(fields: [userId], references: [id])
+    userId             String            @unique
+    createdAt          DateTime          @default(now())
+    updatedAt          DateTime          @updatedAt
+
+    tipoPagamento   Tipo_Pagamento @relation(fields: [tipoPagamentoId], references: [id])
+    tipoPagamentoId String
+
+    @@map("registros_despesas")
+}

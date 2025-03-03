@@ -1,0 +1,12 @@
+model Tipo_Capacidade {
+    id        String   @id @default(uuid())
+    descricao String
+    codigo    String   @unique
+    ativo     Boolean  @default(true)
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
+
+    capacidades Capacidade[]
+
+    @@map("tipos_capacidades")
+}

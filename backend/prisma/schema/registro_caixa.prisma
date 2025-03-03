@@ -1,0 +1,18 @@
+model Registro_Caixa {
+    id                   String              @id @default(uuid())
+    loja                 Loja                @relation(fields: [lojaId], references: [id])
+    lojaId               String              @unique
+    categoriaPagamento   Categoria_Pagamento @relation(fields: [categoriaPagamentoId], references: [id])
+    categoriaPagamentoId String
+    tipoPagamento        Tipo_Pagamento      @relation(fields: [tipoPagamentoId], references: [id])
+    tipoPagamentoId      String
+    valor                Float               @default(0)
+    data                 DateTime            @default(now())
+    descricao            String?
+    usuario              User?               @relation(fields: [userId], references: [id])
+    userId               String?             @unique
+    createdAt            DateTime            @default(now())
+    updatedAt            DateTime            @updatedAt
+
+    @@map("registros_caixas")
+}

@@ -1,0 +1,14 @@
+model Ponto_Extra {
+    id            String   @id @default(uuid())
+    nome          String?  @default("")
+    ativo         Boolean  @default(true)
+    colaboradores User[]
+    createdAt     DateTime @default(now())
+    updatedAt     DateTime @updatedAt
+
+    loja Loja[]
+
+    @@map("pontos_extras")
+}
+
+// Compare this snippet from backend/prisma/schema/usuario.prisma:

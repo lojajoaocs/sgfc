@@ -1,0 +1,22 @@
+enum modoPagamento {
+    CARTAO_CREDITO
+    CARTAO_DEBITO
+    DINHEIRO
+    CHEQUE
+    BOLETO
+    CARTAO_ALIMENTACAO
+    PIX
+}
+
+model Categoria_Pagamento {
+    id        String        @id @default(uuid())
+    descricao modoPagamento
+    ativo     Boolean       @default(true)
+    createdAt DateTime      @default(now())
+    updatedAt DateTime      @updatedAt
+
+    tipoPagamento Tipo_Pagamento?
+    registroCaixa Registro_Caixa[]
+
+    @@map("categorias_pagamentos")
+}

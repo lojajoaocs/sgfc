@@ -1,0 +1,18 @@
+model Funcao {
+    id          String   @id @default(uuid())
+    nome        String   @unique
+    codigo      String?  @unique
+    nivelAcesso String?
+    ativo       Boolean  @default(true)
+    createdAt   DateTime @default(now())
+    updatedAt   DateTime @updatedAt
+
+    users User[]
+
+    /**
+     * userId String @unique
+     * user   User   @relation(fields: [userId], references: [id])
+     */
+
+    @@map("funcoes")
+}

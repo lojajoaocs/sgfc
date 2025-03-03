@@ -1,0 +1,14 @@
+model Capacidade {
+    id             String           @id @default(uuid())
+    descricao      String
+    codigo         String           @unique
+    tipoCapacidade Tipo_Capacidade? @relation(fields: [tipoCapacidadeId], references: [id])
+    ativo          Boolean          @default(true)
+    createdAt      DateTime         @default(now())
+    updatedAt      DateTime         @updatedAt
+
+    tipoCapacidadeId String @unique
+    user             User[]
+
+    @@map("capacidades")
+}

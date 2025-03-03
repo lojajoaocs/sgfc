@@ -1,0 +1,29 @@
+enum Regiao {
+    Norte
+    Nordeste
+    Centro_Oeste
+    Sudeste
+    Sul
+}
+
+model Loja {
+    id            String         @id @default(uuid())
+    codigo        String         @unique
+    nome          String?        @default("")
+    endereco      String?        @default("")
+    cidade        String?        @default("")
+    estado        String?        @default("")
+    regiao        Regiao?
+    pontoExtra    Ponto_Extra[]
+    vendaDireta   Venda_Direta[]
+    colaboradores User[]
+    ativo         Boolean        @default(true)
+    createdAt     DateTime       @default(now())
+    updatedAt     DateTime       @default(now()) @updatedAt
+
+    registrosCaixa  Registro_Caixa?
+    meta            Meta[]
+    registroDespesa Registro_Despesa?
+
+    @@map(name: "lojas")
+}

@@ -1,0 +1,12 @@
+model Venda_Direta {
+    id            String   @id @default(uuid())
+    nome          String?  @default("")
+    ativo         Boolean  @default(true)
+    colaboradores User[]
+    createdAt     DateTime @default(now())
+    updatedAt     DateTime @updatedAt
+
+    loja Loja[]
+
+    @@map("vendas_diretas")
+}
