@@ -14,16 +14,16 @@ model Loja {
     cidade        String?        @default("")
     estado        String?        @default("")
     regiao        Regiao?
-    pontoExtra    Ponto_Extra[]
-    vendaDireta   Venda_Direta[]
+    ponto_extra   Ponto_Extra[]
+    venda_direta  Venda_Direta[]
     colaboradores User[]
     ativo         Boolean        @default(true)
-    createdAt     DateTime       @default(now())
-    updatedAt     DateTime       @default(now()) @updatedAt
+    created_at    DateTime       @default(now())
+    updated_at    DateTime       @default(now()) @updatedAt
 
-    registrosCaixa  Registro_Caixa?
-    meta            Meta[]
-    registroDespesa Registro_Despesa?
+    registrosCaixas   Registro_Caixa?
+    metas             Meta[]
+    registrosDespesas Registro_Despesa?
 
     @@map(name: "lojas")
 }

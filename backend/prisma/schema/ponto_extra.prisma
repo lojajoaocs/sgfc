@@ -3,10 +3,10 @@ model Ponto_Extra {
     nome          String?  @default("")
     ativo         Boolean  @default(true)
     colaboradores User[]
-    createdAt     DateTime @default(now())
-    updatedAt     DateTime @updatedAt
+    created_at    DateTime @default(now())
+    updated_at    DateTime @updatedAt
 
-    loja Loja[]
+    lojas Loja[]
 
     @@map("pontos_extras")
 }

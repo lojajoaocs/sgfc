@@ -1,13 +1,13 @@
 model Categoria_Despesa {
-    id        String   @id @default(uuid())
-    nome      String   @unique
-    ativo     Boolean  @default(true)
-    createdAt DateTime @default(now())
-    updatedAt DateTime @updatedAt
+    id         String   @id @default(uuid())
+    nome       String   @unique
+    ativo      Boolean  @default(true)
+    created_at DateTime @default(now())
+    updated_at DateTime @updatedAt
 
-    registroDespesa Registro_Despesa?
+    registrosDespesas Registro_Despesa?
 
-    tipoDespesa Tipo_Despesa?
+    tiposDespesas Tipo_Despesa?
 
     @@map("categorias_despesas")
 }

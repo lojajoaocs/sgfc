@@ -1,12 +1,12 @@
 model Campanha {
-    id          String   @id @default(uuid())
-    nome        String   @unique
-    descricao   String
-    dataInicial DateTime @default(now())
-    dataFinal   DateTime @default(now())
-    ativo       Boolean  @default(true)
-    createdAt   DateTime @default(now())
-    updatedAt   DateTime @updatedAt
+    id           String   @id @default(uuid())
+    nome         String   @unique
+    descricao    String
+    data_inicial DateTime @default(now())
+    data_final   DateTime @default(now())
+    ativo        Boolean  @default(true)
+    created_at   DateTime @default(now())
+    updated_at   DateTime @updatedAt
 
     @@map("campanhas")
 }

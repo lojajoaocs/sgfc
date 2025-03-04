@@ -1,19 +1,19 @@
 model Meta {
-    id          String   @id @default(uuid())
-    nome        String   @unique
-    ativo       Boolean  @default(true)
-    descricao   String?
-    valor       Float
-    mes         Int      @default(dbgenerated("EXTRACT(MONTH FROM CURRENT_DATE)"))
-    ano         Int      @default(dbgenerated("EXTRACT(YEAR FROM CURRENT_DATE)"))
-    loja        Loja     @relation(fields: [lojaId], references: [id])
-    lojaId      String   @unique
-    dataInicial DateTime @default(now())
-    dataFinal   DateTime @default(now())
-    createdAt   DateTime @default(now())
-    updatedAt   DateTime @updatedAt
+    id           String   @id @default(uuid())
+    nome         String   @unique
+    ativo        Boolean  @default(true)
+    descricao    String?
+    valor        Float
+    mes          Int      @default(dbgenerated("EXTRACT(MONTH FROM CURRENT_DATE)"))
+    ano          Int      @default(dbgenerated("EXTRACT(YEAR FROM CURRENT_DATE)"))
+    loja         Loja     @relation(fields: [loja_id], references: [id])
+    loja_id      String
+    data_inicial DateTime @default(now())
+    data_final   DateTime @default(now())
+    created_at   DateTime @default(now())
+    updated_at   DateTime @updatedAt
 
-    metaIndividual Meta_Individual?
+    metasIndividuais Meta_Individual?
 
     @@map("metas")
 }

@@ -23,6 +23,8 @@
   },
   "homepage": "https://github.com/CarlosBCIII/SistemaGFC#readme",
   "dependencies": {
+    "@prisma/client": "^6.4.1",
+    "@prisma/extension-accelerate": "^1.2.2",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "crypto-js": "^4.2.0",

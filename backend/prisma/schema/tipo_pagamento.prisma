@@ -1,14 +1,14 @@
 model Tipo_Pagamento {
-    id                   String               @id @default(uuid())
-    nome                 String               @unique
-    categoriaPagamento   Categoria_Pagamento? @relation(fields: [categoriaPagamentoId], references: [id])
-    categoriaPagamentoId String               @unique
-    ativo                Boolean              @default(true)
-    createdAt            DateTime             @default(now())
-    updatedAt            DateTime             @updatedAt
+    id                     String               @id @default(uuid())
+    nome                   String               @unique
+    categoria_pagamento    Categoria_Pagamento? @relation(fields: [categoria_pagamento_id], references: [id])
+    categoria_pagamento_id String               @unique
+    ativo                  Boolean              @default(true)
+    created_at             DateTime             @default(now())
+    updated_at             DateTime             @updatedAt
 
-    registroCaixa   Registro_Caixa[]
-    registroDespesa Registro_Despesa[]
+    registrosCaixas   Registro_Caixa[]
+    registrosDespesas Registro_Despesa[]
 
     @@map("tipos_pagamentos")
 }

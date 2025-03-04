@@ -4,6 +4,11 @@ import session from "express-session";
 import passport from "passport";
 import cookieParser from "cookie-parser";
 import cors from "cors";
+//import prisma from "./db/db.js";
+import { PrismaClient } from "@prisma/client";
+import { withAccelerate } from '@prisma/extension-accelerate'
+
+const prisma = new PrismaClient().$extends(withAccelerate())
 
 dotenv.config();
 
@@ -30,7 +35,37 @@ app.get('/', (req,res)=>{
        res.send('Redirecionamento logout');
   });
 
+async function main () {
+try {
+    const capacidades = await prisma.capacidade.create({
+        data: {
+            descricao:'Administrador',
+            codigo:'ADMIN',
+            tipo_capacidade_id:'06b94bd4-2822-4a24-88b6-2135d8530012'
+
+        },
+    });
+    
+} catch (error) {
+    console.log('Erro ao criar capacidade', error);
+    
+}
+    
+    /* const capacidades = await prisma.campanha.create({
+        data: {
+            nome: 'Teste',
+            descricao:'teteste',
+            data_inicial:'2023-01-01',
+            data_final:'2023-01-01',
+        },
+    }); */
+    //console.log(capacidades);
+}
+main()
+
+  
 app.listen(PORT, () =>{
-    console.log(`Server Listen on port ${PORT}`);
+    console.log(`Server Listen on port a ${PORT}`);
+    console.log('TESTE')
     //connectMongoDB();
 });

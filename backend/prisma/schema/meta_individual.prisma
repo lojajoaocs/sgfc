@@ -1,15 +1,15 @@
 model Meta_Individual {
-    id             String   @id @default(uuid())
-    meta           Meta?    @relation(fields: [metaId], references: [id])
-    metaId         String   @unique
-    colaborador    User     @relation(fields: [colaboradorId], references: [id])
-    colaboradorId  String   @unique
-    valorMeta      Float    @default(0)
-    valorRealizado Float    @default(0)
-    dataInicial    DateTime @default(now())
-    dataFinal      DateTime @default(now())
-    createdAt      DateTime @default(now())
-    updatedAt      DateTime @updatedAt
+    id              String   @id @default(uuid())
+    meta            Meta?    @relation(fields: [metaId], references: [id])
+    metaId          String   @unique
+    colaborador     User     @relation(fields: [colaborador_id], references: [id])
+    colaborador_id  String   @unique
+    valor_meta      Float    @default(0)
+    valor_realizado Float    @default(0)
+    data_inicial    DateTime @default(now())
+    data_final      DateTime @default(now())
+    created_at      DateTime @default(now())
+    updated_at      DateTime @updatedAt
 
     @@map("metas_individuais")
 }

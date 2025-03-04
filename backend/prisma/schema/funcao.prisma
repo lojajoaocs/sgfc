@@ -1,13 +1,13 @@
 model Funcao {
-    id          String   @id @default(uuid())
-    nome        String   @unique
-    codigo      String?  @unique
-    nivelAcesso String?
-    ativo       Boolean  @default(true)
-    createdAt   DateTime @default(now())
-    updatedAt   DateTime @updatedAt
+    id           String   @id @default(uuid())
+    nome         String   @unique
+    codigo       String?  @unique
+    nivel_acesso String?
+    ativo        Boolean  @default(true)
+    created_at   DateTime @default(now())
+    updated_at   DateTime @updatedAt
 
-    users User[]
+    colaboradores User[]
 
     /**
      * userId String @unique
