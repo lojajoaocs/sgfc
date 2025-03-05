@@ -14,8 +14,8 @@ model Registro_Despesa {
     created_at           DateTime          @default(now())
     updated_at           DateTime          @updatedAt
 
-    tiposPagamentos   Tipo_Pagamento @relation(fields: [tipo_pagamento_id], references: [id])
-    tipo_pagamento_id String
+    categoriaPagamentos    Categoria_Pagamento @relation(fields: [categoria_pagamento_id], references: [id])
+    categoria_pagamento_id String
 
     @@map("registros_despesas")
 }

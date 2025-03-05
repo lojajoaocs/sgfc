@@ -1,0 +1,55 @@
+import express from 'express';
+import passport from 'passport';
+import { registerUser } from '../../controller/user.controller.js';
+import prisma from '../../db/db.js';
+import { generateToken } from '../../middleware/auth.js';
+
+const router = express.Router();
+
+router.get('/',(req,res) => {
+    res.send('<a href="/api/ma/auth/microsoft">Authenticate with Microsoft</a>');
+});
+
+router.get('/auth/microsoft', passport.authenticate('microsoft'));
+  
+router.get('/auth/microsoft/callback', passport.authenticate('microsoft',{
+    //successRedirect:"/protected",
+    failureRedirect:"/failure",
+}),
+    async (req, res) => {
+        let userReturn;
+        try {
+            const email = req.user.emails[0].value;
+            const user = await prisma.user.findUnique({
+                where:{
+                    email:email,
+                },
+              }).finally(async () => await prisma.$disconnect());
+        
+            if(!user){
+              userReturn = await registerUser(req,res);
+              req.user = userReturn
+            }else{
+              req.user.id = user.id;
+            }
+        
+            const token = generateToken(req.user.id);
+            res.cookie('jwt', token, {
+              httpOnly: true,
+              secure: process.env.NODE_ENV === 'production',
+            });
+
+            res.status(200).json({token});
+        
+        } catch (error) {
+            console.log('Erro no callback do Microsoft',error);
+            //next(error);
+        };
+    }
+);
+
+router.get('/api/ma/failure', (req,res)=>{
+   res.send('Something wrong happen', res);
+});
+
+export default router;

@@ -1,14 +1,23 @@
-model Tipo_Pagamento {
-    id                     String               @id @default(uuid())
-    nome                   String               @unique
-    categoria_pagamento    Categoria_Pagamento? @relation(fields: [categoria_pagamento_id], references: [id])
-    categoria_pagamento_id String               @unique
-    ativo                  Boolean              @default(true)
-    created_at             DateTime             @default(now())
-    updated_at             DateTime             @updatedAt
+enum tipoPagamento {
+    CARTAO_CREDITO
+    CARTAO_DEBITO
+    DINHEIRO
+    CHEQUE
+    BOLETO
+    CARTAO_ALIMENTACAO
+    PIX
+}
 
-    registrosCaixas   Registro_Caixa[]
-    registrosDespesas Registro_Despesa[]
+model Tipo_Pagamento {
+    id         String         @id @default(uuid())
+    descricao  String?
+    tipo       tipoPagamento?
+    ativo      Boolean        @default(true)
+    created_at DateTime       @default(now())
+    updated_at DateTime       @updatedAt
+
+    categoriasPagamentos Categoria_Pagamento[]
+    registrosCaixas      Registro_Caixa[]
 
     @@map("tipos_pagamentos")
 }

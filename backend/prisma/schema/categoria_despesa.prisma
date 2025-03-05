@@ -1,13 +1,13 @@
 model Categoria_Despesa {
-    id         String   @id @default(uuid())
-    nome       String   @unique
-    ativo      Boolean  @default(true)
-    created_at DateTime @default(now())
-    updated_at DateTime @updatedAt
+    id              String        @id @default(uuid())
+    nome            String        @unique
+    tipo_despesa    Tipo_Despesa? @relation(fields: [tipo_despesa_id], references: [id])
+    tipo_despesa_id String        @unique
+    ativo           Boolean       @default(true)
+    created_at      DateTime      @default(now())
+    updated_at      DateTime      @updatedAt
 
     registrosDespesas Registro_Despesa?
-
-    tiposDespesas Tipo_Despesa?
 
     @@map("categorias_despesas")
 }
