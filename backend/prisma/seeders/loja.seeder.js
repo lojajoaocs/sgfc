@@ -1,3 +1,4 @@
+import { Regiao } from "@prisma/client";
 import prisma from "../../db/db.js";
 
 export default async function lojaSeed() {
@@ -16,20 +17,17 @@ export default async function lojaSeed() {
                 {
                     nome: "Loja Exemplo 1",
                     codigo: "LOJA1",
-                    regiao: "Sul",
-                    colaboradores: users,
+                    regiao: Regiao.Sul,
                 },
                 {
                     nome: "Loja Exemplo 2",
                     codigo: "LOJA2",
-                    regiao: "norte",
-                    colaboradores: [users[0]],
+                    regiao: Regiao.Norte,
                 },
                 {
                     nome: "Loja Exemplo 3",
                     codigo: "LOJA3",
-                    regiao: "Sul",
-                    colaboradores: [users[0],users[2]],
+                    regiao: Regiao.Sul,
                 },
            
         ]

@@ -8,43 +8,66 @@ import lojaSeed from "./loja.seeder.js";
 
 async function seed() {
 
-  const tipoCapacidade = tipoCapacidadeSeed();
-  if (tipoCapacidade) {
-    console.log("tipoCapacidade seeding completed successfully.");
-    //(async () => await prisma.$disconnect());
-  } else {
-    console.log("Tipo Capacidade seeding failed.");
+  try {
+    const tipoCapacidade = await tipoCapacidadeSeed();
+    if (tipoCapacidade) {
+      console.log("tipoCapacidade seeding completed successfully.");
+      //(async () => await prisma.$disconnect());
+    } 
+  } catch (error) {
+    console.log("tipoCapacidade seeding failed.");
   }
-
-  const capacidade = capacidadeSeed();
-  if (capacidade) {
-    console.log("Capacidade seeding completed successfully.");
-    //(async () => await prisma.$disconnect());
-  } else {
-    console.log("Caoacidade seeding failed.");
+ 
+  try {
+    const capacidade = await capacidadeSeed();
+    if (capacidade) {
+      console.log("Capacidade seeding completed successfully.");
+    }
+    
+  } catch (error) {
+    console.log("Capacidade seeding failed.");
   }
-
-  const funcao = funcaoSeed();
+ 
+  try {
+    const funcao = await funcaoSeed();
   if (funcao) {
     console.log("funcao seeding completed successfully.");
     //(async () => await prisma.$disconnect());
-  } else {
-    console.log("Funcao seeding failed.");
+  } 
+    
+  } catch (error) {
+    console.log("funcao seeding failed.");
   }
   
-  const user = userSeed();
+  try {
+    const user = await userSeed();
   if (user) {
     console.log("User seeding completed successfully.");
     //(async () => await prisma.$disconnect());
-  } else {
-    console.log("User seeding failed.");
+  } 
+  } catch (error) {
+    console.log("User seeding failed.");    
   }
-
-  const loja = lojaSeed();
-  if (loja) {
-    console.log("Loja seeding completed successfully.");
-    //(async () => await prisma.$disconnect());
-  } else {
+  
+  try {
+    const loja = await lojaSeed();
+    if (loja) {
+      console.log("Loja seeding completed successfully.");
+      //(async () => await prisma.$disconnect());
+    }
+    
+  } catch (error) {
+    console.log("Loja seeding failed.");
+    
+  }
+ 
+  try {
+    const lojaFunc = await lojaFuncionarioSeed();
+    if (lojaFunc) {
+      console.log("Loja seeding completed successfully.");
+      //(async () => await prisma.$disconnect());
+    } 
+  } catch (error) {
     console.log("Loja seeding failed.");
   }
 

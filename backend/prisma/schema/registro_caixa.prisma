@@ -1,15 +1,15 @@
 model Registro_Caixa {
     id                     String              @id @default(uuid())
-    loja                   Loja                @relation(fields: [loja_id], references: [id])
+    loja                   Loja                @relation(fields: [loja_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
     loja_id                String              @unique
-    categoriasPagamentos   Categoria_Pagamento @relation(fields: [categoria_pagamento_id], references: [id])
+    categoriasPagamentos   Categoria_Pagamento @relation(fields: [categoria_pagamento_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
     categoria_pagamento_id String
-    tiposPagamentos        Tipo_Pagamento      @relation(fields: [tipo_pagamento_id], references: [id])
+    tiposPagamentos        Tipo_Pagamento      @relation(fields: [tipo_pagamento_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
     tipo_pagamento_id      String
     valor                  Float               @default(0)
     data                   DateTime            @default(now())
     descricao              String?
-    usuario                User?               @relation(fields: [user_id], references: [id])
+    usuario                User?               @relation(fields: [user_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
     user_id                String?             @unique
     created_at             DateTime            @default(now())
     updated_at             DateTime            @updatedAt

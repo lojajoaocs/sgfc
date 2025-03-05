@@ -6,7 +6,7 @@ model Meta {
     valor        Float
     mes          Int      @default(dbgenerated("EXTRACT(MONTH FROM CURRENT_DATE)"))
     ano          Int      @default(dbgenerated("EXTRACT(YEAR FROM CURRENT_DATE)"))
-    loja         Loja     @relation(fields: [loja_id], references: [id])
+    loja         Loja     @relation(fields: [loja_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
     loja_id      String
     data_inicial DateTime @default(now())
     data_final   DateTime @default(now())

@@ -4,7 +4,7 @@ export default async function funcaoSeed() {
     
     const check = await prisma.funcao.findMany().then((data) => {
         if (data.length > 0) {
-           prisma.funcao.deleteMany({}).finally();
+           prisma.funcao.deleteMany().finally();
         }
     }).catch((error) => {
         console.error("Busca tipo Capacidade pra ver se tem dados :", error);
@@ -12,7 +12,7 @@ export default async function funcaoSeed() {
     });
 
     try {
-        prisma.funcao.createMany({
+        await prisma.funcao.createMany({
             data: [
             {
                 nome: "Administrador",

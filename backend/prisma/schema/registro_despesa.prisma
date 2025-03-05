@@ -1,20 +1,20 @@
 model Registro_Despesa {
     id                   String            @id @default(uuid())
-    loja                 Loja              @relation(fields: [lojaId], references: [id])
+    loja                 Loja              @relation(fields: [lojaId], references: [id], onUpdate: Cascade, onDelete: Cascade)
     lojaId               String            @unique
-    categoria_despesa    Categoria_Despesa @relation(fields: [categoria_despesa_id], references: [id])
+    categoria_despesa    Categoria_Despesa @relation(fields: [categoria_despesa_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
     categoria_despesa_id String            @unique
-    tipo_despesa         Tipo_Despesa      @relation(fields: [tipo_despesa_id], references: [id])
+    tipo_despesa         Tipo_Despesa      @relation(fields: [tipo_despesa_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
     tipo_despesa_id      String
     valor                Float             @default(0)
     data                 DateTime          @default(now())
     descricao            String?
-    usuario              User              @relation(fields: [userId], references: [id])
+    usuario              User              @relation(fields: [userId], references: [id], onUpdate: Cascade, onDelete: Cascade)
     userId               String
     created_at           DateTime          @default(now())
     updated_at           DateTime          @updatedAt
 
-    categoriaPagamentos    Categoria_Pagamento @relation(fields: [categoria_pagamento_id], references: [id])
+    categoriaPagamentos    Categoria_Pagamento @relation(fields: [categoria_pagamento_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
     categoria_pagamento_id String
 
     @@map("registros_despesas")

@@ -2,7 +2,7 @@ model Capacidade {
     id                 String           @id @default(uuid())
     descricao          String
     codigo             String           @unique
-    tiposCapacidades   Tipo_Capacidade? @relation(fields: [tipo_capacidade_id], references: [id])
+    tiposCapacidades   Tipo_Capacidade? @relation(fields: [tipo_capacidade_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
     tipo_capacidade_id String
     ativo              Boolean          @default(true)
     created_at         DateTime         @default(now())

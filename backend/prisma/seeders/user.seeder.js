@@ -27,13 +27,11 @@ try {
         email: "admin@admin.com",
         password: "123456",
         username: "admin",
-        funcao: funcaoAdmin,
       },
       {
         email: "admin2@admin.com",
         password: "123456",
         username: "admin2",
-        funcao: funcaoConsultor,
       },
     ],
   }).finally();

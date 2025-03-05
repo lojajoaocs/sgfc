@@ -4,7 +4,12 @@ export default async function tipoCapacidadeSeed() {
     
     const check = await prisma.tipo_Capacidade.findMany().then((data) => {
             if (data.length > 0) {
-               prisma.tipo_Capacidade.deleteMany().finally();
+                (async()=> await prisma.capacidade.findMany().then((data) => {
+                    if (data.length > 0){
+                       (async () =>await prisma.capacidade.deleteMany().finally());
+                    }
+                }))
+                (async () =>await prisma.tipo_Capacidade.deleteMany().finally());
             }
         }).catch((error) => {
             console.error("Busca tipo Capacidade pra ver se tem dados :", error);

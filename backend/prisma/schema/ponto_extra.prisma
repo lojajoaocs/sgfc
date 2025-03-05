@@ -5,7 +5,7 @@ model Ponto_Extra {
     created_at DateTime @default(now())
     updated_at DateTime @updatedAt
 
-    loja    Loja   @relation(fields: [loja_id], references: [id])
+    loja    Loja   @relation(fields: [loja_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
     loja_id String
 
     colaboradores PontoExtraFuncionario[]

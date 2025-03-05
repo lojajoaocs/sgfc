@@ -1,7 +1,7 @@
 model Categoria_Pagamento {
     id                String          @id @default(uuid())
     nome              String          @unique
-    tipo_pagamento    Tipo_Pagamento? @relation(fields: [tipo_pagamento_id], references: [id])
+    tipo_pagamento    Tipo_Pagamento? @relation(fields: [tipo_pagamento_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
     tipo_pagamento_id String          @unique
     ativo             Boolean         @default(true)
     created_at        DateTime        @default(now())
