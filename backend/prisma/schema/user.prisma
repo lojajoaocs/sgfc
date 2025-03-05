@@ -1,27 +1,26 @@
 model User {
-    id           String       @id @default(uuid())
-    username     String       @unique
+    id           String   @id @default(uuid())
+    username     String   @unique
     fullName     String?
     password     String
-    email        String       @unique
-    capacidades  Capacidade[]
-    funcao       Funcao[]
+    email        String   @unique
     profile_img  String?
     google_id    String?
     microsoft_id String?
     display_name String?
-    registrado   Boolean      @default(false)
+    registrado   Boolean  @default(false)
     config       Json?
-    ativo        Boolean      @default(true)
-    created_at   DateTime     @default(now())
-    updated_at   DateTime     @default(now()) @updatedAt
+    ativo        Boolean  @default(true)
+    created_at   DateTime @default(now())
+    updated_at   DateTime @default(now()) @updatedAt
 
-    lojas             Loja[]
-    vendasDiretas     Venda_Direta[]
-    pontosExtras      Ponto_Extra[]
-    metaIndividual    Meta_Individual?
-    registrosCaixas   Registro_Caixa[]
-    registrosDespesas Registro_Despesa[]
+    colaboradores              LojaFuncionario[]
+    pontosExtrasColabopradores PontoExtraFuncionario[]
+    capacidades                Capacidade[]
+    vendasDiretasColaboradores VendaDiretaFuncionario[]
+    metaIndividual             Meta_Individual?
+    registrosCaixas            Registro_Caixa[]
+    registrosDespesas          Registro_Despesa[]
 
     @@map("usuarios")
 }

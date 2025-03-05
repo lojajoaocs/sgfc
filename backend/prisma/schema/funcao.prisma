@@ -7,12 +7,9 @@ model Funcao {
     created_at   DateTime @default(now())
     updated_at   DateTime @updatedAt
 
-    colaboradores User[]
-
-    /**
-     * userId String @unique
-     * user   User   @relation(fields: [userId], references: [id])
-     */
+    lojaColaboradores         LojaFuncionario[]
+    pontoExtraColaboradores   PontoExtraFuncionario[]
+    vendasDiretaColaboradores VendaDiretaFuncionario[]
 
     @@map("funcoes")
 }

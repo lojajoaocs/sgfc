@@ -1,6 +1,25 @@
 import prisma from "../../db/db.js";
 
-export default function userSeed() {
+export default async function userSeed() {
+
+const funcaoAdmin = await prisma.funcao.findUnique({
+          where: {
+              codigo: "ADMIN",
+              },
+              select: {
+                  id: true,
+              }
+          }).finally();
+
+const funcaoConsultor = await prisma.funcao.findUnique({
+            where: {
+                codigo: "CONSULTOR1",
+                },
+                select: {
+                    id: true,
+                }
+            }).finally();
+  
 try {
   prisma.user.createMany({
     data: [
@@ -8,11 +27,13 @@ try {
         email: "admin@admin.com",
         password: "123456",
         username: "admin",
+        funcao: funcaoAdmin,
       },
       {
         email: "admin2@admin.com",
         password: "123456",
         username: "admin2",
+        funcao: funcaoConsultor,
       },
     ],
   }).finally();

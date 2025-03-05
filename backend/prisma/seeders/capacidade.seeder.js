@@ -1,8 +1,8 @@
 import prisma from "../../db/db.js";
 
-export default function capacidadeSeed() {
+export default async function capacidadeSeed() {
 
-    const check = prisma.capacidade.findMany().then((data) => {
+    const check = await prisma.capacidade.findMany().then((data) => {
         if (data.length > 0) {
            prisma.capacidade.deleteMany({}).finally();
         }
@@ -11,7 +11,7 @@ export default function capacidadeSeed() {
         return false;       
     });
     
-    const inserir = prisma.tipo_Capacidade.findUnique({
+    const inserir = await prisma.tipo_Capacidade.findUnique({
         where: {
             codigo: "INSERIR",
             },
@@ -19,17 +19,10 @@ export default function capacidadeSeed() {
             id: true,
         }
     }).then((data) => {
-        if (data) {
-            return data.id;
-        } else {
-            return false;
-        }
-    }).catch((error) => {
-        console.error("Busca tipo Capacidade INSERIR no capacidade seeding error:", error);
-        return false;
-    });
+        return data.id;
+    }).finally();
 
-    const deletar = prisma.tipo_Capacidade.findUnique({
+    const deletar = await prisma.tipo_Capacidade.findUnique({
         where: {
             codigo: "DELETAR",
             },
@@ -37,17 +30,10 @@ export default function capacidadeSeed() {
             id: true,
         }
     }).then((data) => {
-        if (data) {
-            return data.id;
-        } else {
-            return false;
-        }
-    }).catch((error) => {
-        console.error("Busca tipo Capacidade DELETAR no capacidade seeding error:", error);
-        return false;
-    });
+        return data.id;
+    }).finally();
 
-    const atualizar = prisma.tipo_Capacidade.findUnique({
+    const atualizar = await prisma.tipo_Capacidade.findUnique({
         where: {
             codigo: "ATUALIZAR",
             },
@@ -55,54 +41,33 @@ export default function capacidadeSeed() {
             id: true,
         }
     }).then((data) => {
-        if (data) {
-            return data.id;
-        } else {
-            return false;
-        }
-    }).catch((error) => {
-        console.error("Busca tipo Capacidade GRAVAR no capacidade seeding error:", error);
-        return false;
-    });
+        return data.id;
+    }).finally();
 
-    const visualizar = prisma.tipo_Capacidade.findUnique({
+    const visualizar = await prisma.tipo_Capacidade.findUnique({
         where: {
             codigo: "VISUALIZAR",
             },
         select: {
             id: true,
         }
-    }).then((data) => {
-        if (data) {
-            return data.id;
-        } else {
-            return false;
-        }
-    }).catch((error) => {
-        console.error("Busca tipo Capacidade GRAVAR no capacidade seeding error:", error);
-        return false;
-    });
+    }).then(  (data) => {
+        return data.id;
+    }).finally();
 
-    const adm = prisma.tipo_Capacidade.findUnique({
+    const adm = await prisma.tipo_Capacidade.findUnique({
         where: {
             codigo: "ADMIN",
             },
         select: {
             id: true,
         }
-    }).then((data) => {
-        if (data) {
-            return data.id;
-        } else {
-            return false;
-        }
-    }).catch((error) => {
-        console.error("Busca tipo Capacidade GRAVAR no capacidade seeding error:", error);
-        return false;
-    });
+    }).then( (data) => {
+        return data.id;
+    }).finally();
     
     try {
-        prisma.capacidade.createMany({
+        await prisma.capacidade.createMany({
             data: [
             {
                 descricao: "Inserir Capacidade",
@@ -172,7 +137,7 @@ export default function capacidadeSeed() {
             {
                 descricao: "Capacidade de Administrador",
                 codigo: "ADMIN",
-                tipo_capacidade_id: administrador,
+                tipo_capacidade_id: adm,
 
             },
         ]

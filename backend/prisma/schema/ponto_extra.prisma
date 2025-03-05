@@ -1,12 +1,14 @@
 model Ponto_Extra {
-    id            String   @id @default(uuid())
-    nome          String?  @default("")
-    ativo         Boolean  @default(true)
-    colaboradores User[]
-    created_at    DateTime @default(now())
-    updated_at    DateTime @updatedAt
+    id         String   @id @default(uuid())
+    nome       String?  @default("")
+    ativo      Boolean  @default(true)
+    created_at DateTime @default(now())
+    updated_at DateTime @updatedAt
 
-    lojas Loja[]
+    loja    Loja   @relation(fields: [loja_id], references: [id])
+    loja_id String
+
+    colaboradores PontoExtraFuncionario[]
 
     @@map("pontos_extras")
 }

@@ -36,11 +36,14 @@ import tipoPagamentoRoute from "./routes/tipoPagamento.route.js"; */
 import  "./lib/utils/googlePassport.js"
 import  "./lib/utils/microsoftPassport.js" 
 import  "./lib/utils/jwtPassport.js"
+import prisma from "./db/db.js";
 
 
 dotenv.config();
 
 const app = express();
+
+//app.use(prisma);
 
 app.use(errorHandler);
 
@@ -90,7 +93,6 @@ app.use('/api/tipo-capacidade', tipoCapacidadeRoute);
 app.use('/api/tipo-despesa', tipoDespesaRoute);
 app.use('/api/tipo-pagamento', tipoPagamentoRoute);
 app.use('/api/venda-direta', vendaDiretaRoute); */
-
 
 
 app.listen(PORT, () =>{

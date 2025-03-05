@@ -7,23 +7,23 @@ enum Regiao {
 }
 
 model Loja {
-    id            String         @id @default(uuid())
-    codigo        String         @unique
-    nome          String?        @default("")
-    endereco      String?        @default("")
-    cidade        String?        @default("")
-    estado        String?        @default("")
-    regiao        Regiao?
-    ponto_extra   Ponto_Extra[]
-    venda_direta  Venda_Direta[]
-    colaboradores User[]
-    ativo         Boolean        @default(true)
-    created_at    DateTime       @default(now())
-    updated_at    DateTime       @default(now()) @updatedAt
+    id         String   @id @default(uuid())
+    codigo     String   @unique
+    nome       String?  @default("")
+    endereco   String?  @default("")
+    cidade     String?  @default("")
+    estado     String?  @default("")
+    regiao     Regiao?
+    ativo      Boolean  @default(true)
+    created_at DateTime @default(now())
+    updated_at DateTime @default(now()) @updatedAt
 
-    registrosCaixas   Registro_Caixa?
+    colaboradores     LojaFuncionario[]
+    pontosExtras      Ponto_Extra[]
+    vendasDiretas     Venda_Direta[]
+    registrosCaixas   Registro_Caixa[]
     metas             Meta[]
-    registrosDespesas Registro_Despesa?
+    registrosDespesas Registro_Despesa[]
 
     @@map(name: "lojas")
 }

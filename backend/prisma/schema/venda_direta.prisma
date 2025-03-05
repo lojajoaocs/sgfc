@@ -5,8 +5,8 @@ model Venda_Direta {
     created_at DateTime @default(now())
     updated_at DateTime @updatedAt
 
-    colaboradores User[]
-    lojas         Loja[]
+    vendaDiretaColaboradores VendaDiretaFuncionario[]
+    lojas                    Loja[]
 
     @@map("vendas_diretas")
 }

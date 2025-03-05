@@ -1,10 +1,10 @@
 import prisma from "../../db/db.js";
 
-export default function tipoCapacidadeSeed() {
-
-    const check = prisma.tipo_Capacidade.findMany().then((data) => {
+export default async function tipoCapacidadeSeed() {
+    
+    const check = await prisma.tipo_Capacidade.findMany().then((data) => {
             if (data.length > 0) {
-               prisma.tipo_Capacidade.deleteMany({}).finally();
+               prisma.tipo_Capacidade.deleteMany().finally();
             }
         }).catch((error) => {
             console.error("Busca tipo Capacidade pra ver se tem dados :", error);

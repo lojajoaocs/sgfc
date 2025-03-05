@@ -1,0 +1,9 @@
+model PontoExtraFuncionario {
+    id             String      @id @default(uuid())
+    user           User        @relation(fields: [user_id], references: [id])
+    user_id        String      @unique
+    pontoExtra     Ponto_Extra @relation(fields: [ponto_extra_id], references: [id])
+    ponto_extra_id String      @unique
+    funcao         Funcao      @relation(fields: [funcao_id], references: [id])
+    funcao_id      String      @unique
+}

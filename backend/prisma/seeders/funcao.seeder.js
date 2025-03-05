@@ -1,43 +1,53 @@
 import prisma from "../../db/db.js";
 
-export default function funcaoSeed() {
+export default async function funcaoSeed() {
+    
+    const check = await prisma.funcao.findMany().then((data) => {
+        if (data.length > 0) {
+           prisma.funcao.deleteMany({}).finally();
+        }
+    }).catch((error) => {
+        console.error("Busca tipo Capacidade pra ver se tem dados :", error);
+        return false;       
+    });
+
     try {
         prisma.funcao.createMany({
             data: [
             {
                 nome: "Administrador",
                 codigo: "ADMIN",
-                nivelAcesso: "ADMIN",
+                nivel_acesso: "ADMIN",
             },
             {
                 nome: "Consultor 1",
                 codigo: "CONSULTOR1",
-                nivelAcesso: "CONSULTOR1",
+                nivel_acesso: "CONSULTOR1",
             },
             {
                 nome: "Consultor 2",
                 codigo: "CONSULTOR2",
-                nivelAcesso: "CONSULTOR2",
+                nivel_acesso: "CONSULTOR2",
             },
             {
                 nome: "Consultor Responsavel",
                 codigo: "CONSULTOR_RESPONSAVEL",
-                nivelAcesso: "CONSULTOR_RESPONSAVEL",
+                nivel_acesso: "CONSULTOR_RESPONSAVEL",
             },
             {
                 nome: "Gerente",
                 codigo: "GERENTE",
-                nivelAcesso: "GERENTE",
+                nivel_acesso: "GERENTE",
             },
             {
                 nome: "Consultor Lider",
                 codigo: "CONSULTOR_LIDER",
-                nivelAcesso: "CONSULTOR_LIDER",
+                nivel_acesso: "CONSULTOR_LIDER",
             },
             {
                 nome: "Supervisor",
                 codigo: "SUPERVISOR",        
-                nivelAcesso: "SUPERVISOR",
+                nivel_acesso: "SUPERVISOR",
             }
         
         ]
