@@ -1,4 +1,4 @@
-import Sidebar2 from "./SideBar2"
+import Sidebar from "./SideBar"
 import { useQueryDinamico } from "../hooks/queryDinamico";
 import { Outlet } from "react-router-dom";
 import Loading from "./Loading";
@@ -17,9 +17,9 @@ export default function LayoutAppComponent () {
         {
             (isLoading === false) && (
                 <div className='bg-base-200'>
-                    <Sidebar2 user={data}>
-                        <Outlet/>
-                    </Sidebar2>
+                    <Sidebar user={data}>
+                       <Outlet/>
+                    </Sidebar>
                 </div>
             )
         }

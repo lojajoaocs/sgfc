@@ -27,7 +27,7 @@ export const objectIncludesUser = {
 }
 
 export const objectIncludesFuncao = {
-    lojaColaborador:{
+    lojasColaboradores:{
         include:{
             loja:true,
             user:true,

@@ -2,6 +2,24 @@ import bcrypt from 'bcryptjs';
 import prisma from '../db/db.js';
 import { objectIncludesUser } from '../lib/utils/objecstIncludes.js';
 
+/**
+ * Updates a user's profile information, including name, username, email, password, and other user-specific data.
+ *
+ * @param {Object} req - The HTTP request object.
+ * @param {Object} req.body - The request body containing the user profile update data.
+ * @param {string} req.body.fullName - The user's full name.
+ * @param {string} req.body.username - The user's username.
+ * @param {string} req.body.email - The user's email address.
+ * @param {string} req.body.currentPassword - The user's current password (required if updating the password).
+ * @param {string} req.body.newPassword - The user's new password (required if updating the password).
+ * @param {Array} req.body.capacidades - An array of the user's capabilities.
+ * @param {boolean} req.body.ativo - The user's active status.
+ * @param {string} req.body.profileImg - The user's profile image.
+ * @param {Object} res - The HTTP response object.
+ * @param {Function} next - The next middleware function.
+ * @returns {Promise<Object>} - The updated user object.
+ */
+
 export const registerUser = async (req, res, next) => {
     try {
         
@@ -53,31 +71,7 @@ export const getUserProfileMail = async (req, res, next) => {
                 email:email,
             },
             relationLoadStrategy: "join",
-            include:{
-                metaIndividual:true,
-                capacidades:true,
-                registrosCaixas:true,
-                registrosDespesas:true,
-                vendasDiretasColaboradores:{
-                    include:{
-                        vendaDireta:true,
-                        funcao:true,
-                    }
-                },
-                pontosExtrasColaboradores:{
-                    include:{
-                        pontoExtra:true,
-                        funcao:true,
-                    }
-                },
-                colaboradores:{
-                    include:{
-                        loja:true,
-                        funcao:true,
-                    }
-                },
-             
-            },
+            include: objectIncludesUser,
             omit:{
                 password:true,
             }
@@ -103,31 +97,7 @@ try {
             id:id,
         },
         relationLoadStrategy: "join",
-        include:{
-            metaIndividual:true,
-            capacidades:true,
-            registrosCaixas:true,
-            registrosDespesas:true,
-            vendasDiretasColaboradores:{
-                include:{
-                    vendaDireta:true,
-                    funcao:true,
-                }
-            },
-            pontosExtrasColaboradores:{
-                include:{
-                    pontoExtra:true,
-                    funcao:true,
-                }
-            },
-            colaboradores:{
-                include:{
-                    loja:true,
-                    funcao:true,
-                }
-            },
-         
-        },
+        include:objectIncludesUser,
         omit:{
             password:true,
         }
@@ -143,23 +113,7 @@ try {
 }
 };
 
-/**
- * Updates a user's profile information, including name, username, email, password, and other user-specific data.
- *
- * @param {Object} req - The HTTP request object.
- * @param {Object} req.body - The request body containing the user profile update data.
- * @param {string} req.body.fullName - The user's full name.
- * @param {string} req.body.username - The user's username.
- * @param {string} req.body.email - The user's email address.
- * @param {string} req.body.currentPassword - The user's current password (required if updating the password).
- * @param {string} req.body.newPassword - The user's new password (required if updating the password).
- * @param {Array} req.body.capacidades - An array of the user's capabilities.
- * @param {boolean} req.body.ativo - The user's active status.
- * @param {string} req.body.profileImg - The user's profile image.
- * @param {Object} res - The HTTP response object.
- * @param {Function} next - The next middleware function.
- * @returns {Promise<Object>} - The updated user object.
- */
+
 export const updateUser = async (req, res, next) => {
     const { fullName, username, email, currentPassword, newPassword, capacidadesAdd, capacidadesRemove, ativo, config } = req.body;
       
@@ -376,26 +330,5 @@ export const getAllUsersTable = async (req, res, next) => {
 
     } catch (error) {
         next(error);
-    }
-};
-
-export const removeCapacidade = async (req, res, next) => {
-    const userId = req.userId;
-    const capacidadesids = req.body;
-    
-    //const capacidadeId = req.body;
-    try {
-        const user = await Usuario.findById(userId);
-        if(user.capacidades.includes(capacidadeId)){
-            user.updateMany({_id:userId},{$pull:{capacidades: capacidadesids}});
-            res.status(200).json(user);
-        }else{
-            return res.status(400).json({error :"Capacidade não encontrada para este usuario"});
-        }
-
-            
-    } catch (error) {
-        next(error);
-       
     }
 };

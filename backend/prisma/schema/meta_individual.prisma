@@ -1,15 +1,16 @@
 model Meta_Individual {
     id              String   @id @default(uuid())
-    meta            Meta?    @relation(fields: [metaId], references: [id], onUpdate: Cascade, onDelete: Cascade)
-    metaId          String   @unique
-    colaborador     User     @relation(fields: [colaborador_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
-    colaborador_id  String   @unique
     valor_meta      Float    @default(0)
     valor_realizado Float    @default(0)
     data_inicial    DateTime @default(now())
     data_final      DateTime @default(now())
     created_at      DateTime @default(now())
     updated_at      DateTime @updatedAt
+    meta_id         String
+    colaborador_id  String   @unique
+
+    colaborador User  @relation(fields: [colaborador_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    meta        Meta? @relation(fields: [meta_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
 
     @@map("metas_individuais")
 }

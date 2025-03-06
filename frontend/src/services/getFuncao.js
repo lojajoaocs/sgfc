@@ -1,22 +1,20 @@
-import { useQueryDinamico } from "../hooks/queryDinamico";
+/* eslint-disable react-hooks/rules-of-hooks */
+import { useQueryDinamico } from "../hooks/queryDinamico.js";
 import { instance } from "./axios";
-import { get } from "./getsetCrypto";
 
-export const getfuncao = async () =>{
-    //const response = await instance.post(`auth/${endpoint}`,formData);
-try {
-    const response = await instance.get('user/current');
-    return response?.data?.funcao?.codigo;
-} catch (error) {
-    next(error);
+export const getfuncao = async () => {
+    try {
+        const response = await instance.get('user/current');
+        return response?.data?.colaboradores[0]?.funcao?.codigo || "";
+    } catch (error) {
+        console.error(error);
+        throw error;
+    }
 }
-    
-}
-
-export const getfuncao2 = () =>{
+export const getFuncao2 = () => {
     //const token = get(response.data.token,'token');
     //const { data, error, isLoading } = useQueryDinamico(`user/profile/${userId}`)
-    const { data, error, isError, isLoading } = useQueryDinamico('user/current');
+    const { data, error, isError } = useQueryDinamico('user/current');
     if (isError) {
         return error;
     }

@@ -2,14 +2,14 @@ import { useEffect, useState } from "react";
 import avatar from "../../assets/avatar.jpg";
 const UserModal2 = ({ isOpen, onClose, onSave, userData }) => {
   const [formData, setFormData] = useState( { name: "", email: "", role: "" });
-  const userImg = userData.profileImg ? userData.profileImg : avatar;
+  const userImg = userData?.profileImg ? userData?.profileImg : avatar;
  // console.log('userData', userData)
   useEffect(() => {
     if (userData) {
       setFormData({
-        name: userData.user.username || "",
-        email: userData.user.email || "",
-        role: userData.user.colaboradores[0].funcao.nome || "",
+        name: userData?.user?.username || "",
+        email: userData?.user?.email || "",
+        role: userData?.user?.colaboradores[0]?.funcao?.nome || "",
       });
     }
   }, [userData.user]);

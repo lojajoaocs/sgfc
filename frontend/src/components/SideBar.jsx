@@ -33,12 +33,14 @@ export default function Sidebar ({ children , user }){
   let userImg;
 
   let capacidades = [];
-  user.capacidades.forEach((item) => (
-    capacidades.push(item.codigo))
-  );
+    if(user?.capacidades){
+      user?.capacidades.forEach((item) => (
+        capacidades.push(item.codigo))
+      );
+    }
   //console.log(capacidades)
 
-  user.profileImg ? userImg = user.profileImg : userImg = avatar;  
+  user?.profileImg ? userImg = user?.profileImg : userImg = avatar;  
 
   const menuItems = [
     {
@@ -95,7 +97,8 @@ export default function Sidebar ({ children , user }){
   const handleLogout = async () => {
     try {
       // Add your logout logic here
-      navigate('/login');
+      localStorage.removeItem('token');
+      navigate('/');
     } catch (error) {
       console.error('Logout failed:', error);
     }
@@ -130,13 +133,13 @@ export default function Sidebar ({ children , user }){
           {isOpen && (
             <div className="mt-4 text-center" onClick={openModal}>
               <p className="text-sm font-semibold cursor-pointer hover:text-gray-500 rounded transition-colors mb-0.5">
-                { user.username || user.fullName || ''}
+                { user?.username || user?.fullName || ''}
               </p>
               <p className="text-xs cursor-pointer hover:text-gray-500 rounded transition-colors mb-0.5">
-                {user.email}
+                {user?.email || ''}
               </p>
               <p className="text-xs cursor-pointer hover:text-gray-500 rounded transition-colors">
-                {user.colaboradores[0].funcao.nome || ""}
+                {user?.colaboradores[0]?.funcao?.nome || ""}
               </p>
             </div>
           )}

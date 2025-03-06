@@ -1,13 +1,13 @@
 model Categoria_Despesa {
-    id              String        @id @default(uuid())
-    nome            String        @unique
-    tipo_despesa    Tipo_Despesa? @relation(fields: [tipo_despesa_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
-    tipo_despesa_id String        @unique
-    ativo           Boolean       @default(true)
-    created_at      DateTime      @default(now())
-    updated_at      DateTime      @updatedAt
+    id              String   @id @default(uuid())
+    nome            String   @unique
+    ativo           Boolean  @default(true)
+    created_at      DateTime @default(now())
+    updated_at      DateTime @updatedAt
+    tipo_despesa_id String
 
-    registrosDespesas Registro_Despesa?
+    tipoDespesa       Tipo_Despesa?      @relation(fields: [tipo_despesa_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    registrosDespesas Registro_Despesa[]
 
     @@map("categorias_despesas")
 }

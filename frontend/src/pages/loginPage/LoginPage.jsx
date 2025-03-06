@@ -6,7 +6,11 @@ import logo from '../../assets/sgccs1.jpeg';
 import { instance } from '../../services/axios';
 //import { add, get } from '../../services/getsetCrypto';
 import { getfuncao } from '../../services/getFuncao';
-//import { useQueryDinamico } from '../../hooks/queryDinamico';
+//import { showToast } from '../../components/ShowToast';
+
+//import { useQueryDinamico } from '../../hooks/queryDinamico'
+import { useToast } from '../../context/ToastContext';
+
 
 
 const LoginPage = () => {
@@ -19,68 +23,72 @@ const LoginPage = () => {
         password: ''
     });
 
+    const { showToast } = useToast();
+
     const handleInputChange = (e) => {
         const { name, value } = e.target;
         setFormData({ ...formData, [name]: value });
     };
 
     const handleSubmit = async (e) => {
-    e.preventDefault();
-    const endpoint = isLogin ? 'login' : 'signup';
+        e.preventDefault();
+        const endpoint = isLogin ? 'login' : 'signup';
 
-    try {
-      const response = await instance.post(`auth/${endpoint}`,formData);
-      console.log('Success:', response.data);
-      // Handle success response
-      //add(response.data.token,'token')// add com criptografia
-      localStorage.setItem('token', response.data.token);
-      
-      /* // Store user data if needed
-      add(JSON.stringify(response.data.user),'user');
-      //localStorage.setItem('user', JSON.stringify(response.data.user));
+        try {
+        const response = await instance.post(`auth/${endpoint}`,formData);
+        console.log('Success:', response.data);
+        // Handle success response
+        //add(response.data.token,'token')// add com criptografia
+        localStorage.setItem('token', response.data.token);
+        
+        /* // Store user data if needed
+        add(JSON.stringify(response.data.user),'user');
+        //localStorage.setItem('user', JSON.stringify(response.data.user));
 
-      const user = JSON.parse(get('user'));
-      setLogin_success(!login_success);
-      //setTimeout(setLogin_success(!login_success),3000);
-   
-      // Clear any existing errors
-      // setError('');
-
-      // Redirect to home page */
-        /* const user = response.data.user;
-        //console.log('user LOGIN', user);
+        const user = JSON.parse(get('user'));
+        setLogin_success(!login_success);
+        //setTimeout(setLogin_success(!login_success),3000);
     
-        user.capacidades.forEach((item) => (
-            capacidades.push(item.codigo)
+        // Clear any existing errors
+        // setError('');
 
-        ));
-        //console.log('capacidades LOGIN', capacidades);
-         */
-        //const token = get('token');
-        const codigoFuncao = await getfuncao();
-        //const { data, error, isLoading } = useQueryDinamico("user/current");
-               
-       if(codigoFuncao==='Func1updated2'){
-            //navigate('/admin',{ state: { user } });
-            navigate('/admin');
-        }else{
-            navigate('/home');
-        }
-       
-    } catch (error) {
-        setError(error); // Handle the error
+        // Redirect to home page */
+            /* const user = response.data.user;
+            //console.log('user LOGIN', user);
+        
+            user.capacidades.forEach((item) => (
+                capacidades.push(item.codigo)
+
+            ));
+            //console.log('capacidades LOGIN', capacidades);
+            */
+            //const token = get('token');
+            const codigoFuncao = await getfuncao();
+            //const { data, error, isLoading } = useQueryDinamico("user/current");
+                
+        if(codigoFuncao==='ADMIN'){
+                //navigate('/admin',{ state: { user } });
+                navigate('/admin');
+            }else{
+                navigate('/home');
+            }
+        
+        } catch (error) {
+            setError(error); // Handle the error
+            showToast(error.response.data.error,'error',5000)  
         setTimeout(() => {
-              setError('');
-            }, 3000); // Hide the alert after 5 seconds
-        console.log('Erro', error)
-    }
+                setError('');
+                }, 4000); // Hide the alert after 5 seconds */
+            console.log('Erro login', error);
+        }
+         
   };
 
   return (
     
       <div className=' bg-yellow-950'>
-        {error && (
-                <div role="alert" className="alert alert-error">
+        {error &&  ''}
+               {/*  <div role="alert" className="alert alert-error">
                 { <svg
                     xmlns="http://www.w3.org/2000/svg"
                     className="h-6 w-6 shrink-0 stroke-current"
@@ -92,10 +100,10 @@ const LoginPage = () => {
                     strokeWidth="2"
                     d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg> }
-                <span>{error.message}</span>
-                </div>
+                <span>{error.response.data.error}</span>
+                </div>  
                 )
-          }
+          } */}
           <div className="flex flex-col md:flex-row h-screen bg-yellow-950 text-white">
               {/* Left Side */}
               <div className="flex-1 flex flex-col items-center justify-center bg-yellow-950 text-white p-8">
@@ -191,13 +199,6 @@ const LoginPage = () => {
                           </button>
                       </p>
                   </div>
-                    {/* {login_success  && (
-                        <div className="toast toast-center">
-                            <div className="alert alert-success">
-                                <span>Login Success</span>
-                            </div>
-                        </div>)
-                    } */}
               </div>
           </div>
       </div>

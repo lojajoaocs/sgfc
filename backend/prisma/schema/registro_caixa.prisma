@@ -1,18 +1,19 @@
 model Registro_Caixa {
-    id                     String              @id @default(uuid())
-    loja                   Loja                @relation(fields: [loja_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
-    loja_id                String              @unique
-    categoriasPagamentos   Categoria_Pagamento @relation(fields: [categoria_pagamento_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
-    categoria_pagamento_id String
-    tiposPagamentos        Tipo_Pagamento      @relation(fields: [tipo_pagamento_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
-    tipo_pagamento_id      String
-    valor                  Float               @default(0)
-    data                   DateTime            @default(now())
+    id                     String   @id @default(uuid())
+    valor                  Float    @default(0)
+    data                   DateTime @default(now())
     descricao              String?
-    usuario                User?               @relation(fields: [user_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
-    user_id                String?             @unique
-    created_at             DateTime            @default(now())
-    updated_at             DateTime            @updatedAt
+    user_id                String?
+    created_at             DateTime @default(now())
+    updated_at             DateTime @updatedAt
+    loja_id                String
+    categoria_pagamento_id String
+    tipo_pagamento_id      String
+
+    loja                 Loja                @relation(fields: [loja_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    categoriasPagamentos Categoria_Pagamento @relation(fields: [categoria_pagamento_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    tiposPagamentos      Tipo_Pagamento      @relation(fields: [tipo_pagamento_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    usuario              User?               @relation(fields: [user_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
 
     @@map("registros_caixas")
 }

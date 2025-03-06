@@ -1,21 +1,23 @@
 model Registro_Despesa {
-    id                   String            @id @default(uuid())
-    loja                 Loja              @relation(fields: [lojaId], references: [id], onUpdate: Cascade, onDelete: Cascade)
-    lojaId               String            @unique
-    categoria_despesa    Categoria_Despesa @relation(fields: [categoria_despesa_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
-    categoria_despesa_id String            @unique
-    tipo_despesa         Tipo_Despesa      @relation(fields: [tipo_despesa_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
-    tipo_despesa_id      String
-    valor                Float             @default(0)
-    data                 DateTime          @default(now())
-    descricao            String?
-    usuario              User              @relation(fields: [userId], references: [id], onUpdate: Cascade, onDelete: Cascade)
-    userId               String
-    created_at           DateTime          @default(now())
-    updated_at           DateTime          @updatedAt
+    id        String   @id @default(uuid())
+    valor     Float    @default(0)
+    data      DateTime @default(now())
+    descricao String?
 
-    categoriasPagamentos   Categoria_Pagamento @relation(fields: [categoria_pagamento_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    created_at DateTime @default(now())
+    updated_at DateTime @updatedAt
+
+    userId                 String
+    lojaId                 String
+    categoria_despesa_id   String
+    tipo_despesa_id        String
     categoria_pagamento_id String
+
+    usuario              User                @relation(fields: [userId], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    tipo_despesa         Tipo_Despesa        @relation(fields: [tipo_despesa_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    categoria_despesa    Categoria_Despesa   @relation(fields: [categoria_despesa_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    loja                 Loja                @relation(fields: [lojaId], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    categoriasPagamentos Categoria_Pagamento @relation(fields: [categoria_pagamento_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
 
     @@map("registros_despesas")
 }

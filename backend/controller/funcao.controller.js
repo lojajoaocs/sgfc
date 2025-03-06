@@ -1,13 +1,16 @@
 import prisma from '../db/db.js';
+import { objectIncludesFuncao } from '../lib/utils/objecstIncludes.js';
 
 export const getFuncao = async (req, res, next) => {
-    const  { id: id } = req.body;
+    const  {id} = req.body;
         
     try {
         const funcao = await prisma.funcao.findUnique({
             where:{
                 id:id,
             },
+            relationLoadStrategy: "join",
+            include:objectIncludesFuncao,
         }).finally(async () => await prisma.$disconnect());
         if (!funcao) {
             const error =  new Error('funcao not found');
@@ -31,14 +34,13 @@ export const createFuncao = async (req, res, next) => {
             nivelAcesso:nivelAcesso,
             ativo:ativo,
          },
-     }).finally(async () => await prisma.$disconnect());
+         relationLoadStrategy: "join",
+         include: objectIncludesFuncao,
          
-     
-    if(funcao){
-        res.status(201).json({funcao})
-     }else{
-        return res.status(400).json({error :"Invalid User data"});
-     }
+     }).finally(async () => await prisma.$disconnect());
+
+     res.status(201).json({funcao})
+    
    } catch (error) {
         next(error);
    }
@@ -63,7 +65,7 @@ export const deleteFuncao = async (req, res, next) => {
 
 export const updateFuncao = async (req, res, next) => {
     const { nome, codigo, nivelAcesso, ativo} = req.body;
-    const {id:id} = req.body;
+    const {id} = req.body;
     try {
         let funcao = await prisma.funcao.findUnique({
             where:{
@@ -84,7 +86,9 @@ export const updateFuncao = async (req, res, next) => {
                 codigo: codigo || funcao.codigo,
                 nivelAcesso: nivelAcesso || funcao.nivelAcesso,
                 ativo: ativo || funcao.ativo
-            }
+            },
+            relationLoadStrategy: "join",
+            include: objectIncludesFuncao,
         }).finally(async () => await prisma.$disconnect());
       
         return res.status(200).json(funcao);
@@ -103,6 +107,8 @@ export const getAllFuncao = async (req, res, next) => {
             orderBy:{
                 nome:"asc",
             },
+            relationLoadStrategy: "join",
+            include: objectIncludesFuncao,
         }).finally(async () => await prisma.$disconnect());
 
         if(funcao.length === 0){

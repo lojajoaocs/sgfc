@@ -12,14 +12,18 @@ import googleAuthRoute from './routes/auth/googleAuth.route.js';
 import microsoftAuthRoute from './routes/auth/microsoftAuth.route.js';
 import jwtRoute from "./routes/auth/jwt.route.js";
 import funcaoRoute from "./routes/funcao.route.js";
+import tipoCapacidadeRoute from "./routes/tipoCapacidade.route.js";
+import capacidadeRoute from "./routes/capacidade.route.js";
+import tipoDespesaRoute from "./routes/tipoDespesa.route.js";
+import categoriaDespesaRoute from "./routes/categoriaDespesa.route.js";
 
 import { errorHandler } from "./middleware/errorHandler.js"
 
-/*import usuarioRoute from "./routes/usuario.route.js";
-import categoriaDespesaRoute from "./routes/categoriaDespesa.route.js";
+/*
+
 import categoriaPagamentoRoute from "./routes/categoriaPagamento.route.js";
 
-import capacidadeRoute from "./routes/capacidade.route.js";
+
 import lojaRoute from "./routes/loja.route.js";
 import pontoExtraRoute from "./routes/pontoExtra.route.js";
 import vendaDiretaRoute from "./routes/vendaDireta.route.js";
@@ -27,8 +31,8 @@ import metaRoute from "./routes/meta.route.js";
 import metaIndividualRoute from "./routes/metaIndividual.route.js";
 import registroCaixaRoute from "./routes/registroCaixa.route.js";
 import registroDespesaRoute from "./routes/registroDespesa.route.js";
-import tipoCapacidadeRoute from "./routes/tipoCapacidade.route.js";
-import tipoDespesaRoute from "./routes/tipoDespesa.route.js";
+
+
 import tipoPagamentoRoute from "./routes/tipoPagamento.route.js"; */
 
 //import { authMiddleware, protect } from "./middleware/authMiddleware.js";
@@ -77,10 +81,13 @@ app.use('/api/ga', googleAuthRoute);
 app.use('/api/ma', microsoftAuthRoute);
 app.use('/api/jwt', jwtRoute)
 app.use('/api/funcao', funcaoRoute);
-/*app.use('/api/auth', authRoute)
-app.use('/api/user', usuarioRoute)
+app.use('/api/tipo-capacidade', tipoCapacidadeRoute);
 app.use('/api/capacidade', capacidadeRoute);
+app.use('/api/tipo-despesa', tipoDespesaRoute);
 app.use('/api/categoria-despesa', categoriaDespesaRoute);
+/*
+
+
 app.use('/api/categoria-pagamento', categoriaPagamentoRoute);
 
 app.use('/api/loja', lojaRoute);
@@ -89,8 +96,8 @@ app.use('/api/meta', metaRoute);
 app.use('/api/ponto-extra', pontoExtraRoute);
 app.use('/api/registro-caixa', registroCaixaRoute); 
 app.use('/api/registro-despesa', registroDespesaRoute);
-app.use('/api/tipo-capacidade', tipoCapacidadeRoute);
-app.use('/api/tipo-despesa', tipoDespesaRoute);
+
+
 app.use('/api/tipo-pagamento', tipoPagamentoRoute);
 app.use('/api/venda-direta', vendaDiretaRoute); */
 
