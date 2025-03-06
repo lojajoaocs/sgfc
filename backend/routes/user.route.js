@@ -14,7 +14,7 @@ router.get("/all", validateToken, getAllUsers);
 router.get("/allTable", validateToken, getAllUsersTable);
 router.get("/current", validateToken, getCurrentUser);
 //router.post("/create", validateToken, createUser)
-router.put("/update/:id", validateToken, updateUser);
+router.put("/update/id", validateToken, updateUser);
 router.delete("/delete/user-id", validateToken, deleteUser);
 router.delete("/delete/current", validateToken, deleteCurrentUser);
 //router.put("/remove-capacidade/:id", validateToken, removeCapacidade);

@@ -8,15 +8,6 @@ export const getFuncao = async (req, res, next) => {
             where:{
                 id:id,
             },
-            relationLoadStrategy: "join",
-            include:{
-                colaboradores: {
-                    select: {
-                        password: false,
-                    }
-                }
-
-            },
         }).finally(async () => await prisma.$disconnect());
         if (!funcao) {
             const error =  new Error('funcao not found');
@@ -44,14 +35,7 @@ export const createFuncao = async (req, res, next) => {
          
      
     if(funcao){
-
-        res.status(201).json({
-            _id:newRegister._id,
-            nome:newRegister.nome,
-            codigo:newRegister.codigo,
-            nivelAcesso:newRegister.nivelAcesso,
-            ativo:newRegister.ativo,
-        })
+        res.status(201).json({funcao})
      }else{
         return res.status(400).json({error :"Invalid User data"});
      }
@@ -63,35 +47,46 @@ export const createFuncao = async (req, res, next) => {
 
 export const deleteFuncao = async (req, res, next) => {
     try {
-        const {id:_id} = req.body;
+        const {id:id} = req.body;
        
-        await Funcao.findByIdAndDelete({_id});
+        await prisma.funcao.delete({
+            where:{
+                id:id,
+            },
+        }).finally(async () => await prisma.$disconnect());
         res.status(200).json({message:"Registro deletado"});
         
     } catch (error) {
         next(error);
-       /*  console.log("Error in delete funcao FuncaoController", error);
-        return res.status(500).json({ error: "Internal Server error" + error }); */
     }
 };
 
 export const updateFuncao = async (req, res, next) => {
     const { nome, codigo, nivelAcesso, ativo} = req.body;
-    const {id:_id} = req.body;
+    const {id:id} = req.body;
     try {
-        let funcao = await Funcao.findById(_id);
+        let funcao = await prisma.funcao.findUnique({
+            where:{
+                id:id,
+            },
+        }).finally();
         
         if (!funcao) {
             return res.status(404).json({ error: "funcao not found" });
         }
-              
-        funcao.nome = nome || funcao.nome;
-        funcao.codigo = codigo || funcao.codigo;
-        funcao.nivelAcesso = nivelAcesso || funcao.nivelAcesso;
-        funcao.ativo = ativo || funcao.ativo;
 
-        funcao = await funcao.save();
-
+        funcao = await prisma.funcao.update({
+            where:{
+                id:id,
+            },
+            data:{
+                nome: nome || funcao.nome,
+                codigo: codigo || funcao.codigo,
+                nivelAcesso: nivelAcesso || funcao.nivelAcesso,
+                ativo: ativo || funcao.ativo
+            }
+        }).finally(async () => await prisma.$disconnect());
+      
         return res.status(200).json(funcao);
       
     } catch (error) {
@@ -104,7 +99,11 @@ export const updateFuncao = async (req, res, next) => {
 
 export const getAllFuncao = async (req, res, next) => {
     try {
-        const funcao = await Funcao.find().sort({nome:1});
+        const funcao = await prisma.funcao.findMany({
+            orderBy:{
+                nome:"asc",
+            },
+        }).finally(async () => await prisma.$disconnect());
 
         if(funcao.length === 0){
             return res.status(200).json(['Nenhuma funcao']);
@@ -113,8 +112,6 @@ export const getAllFuncao = async (req, res, next) => {
         
     } catch (error) {
         next(error);
-        /* console.log("Error in getAllFuncao no FuncaoController", error);
-        return res.status(500).json({ error: "Internal Server error =>" + error}); */
-        
     }
 };
+

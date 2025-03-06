@@ -1,7 +1,5 @@
-//import {generateToken, generateTokenAndSetCookie } from "../lib/utils/generateToken.js";
 import prisma from "../db/db.js";
 import { generateToken } from "../middleware/auth.js";
-//import Usuario from "../models/usuario.model.js";
 import bcrypt from "bcryptjs"
 
 export const signup = async (req, res, next) => {
@@ -41,7 +39,7 @@ export const signup = async (req, res, next) => {
      const salt = await bcrypt.genSalt(10);
      const hashedPassword = await bcrypt.hash(password,salt);
      
-     const newUser = prisma.user.create({
+     const newUser = await prisma.user.create({
          data:{
             fullName : 'fullName',
             username : username,
@@ -84,19 +82,15 @@ export const signup = async (req, res, next) => {
             },
             relationLoadStrategy: "join",
             include:{
-               capacidades:true,
-               funcao:true,
-               lojas:true,
-               metaIndividual:true,
-               pontosExtras:true,
-               registrosCaixas:true,
-               registrosDespesas:true,
-               vendasDiretas:true, 
-            },
-           /*  omit:{
-               password:true,
-            }, */
-                 
+                capacidades:true,
+                colaboradores:{
+                    include:{
+                        loja:true,
+                        funcao:true,
+                    }
+                },
+             
+            },                 
          })
         if(!user){
             async () => await prisma.$disconnect();

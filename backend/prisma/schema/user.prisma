@@ -15,7 +15,7 @@ model User {
     updated_at   DateTime @default(now()) @updatedAt
 
     colaboradores              LojaFuncionario[]
-    pontosExtrasColabopradores PontoExtraFuncionario[]
+    pontosExtrasColaboradores  PontoExtraFuncionario[]
     capacidades                Capacidade[]
     vendasDiretasColaboradores VendaDiretaFuncionario[]
     metaIndividual             Meta_Individual?

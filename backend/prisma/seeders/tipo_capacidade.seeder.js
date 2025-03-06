@@ -1,15 +1,15 @@
 import prisma from "../../db/db.js";
 
+async function deletaTipoCapacidade() {
+    await prisma.tipo_Capacidade.deleteMany().finally();
+    return true;
+}
+
 export default async function tipoCapacidadeSeed() {
     
     const check = await prisma.tipo_Capacidade.findMany().then((data) => {
             if (data.length > 0) {
-                (async()=> await prisma.capacidade.findMany().then((data) => {
-                    if (data.length > 0){
-                       (async () =>await prisma.capacidade.deleteMany().finally());
-                    }
-                }))
-                (async () =>await prisma.tipo_Capacidade.deleteMany().finally());
+               deletaTipoCapacidade();
             }
         }).catch((error) => {
             console.error("Busca tipo Capacidade pra ver se tem dados :", error);
@@ -17,7 +17,7 @@ export default async function tipoCapacidadeSeed() {
         });
 
     try {
-        prisma.tipo_Capacidade.createMany({
+        await prisma.tipo_Capacidade.createMany({
             data: [
             {
                 descricao: "Capacidade de inserir/gravar",

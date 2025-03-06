@@ -21,16 +21,20 @@ const funcaoConsultor = await prisma.funcao.findUnique({
             }).finally();
   
 try {
+  const password = "123456";
+  const salt = await bcrypt.genSalt(10);
+  const hashedPassword = await bcrypt.hash(password,salt);
+
   prisma.user.createMany({
     data: [
       {
         email: "admin@admin.com",
-        password: "123456",
+        password: hashedPassword,
         username: "admin",
       },
       {
         email: "admin2@admin.com",
-        password: "123456",
+        password: hashedPassword,
         username: "admin2",
       },
     ],

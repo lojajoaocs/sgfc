@@ -5,7 +5,6 @@ export default async function lojaFuncionarioSeed() {
     const users = await prisma.user.findMany({
             select: {
                 id: true,
-                funcao_id: true,
             }
         }).finally();
     
@@ -37,19 +36,19 @@ export default async function lojaFuncionarioSeed() {
         await prisma.lojaFuncionario.createMany({
             data: [
                 {
-                    lojaId: lojas[0].id,
-                    userId: users[0].id,
-                    funcaoId: admin.id ,
+                    loja_id: lojas[0].id,
+                    user_id: users[0].id,
+                    funcao_id: admin.id ,
                 },
                 {
-                    lojaId: lojas[0].id,
-                    userId: users[1].id,
-                    funcaoId: admin.id ,
+                    loja_id: lojas[0].id,
+                    user_id: users[1].id,
+                    funcao_id: admin.id ,
                 },
                 {
-                    lojaId: lojas[1].id,
-                    userId: users[2].id,
-                    funcaoId: consultor.id ,
+                    loja_id: lojas[1].id,
+                    user_id: users[2].id,
+                    funcao_id: consultor.id ,
                 }
            
         ]

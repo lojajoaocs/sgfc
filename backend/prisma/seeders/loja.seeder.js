@@ -2,6 +2,16 @@ import { Regiao } from "@prisma/client";
 import prisma from "../../db/db.js";
 
 export default async function lojaSeed() {
+
+    const check = await prisma.loja.findMany().then((data) => {
+                if (data.length > 0) {
+                   
+                    prisma.loja.deleteMany().finally();
+                }
+            }).catch((error) => {
+                console.error("Busca loja Seed Loja pra ver se tem dados :", error);
+                return false;       
+            });
     
     const users = await prisma.user.findMany({
             select: {
@@ -36,7 +46,7 @@ export default async function lojaSeed() {
         return true;
         
     } catch (error) {
-        console.error("Funcao seeding error:", error);
+        console.error("Loja seeding error:", error);
         return false;
     }
 

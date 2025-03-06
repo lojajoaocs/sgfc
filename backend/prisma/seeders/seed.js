@@ -4,6 +4,7 @@ import tipoCapacidadeSeed from './tipo_capacidade.seeder.js';
 import capacidadeSeed from './capacidade.seeder.js';
 import funcaoSeed from './funcao.seeder.js';
 import lojaSeed from "./loja.seeder.js";
+import lojaFuncionarioSeed from "./loja_funcionario.seeder.js";
 
 
 async function seed() {
@@ -64,11 +65,11 @@ async function seed() {
   try {
     const lojaFunc = await lojaFuncionarioSeed();
     if (lojaFunc) {
-      console.log("Loja seeding completed successfully.");
+      console.log("Loja funcionario seeding completed successfully.");
       //(async () => await prisma.$disconnect());
     } 
   } catch (error) {
-    console.log("Loja seeding failed.");
+    console.log("Loja lojaFuncionarioSeed failed.");
   }
 
   (async () => await prisma.$disconnect());
