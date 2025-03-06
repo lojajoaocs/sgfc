@@ -7,9 +7,9 @@ model Funcao {
     created_at   DateTime @default(now())
     updated_at   DateTime @updatedAt
 
-    lojaColaboradores         LojaFuncionario[]
-    pontoExtraColaboradores   PontoExtraFuncionario[]
-    vendasDiretaColaboradores VendaDiretaFuncionario[]
+    lojasColaboradores         LojaFuncionario[]
+    pontosExtrasColaboradores  PontoExtraFuncionario[]
+    vendasDiretasColaboradores VendaDiretaFuncionario[]
 
     @@map("funcoes")
 }

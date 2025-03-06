@@ -14,7 +14,7 @@ model Registro_Despesa {
     created_at           DateTime          @default(now())
     updated_at           DateTime          @updatedAt
 
-    categoriaPagamentos    Categoria_Pagamento @relation(fields: [categoria_pagamento_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    categoriasPagamentos   Categoria_Pagamento @relation(fields: [categoria_pagamento_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
     categoria_pagamento_id String
 
     @@map("registros_despesas")

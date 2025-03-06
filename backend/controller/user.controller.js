@@ -1,6 +1,6 @@
 import bcrypt from 'bcryptjs';
-import { generateToken } from "../middleware/auth.js";
 import prisma from '../db/db.js';
+import { objectIncludesUser } from '../lib/utils/objecstIncludes.js';
 
 export const registerUser = async (req, res, next) => {
     try {
@@ -161,22 +161,21 @@ try {
  * @returns {Promise<Object>} - The updated user object.
  */
 export const updateUser = async (req, res, next) => {
-    const { fullName, username, email, currentPassword, newPassword, capacidades, ativo } = req.body;
-    let config = {};
-   /*  if(lojaPadrao) {
-        config = {
-            loja_padrao: lojaPadrao,
-        }
-    } */
+    const { fullName, username, email, currentPassword, newPassword, capacidadesAdd, capacidadesRemove, ativo, config } = req.body;
+      
     let {profileImg} = req.body;
 
     const {id: id} = req.body;
+
+    let add, remove;
 
     try {
         let user = await prisma.user.findUnique({
             where:{
                 id:id,
             },
+            relationLoadStrategy: "join",
+            include: objectIncludesUser,
         });
         if (!user) {
             return res.status(404).json({ error: "User not found" });
@@ -196,22 +195,15 @@ export const updateUser = async (req, res, next) => {
             user.password = await bcrypt.hash(newPassword, salt);
         }
 
-        /* if(capacidades.length > 1){
-            user = await prisma.user.updateMany({
-                where:{
-                    id:id,
-                },
-                data:{
-                       capacidades: {
-                        connectOrCreate: capacidades,
-                        where: {
-                            id: capacidades.id,
-                        }
-                    }
-                },
-            });
-           
-        } */
+        let capacidadesUpdate = {};
+    
+        if (capacidadesAdd?.length > 0) {
+            capacidadesUpdate.connect = capacidadesAdd.map(id => ({ id: id }));
+        }
+        
+        if (capacidadesRemove?.length > 0) {
+            capacidadesUpdate.disconnect = capacidadesRemove.map(id => ({ id: id }));
+        }
 
         user = await prisma.user.update({
             where:{
@@ -225,15 +217,15 @@ export const updateUser = async (req, res, next) => {
                 profile_img: profileImg || user.profile_img,
                 config :  config || user.config,
                 ativo : ativo || user.ativo,
-                capacidades: {
-                    connect: capacidades.map(id => ({
-                        id: id
-                    }))
-                }
+                config: config || user.config,
+                capacidades: capacidadesUpdate,
+            
             },
             omit:{
                 password:true,
-            }
+            },
+            relationLoadStrategy: "join",
+            include: objectIncludesUser,
         }).finally(async () => await prisma.$disconnect());
 
         /*user.password = null; // pass should be null in response
@@ -312,35 +304,11 @@ export const getCurrentUser = async (req, res, next) => {
     if (req.userId) {
       try {
           const user = await prisma.user.findUnique({
-              where:{
-                  id:req.userId,
-              },
-              relationLoadStrategy: "join",
-              include:{
-                metaIndividual:true,
-                capacidades:true,
-                registrosCaixas:true,
-                registrosDespesas:true,
-                vendasDiretasColaboradores:{
-                    include:{
-                        vendaDireta:true,
-                        funcao:true,
-                    }
-                },
-                pontosExtrasColaboradores:{
-                    include:{
-                        pontoExtra:true,
-                        funcao:true,
-                    }
-                },
-                colaboradores:{
-                    include:{
-                        loja:true,
-                        funcao:true,
-                    }
-                },
-             
+            where:{
+                id:req.userId,
             },
+            relationLoadStrategy: "join",
+            include: objectIncludesUser,
             omit:{
                 password:true,
             }
@@ -367,31 +335,7 @@ export const getAllUsers = async (req, res, next) => {
                 username: "asc",
             }],
             relationLoadStrategy: "join",
-            include:{
-                metaIndividual:true,
-                capacidades:true,
-                registrosCaixas:true,
-                registrosDespesas:true,
-                vendasDiretasColaboradores:{
-                    include:{
-                        vendaDireta:true,
-                        funcao:true,
-                    }
-                },
-                pontosExtrasColaboradores:{
-                    include:{
-                        pontoExtra:true,
-                        funcao:true,
-                    }
-                },
-                colaboradores:{
-                    include:{
-                        loja:true,
-                        funcao:true,
-                    }
-                },
-             
-            },
+            include: objectIncludesUser,
             omit:{
                 password:true,
             }
@@ -423,37 +367,7 @@ export const getAllUsersTable = async (req, res, next) => {
                 profile_img:true,
                 ativo:true,
             },
-           /*  relationLoadStrategy: "join",
-            include:{
-                metaIndividual:true,
-                capacidades:true,
-                registrosCaixas:true,
-                registrosDespesas:true,
-                vendasDiretasColaboradores:{
-                    include:{
-                        vendaDireta:true,
-                        funcao:true,
-                    }
-                },
-                pontosExtrasColaboradores:{
-                    include:{
-                        pontoExtra:true,
-                        funcao:true,
-                    }
-                },
-                colaboradores:{
-                    include:{
-                        loja:true,
-                        funcao:true,
-                    }
-                },
-             
-            }, */
-             /* omit:{
-                password:true,
-            }  */
-          
-            }).finally(async () => await prisma.$disconnect());
+        }).finally(async () => await prisma.$disconnect());
 
         if(users.length === 0){
             return res.status(200).json(['Nenhum usuario']);
