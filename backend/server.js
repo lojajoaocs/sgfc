@@ -18,6 +18,9 @@ import tipoDespesaRoute from "./routes/tipoDespesa.route.js";
 import categoriaDespesaRoute from "./routes/categoriaDespesa.route.js";
 import categoriaPagamentoRoute from "./routes/categoriaPagamento.route.js";
 import tipoPagamentoRoute from "./routes/tipoPagamento.route.js";
+import metaRoute from "./routes/meta.route.js";
+import metaIndividualRoute from "./routes/metaIndividual.route.js";
+import lojaRoute from "./routes/loja.route.js";
 
 import { errorHandler } from "./middleware/errorHandler.js"
 
@@ -26,11 +29,10 @@ import { errorHandler } from "./middleware/errorHandler.js"
 
 
 
-import lojaRoute from "./routes/loja.route.js";
+
 import pontoExtraRoute from "./routes/pontoExtra.route.js";
 import vendaDiretaRoute from "./routes/vendaDireta.route.js";
-import metaRoute from "./routes/meta.route.js";
-import metaIndividualRoute from "./routes/metaIndividual.route.js";
+
 import registroCaixaRoute from "./routes/registroCaixa.route.js";
 import registroDespesaRoute from "./routes/registroDespesa.route.js";
 
@@ -89,14 +91,16 @@ app.use('/api/tipo-despesa', tipoDespesaRoute);
 app.use('/api/categoria-despesa', categoriaDespesaRoute);
 app.use('/api/categoria-pagamento', categoriaPagamentoRoute);
 app.use('/api/tipo-pagamento', tipoPagamentoRoute);
+app.use('/api/meta-individual', metaIndividualRoute);
+app.use('/api/meta', metaRoute);
+app.use('/api/loja', lojaRoute);
 /*
 
 
 
 
-app.use('/api/loja', lojaRoute);
-app.use('/api/meta-individual', metaIndividualRoute);
-app.use('/api/meta', metaRoute);
+
+
 app.use('/api/ponto-extra', pontoExtraRoute);
 app.use('/api/registro-caixa', registroCaixaRoute); 
 app.use('/api/registro-despesa', registroDespesaRoute);

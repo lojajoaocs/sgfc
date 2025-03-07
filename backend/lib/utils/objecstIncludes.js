@@ -30,49 +30,185 @@ export const objectIncludesFuncao = {
     lojasColaboradores:{
         include:{
             loja:true,
-            user:true,
+            user:{
+                omit:{
+                     password:true,
+                 }
+            },
             funcao:true,
         },
     },
     vendasDiretasColaboradores:{
         include:{
             vendaDireta:true,
-            user:true,
+            user:{
+                omit:{
+                    password:true,
+                }
+            },
+            
             funcao:true,
         }
     },
     pontosExtrasColaboradores:{
         include:{
             pontoExtra:true,
-            user:true,
+            user:{
+                omit:{
+                    password:true,
+                }
+            },
             funcao:true,
         }
     }
    
 }
 
-/* {
-                metaIndividual:true,
-                capacidades:true,
-                registrosCaixas:true,
-                registrosDespesas:true,
-                vendasDiretasColaboradores:{
-                    include:{
-                        vendaDireta:true,
-                        funcao:true,
+export const objectIncludesLojaFull = {
+    colaboradores:{
+        include:{
+            user:{
+                omit:{
+                        password:true,
+                    }
+            },
+            funcao:true,
+        },
+    },
+    vendasDiretas:{
+        include:{
+            vendasDiretasColaboradores:{
+                include:{
+                    user:{
+                        omit:{
+                            password:true,
+                        }
+                    },
+                   funcao:true,
+                },
+            },
+            lojas:true,
+        }
+    },
+    pontosExtras:{
+        include:{
+            colaboradores:{
+                include:{
+                    user:{
+                        omit:{
+                            password:true,
+                        }
+                    },
+                    funcao:true,
+                },
+            }
+        }
+    },
+    registrosCaixas:{
+        include:{
+            usuario:{
+                omit:{
+                    password:true,
+                }
+            },
+        }
+    },
+    registrosDespesas:{
+        include:{
+            usuario:{
+                omit:{
+                    password:true,
+                }
+            }
+        }
+    },
+    metas: {
+        include:{
+           metasIndividuais:{
+            include:{
+                colaborador:{
+                    omit:{
+                        password:true,
                     }
                 },
-                pontosExtrasColaboradores:{
-                    include:{
-                        pontoExtra:true,
-                        funcao:true,
+                }
+             }
+           }
+           
+        }
+    
+
+}
+
+export const objectIncludesLoja = {
+    colaboradores:{
+        include:{
+            user:{
+                omit:{
+                    password:true,
+                }
+            },
+            funcao:true,
+        },
+    },
+    vendasDiretas:{
+        include:{
+            vendasDiretasColaboradores:{
+                include:{
+                   user:{
+                        omit:{
+                            password:true,
+                        },
+                   },
+                   funcao:true,
+                },
+            },
+        }
+    },
+    pontosExtras:{
+        include:{
+            colaboradores:{
+                include:{
+                    user:{
+                        omit:{
+                            password:true,
+                        }
+                    },
+                    funcao:true,
+                },
+            }
+        }
+    },
+    registrosCaixas:{
+        include:{
+           usuario:{
+                omit:{
+                    password:true,
+                },
+            }
+        }    
+    },
+    registrosDespesas:{
+        include:{
+            usuario:{
+                omit:{
+                    password:true,
+                }
+            },
+        }
+    },
+    metas: {
+        include:{
+           metasIndividuais:{
+            include:{
+                colaborador:{
+                    omit:{
+                        password:true,
                     }
                 },
-                colaboradores:{
-                    include:{
-                        loja:true,
-                        funcao:true,
-                    }
-                },
-             
-            }, */
+             }
+           }
+           
+        }
+    }
+}

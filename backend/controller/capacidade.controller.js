@@ -17,7 +17,7 @@ try{
     if (!capacidade) {
         return res.status(404).json({ error: "Capacidade not found" });
     }  
-    res.status(200).json(capacidade);
+    return res.status(200).json(capacidade);
 } catch (error) {
     next(error);  
 }
@@ -40,7 +40,7 @@ export const createCapacidade = async (req, res, next) => {
         }).finally(async () => await prisma.$disconnect());              
         
 
-        res.status(201).json(newRegister);
+        return res.status(201).json(newRegister);
      
    } catch (error) {
         next(error);
@@ -58,7 +58,7 @@ export const deleteCapacidade = async (req, res, next) => {
             }
         }).finally(async () => await prisma.$disconnect());
 
-        res.status(200).json({message:"Registro deletado"});
+        return res.status(200).json({message:"Registro deletado"});
         
     } catch (error) {
         next(error);
@@ -122,7 +122,7 @@ export const getAllCapacidade = async (req, res, next) => {
         if(capacidade.length === 0){
             return res.status(200).json(['Nenhuma Capacidade']);
         }
-        res.status(200).json(capacidade);
+        return res.status(200).json(capacidade);
         
     } catch (error) {
         next(error);

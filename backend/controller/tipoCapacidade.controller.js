@@ -16,7 +16,7 @@ export const getTipoCapacidade = async (req, res, next) => {
         if (!tipoCapacidade) {
             return res.status(404).json({ error: "Tipo Capacidade not found" });
         } 
-        res.status(200).json(tipoCapacidade);
+        return res.status(200).json(tipoCapacidade);
     } catch (error) {
         next(error);
     
@@ -35,7 +35,7 @@ export const createTipoCapacidade = async (req, res, next) => {
          },
        }).finally(async () => await prisma.$disconnect());
 
-       res.status(201).json(newRegister);
+       return res.status(201).json(newRegister);
        
       } catch (error) {
            next(error);
@@ -54,7 +54,7 @@ export const deleteTipoCapacidade = async (req, res, next) => {
         if (!tipoCapacidade) {
             return res.status(404).json({ error: "Tipo Capacidade not found" });
         }
-        res.status(200).json({message:"Registro deletado"});
+        return res.status(200).json({message:"Registro deletado"});
         
     } catch (error) {
         next(error);
@@ -118,7 +118,7 @@ export const getAllTipoCapacidade = async (req, res, next) => {
         if(tipoCapacidade.length === 0){
             return res.status(200).json(['Nenhum tipo de capacidade']);
         }
-        res.status(200).json(tipoCapacidade);
+        return res.status(200).json(tipoCapacidade);
         
     } catch (error) {
         next(error);

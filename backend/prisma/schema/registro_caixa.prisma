@@ -1,6 +1,6 @@
 model Registro_Caixa {
     id                     String   @id @default(uuid())
-    valor                  Float    @default(0)
+    valor                  Int      @default(0)
     data                   DateTime @default(now())
     descricao              String?
     user_id                String?

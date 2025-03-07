@@ -17,7 +17,7 @@ export const getFuncao = async (req, res, next) => {
             next(error);
     
         }  
-        res.status(200).json(funcao);
+        return res.status(200).json(funcao);
     } catch (error) {    
         next(error);
     }
@@ -39,7 +39,7 @@ export const createFuncao = async (req, res, next) => {
          
      }).finally(async () => await prisma.$disconnect());
 
-     res.status(201).json({funcao})
+     return res.status(201).json({funcao})
     
    } catch (error) {
         next(error);
@@ -56,7 +56,7 @@ export const deleteFuncao = async (req, res, next) => {
                 id:id,
             },
         }).finally(async () => await prisma.$disconnect());
-        res.status(200).json({message:"Registro deletado"});
+        return res.status(200).json({message:"Registro deletado"});
         
     } catch (error) {
         next(error);
@@ -114,7 +114,7 @@ export const getAllFuncao = async (req, res, next) => {
         if(funcao.length === 0){
             return res.status(200).json(['Nenhuma funcao']);
         }
-        res.status(200).json(funcao);
+        return res.status(200).json(funcao);
         
     } catch (error) {
         next(error);

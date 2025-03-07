@@ -21,5 +21,5 @@ export const errorHandler = async (error, req, res, next) => {
     }
 
     console.error("Error:", error);  
-    res.status(500).json({ message: "Server error -> " + error });
+    return res.status(500).json({ message: "Server error -> " + error });
   };

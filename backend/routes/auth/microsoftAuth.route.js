@@ -7,7 +7,7 @@ import { generateToken } from '../../middleware/auth.js';
 const router = express.Router();
 
 router.get('/',(req,res) => {
-    res.send('<a href="/api/ma/auth/microsoft">Authenticate with Microsoft</a>');
+    return res.send('<a href="/api/ma/auth/microsoft">Authenticate with Microsoft</a>');
 });
 
 router.get('/auth/microsoft', passport.authenticate('microsoft'));
@@ -39,7 +39,7 @@ router.get('/auth/microsoft/callback', passport.authenticate('microsoft',{
               secure: process.env.NODE_ENV === 'production',
             });
 
-            res.status(200).json({token});
+            return res.status(200).json({token});
         
         } catch (error) {
             console.log('Erro no callback do Microsoft',error);

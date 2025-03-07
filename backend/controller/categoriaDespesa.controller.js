@@ -15,7 +15,7 @@ export const getCategoriaDespesa = async (req, res) => {
         if (!categoria) {
             return res.status(404).json({ error: "Categoria not found" });
         }  
-        res.status(200).json(categoria);
+        return res.status(200).json(categoria);
     } catch (error) {
         next(error);    
     }
@@ -34,7 +34,7 @@ export const createCategoriaDespesa = async (req, res, next) => {
                 }
             }
         });
-        res.status(201).json(newRegister)
+        return res.status(201).json(newRegister)
      
    } catch (error) {
         next(error);
@@ -52,7 +52,7 @@ export const deleteCategoriaDespesa = async (req, res, next) => {
             }
         });
         
-        res.status(200).json({message:"Registro deletado"});
+        return res.status(200).json({message:"Registro deletado"});
         
     } catch (error) {
         next(error);
@@ -116,7 +116,7 @@ export const getAllCategoriaDespesa = async (req, res, next) => {
         if(categorias.length === 0){
             return res.status(200).json(['Nenhuma categoria']);
         }
-        res.status(200).json(categorias);
+        return res.status(200).json(categorias);
         
     } catch (error) {
         next(error);

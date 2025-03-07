@@ -82,7 +82,7 @@ export const getUserProfileMail = async (req, res, next) => {
            /*  (async () => await prisma.$disconnect());
             return res.status(404).json({ error: "User not found" }); */
         }  
-        res.status(200).json(user);
+        return res.status(200).json(user);
     } catch (error) {    
         next(error);
     }
@@ -107,7 +107,7 @@ try {
         const error =  new Error('User not found');
         next(error);
     }  
-    res.status(200).json(user);
+    return res.status(200).json(user);
 } catch (error) {    
     next(error);
 }
@@ -230,7 +230,7 @@ export const deleteUser = async (req, res, next) => {
                 id:id,
             },
         }).finally(async () => await prisma.$disconnect());
-        res.status(200).json({message:"User deleted"});
+        return res.status(200).json({message:"User deleted"});
         
     } catch (error) {
         next(error);
@@ -247,7 +247,7 @@ export const deleteCurrentUser = async (req, res, next) => {
                 id:currentUserId,
             },
         });
-        res.status(200).json({message:"User deleted"});
+        return res.status(200).json({message:"User deleted"});
         
     } catch (error) {
         next(error);
@@ -273,12 +273,12 @@ export const getCurrentUser = async (req, res, next) => {
                 next(error);
               //return res.status(404).json({ error: "User not found" });
           }  
-          res.status(200).json(user);
+          return res.status(200).json(user);
       } catch (error) {    
           next(error);
       }
     } else {
-      res.status(401).json({ message: "Not authenticated" });
+      return res.status(401).json({ message: "Not authenticated" });
     }
 };
 
@@ -298,7 +298,7 @@ export const getAllUsers = async (req, res, next) => {
         if(users.length === 0){
             return res.status(200).json(['Nenhum usuario']);
         }
-        res.status(200).json(users);
+        return res.status(200).json(users);
         
     } catch (error) {
         next(error);
@@ -326,7 +326,7 @@ export const getAllUsersTable = async (req, res, next) => {
         if(users.length === 0){
             return res.status(200).json(['Nenhum usuario']);
         }
-        res.status(200).json(users);
+        return res.status(200).json(users);
 
     } catch (error) {
         next(error);

@@ -11,7 +11,7 @@ export const getTipoDespesa = async (req, res, next) => {
         if (!tipoDespesa) {
             return res.status(404).json({ error: "Tipo Despesa not found" });
         } 
-        res.status(200).json(tipoDespesa);
+        return res.status(200).json(tipoDespesa);
     } catch (error) {
         next(error);    
     }
@@ -34,7 +34,7 @@ export const createTipoDespesa = async (req, res, next) => {
             }
         });
          
-        res.status(201).json({newRegister})
+        return res.status(201).json({newRegister})
      
      } catch (error) {
         next(error);       
@@ -51,7 +51,7 @@ export const deleteTipoDespesa = async (req, res, next) => {
             }
         });
         
-        res.status(200).json({message:"Registro deletado"});
+        return res.status(200).json({message:"Registro deletado"});
         
     } catch (error) {
         next(error);
@@ -103,7 +103,7 @@ export const getAllTipoDespesa = async (req, res, next) => {
         if(tipoDespesa.length === 0){
             return res.status(200).json(['Nenhum tipo de despesa']);
         }
-        res.status(200).json(tipoDespesa);
+        return res.status(200).json(tipoDespesa);
         
     } catch (error) {
         next(error);

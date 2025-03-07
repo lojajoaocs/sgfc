@@ -15,7 +15,7 @@ export const getTipoPagamento = async (req, res, next) => {
         if (!tipoPagamento) {
             return res.status(404).json({ error: "Tipo Pagamento not found" });
         } 
-        res.status(200).json(tipoPagamento);
+        return res.status(200).json(tipoPagamento);
     } catch (error) {
         next(error);
     
@@ -33,7 +33,7 @@ export const createTipoPagamento = async (req, res, next) => {
         }
     });
     
-    res.status(201).json(newRegister);
+    return res.status(201).json(newRegister);
      
    } catch (error) {
         next(error);
@@ -50,7 +50,7 @@ export const deleteTipoPagamento = async (req, res, next) => {
             }
         });
 
-        res.status(200).json({message:"Registro deletado"});
+        return res.status(200).json({message:"Registro deletado"});
         
     } catch (error) {
         next(error);
@@ -105,7 +105,7 @@ export const getAllTipoPagamento = async (req, res, next) => {
         if(tipoPagamento.length === 0){
             return res.status(200).json(['Nenhum tipo de pagamento']);
         }
-        res.status(200).json(tipoPagamento);
+        return res.status(200).json(tipoPagamento);
         
     } catch (error) {
         next(error);

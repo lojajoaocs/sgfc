@@ -1,7 +1,7 @@
 model Meta_Individual {
     id              String   @id @default(uuid())
-    valor_meta      Float    @default(0)
-    valor_realizado Float    @default(0)
+    valor_meta      Decimal  @default(0)
+    valor_realizado Decimal  @default(0)
     data_inicial    DateTime @default(now())
     data_final      DateTime @default(now())
     created_at      DateTime @default(now())
@@ -9,8 +9,8 @@ model Meta_Individual {
     meta_id         String
     colaborador_id  String   @unique
 
-    colaborador User  @relation(fields: [colaborador_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
-    meta        Meta? @relation(fields: [meta_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    colaborador User @relation(fields: [colaborador_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    meta        Meta @relation(fields: [meta_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
 
     @@map("metas_individuais")
 }

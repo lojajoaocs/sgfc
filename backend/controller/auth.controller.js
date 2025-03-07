@@ -54,7 +54,7 @@ export const signup = async (req, res, next) => {
          httpOnly: true,
          secure: process.env.NODE_ENV === 'production',
       });
-      res.status(201).json({ token });
+      return res.status(201).json({ token });
       //res.redirect('/protected')  
       
    } catch (error) {
@@ -113,7 +113,7 @@ export const signup = async (req, res, next) => {
             secure: process.env.NODE_ENV === 'production',
           });
 
-         res.status(200).json({ 
+         return res.status(200).json({ 
             token: req.cookies.jwt,
            // user: user,
             //user: req.user
