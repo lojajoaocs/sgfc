@@ -62,8 +62,18 @@ export const deleteCategoriaDespesa = async (req, res, next) => {
 export const updateCategoriaDespesa = async (req, res, next) => {
     const { nome, ativo, tipoDespesa } = req.body;
     const { id } = req.body;
+    let tipoDespesaUpdate ={}
+
+    if(tipoDespesa){
+        tipoDespesaUpdate.connect = {id: tipoDespesa}
+    }
+
     try {
-        let categoria = await CategoriaDespesa.findById({id});
+        let categoria = await prisma.categoria_Despesa.findUnique({
+            where: {
+                id: id
+            }
+        });
         
         if (!categoria) {
             return res.status(404).json({ error: "Categoria not found" });
@@ -74,13 +84,13 @@ export const updateCategoriaDespesa = async (req, res, next) => {
                 id: id
             },
             data: {
-                nome: nome,
-                ativo: ativo,
-                tipoDespesa: {
-                    connect: {
-                        id: tipoDespesa
-                    }
-                }
+                nome: nome || categoria.nome,
+                ativo: ativo || categoria.ativo,
+                tipoDespesa: tipoDespesaUpdate,
+            },
+            relationLoadStrategy: "join",
+            include: {
+                tipoDespesa: true,
             }
         });
     

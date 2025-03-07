@@ -9,13 +9,13 @@ enum tipoPagamento {
 }
 
 model Tipo_Pagamento {
-    id         String   @id @default(uuid())
+    id         String        @id @default(uuid())
     descricao  String?
-    ativo      Boolean  @default(true)
-    created_at DateTime @default(now())
-    updated_at DateTime @updatedAt
+    tipo       tipoPagamento
+    ativo      Boolean       @default(true)
+    created_at DateTime      @default(now())
+    updated_at DateTime      @updatedAt
 
-    tipo                 tipoPagamento?
     categoriasPagamentos Categoria_Pagamento[]
     registrosCaixas      Registro_Caixa[]
 

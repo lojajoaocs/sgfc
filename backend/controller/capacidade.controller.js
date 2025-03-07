@@ -70,6 +70,12 @@ export const deleteCapacidade = async (req, res, next) => {
 export const updateCapacidade = async (req, res, next) => {
     const {descricao, codigo, ativo, tipoCapacidade} = req.body;
     const {id} = req.body;
+    let tipoCapacidadeUpdate ={}
+
+    if(tipoCapacidade){
+        tipoCapacidadeUpdate.connect = {id: tipoCapacidade}
+    }
+    
     try {
         let capacidade = await prisma.capacidade.findUnique({
             where: {
@@ -89,11 +95,7 @@ export const updateCapacidade = async (req, res, next) => {
                 descricao: descricao,
                 codigo: codigo,
                 ativo: ativo,
-                tiposCapacidades: {
-                    connect: {
-                        id: tipoCapacidade
-                    }
-                }
+                tiposCapacidades: tipoCapacidadeUpdate,
             }
         }).finally(async () => await prisma.$disconnect());
         
