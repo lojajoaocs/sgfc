@@ -8,5 +8,9 @@ model Campanha {
     created_at   DateTime @default(now())
     updated_at   DateTime @updatedAt
 
+    lojas            Loja[]
+    metas            Meta[]
+    metasIndividuais Meta_Individual[]
+
     @@map("campanhas")
 }

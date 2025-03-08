@@ -9,8 +9,9 @@ model Meta_Individual {
     meta_id         String
     colaborador_id  String   @unique
 
-    colaborador User @relation(fields: [colaborador_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
-    meta        Meta @relation(fields: [meta_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    colaborador User       @relation(fields: [colaborador_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    meta        Meta       @relation(fields: [meta_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    campanhas   Campanha[]
 
     @@map("metas_individuais")
 }

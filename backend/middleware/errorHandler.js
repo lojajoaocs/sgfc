@@ -1,8 +1,6 @@
-import prisma from "../db/db.js";
+import { Prisma } from "@prisma/client";
 
 export const errorHandler = async (error, req, res, next) => {    
-
-  async () => await prisma.$disconnect();
 
   if (error.name === "MongoError" && error.code === 11000) {
       return res.status(400).json({ message: "Duplicate key error" });
@@ -18,6 +16,15 @@ export const errorHandler = async (error, req, res, next) => {
   
     if (error.name === "CastError") {
       return res.status(400).json({ message: "Invalid ID" });
+    }
+
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (error.code === "P2014") {
+        return res.status(400).json({ message: "Unique constraint failed" });
+      }else{
+        return res.status(400).json({ message: "Prisma error", error });
+      }
+    
     }
 
     console.error("Error:", error);  

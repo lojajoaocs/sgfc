@@ -1,5 +1,5 @@
 import prisma from '../db/db.js';
-import { centsToMoneyBRL, stringToCents, stringToCentsBRL } from '../services/moneyToCents.service.js';
+import { stringToCentsBRL } from '../services/moneytocents.service.js';
 
 BigInt.prototype.toJSON = function () {
     const int = Number.parseInt(this.toString());
@@ -40,8 +40,8 @@ export const createMeta = async (req, res, next) => {
      let mes_final = new Date(dataFinal).getMonth()+1;
      let ano_inicial = new Date(dataInicial).getFullYear();
      let ano_final = new Date(dataFinal).getFullYear();
-     dataInicial = new Date(dataInicial);
-     dataFinal = new Date(dataFinal);
+     const di = new Date(dataInicial);
+     const df = new Date(dataFinal);
 
      if(typeof valor !== "string"){
         valor = valor.toString();
@@ -61,8 +61,8 @@ export const createMeta = async (req, res, next) => {
                 nome: nome,
                 descricao: descricao,
                 valor: valor,
-                data_inicial: dataInicial,
-                data_final: dataFinal,
+                data_inicial: di,
+                data_final: df,
                 mes_inicial: mes_inicial,
                 mes_final: mes_final,
                 ano_inicial: ano_inicial,
@@ -94,9 +94,9 @@ export const deleteMeta = async (req, res, next) => {
 };
 
 export const updateMeta = async (req, res, next) => {
-    const {nome, descricao, mes_inicial, mes_final, ano_inicial, ano_final, dataInicial, dataFinal, loja} = req.body;
+    const {nome, descricao, mes_inicial, mes_final, ano_inicial, ano_final, loja} = req.body;
     let {id} = req.body;
-    let { valor } = req.body;
+    let { valor,dataInicial, dataFinal } = req.body;
     let lojaUpdate ={}
 
     try {
@@ -112,13 +112,15 @@ export const updateMeta = async (req, res, next) => {
         });
 
         if(dataInicial){
-            mes_inicial = data_inicial.getMonth();
-            ano_inicial = data_inicial.getFullYear();
+            dataInicial = new Date(dataInicial);
+            mes_inicial = dataInicial.getMonth();
+            ano_inicial = dataInicial.getFullYear();
         }
 
         if(dataFinal){
-            mes_final = data_final.getMonth();
-            ano_final = data_final.getFullYear();
+            dataFinal = new Date(dataFinal);
+            mes_final = dataInicial.getMonth();
+            ano_final = dataInicial.getFullYear();
         }
 
         if(valor){

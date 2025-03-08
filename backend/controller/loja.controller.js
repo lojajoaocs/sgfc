@@ -24,7 +24,7 @@ try {
 
 export const createLoja = async (req, res, next) => {
     try {
-        const {codigo, nome, endereco, cidade, estado, regiao} = req.body;
+        const {codigo, nome, endereco, cidade, estado, regiao, campanha} = req.body;
             
         
         const newRegister = await prisma.loja.create({
@@ -35,6 +35,7 @@ export const createLoja = async (req, res, next) => {
                 cidade: cidade,
                 estado: estado,
                 regiao: Regiao[regiao],
+                campanha: {connect: {id: campanha}},
             }
         });
 
@@ -70,6 +71,10 @@ export const deleteLoja = async (req, res, next) => {
 export const updateLoja = async (req, res, next) => {
     const { codigo, nome, endereco, cidade, estado, regiao, ativo} = req.body;
     const {id} = req.body;
+    let campanhaUpdate = {};
+    if(campanha){
+        camapanhaUpdate = {connect: {id: campanha}};
+    }
     try {
         let loja = await prisma.loja.findUnique({
             where: {
@@ -96,6 +101,7 @@ export const updateLoja = async (req, res, next) => {
                 estado: estado || loja.estado,
                 regiao: Regiao[regiao] || loja.regiao,
                 ativo: ativo || loja.ativo,
+                campanha: campanhaUpdate,
             },
             relationLoadStrategy: "join",
             include: objectIncludesLoja,

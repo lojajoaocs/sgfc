@@ -1,6 +1,6 @@
 model Ponto_Extra {
     id         String   @id @default(uuid())
-    nome       String?  @default("")
+    nome       String   @default("")
     ativo      Boolean  @default(true)
     created_at DateTime @default(now())
     updated_at DateTime @updatedAt

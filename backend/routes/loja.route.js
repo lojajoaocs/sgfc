@@ -5,7 +5,7 @@ import { validateToken } from '../middleware/auth.js';
 
 const router = express.Router();
 
-router.get("/get-by-id/id", validateToken, getLoja);
+router.post("/get-by-id/id", validateToken, getLoja);
 router.get("/all", validateToken, getAllLoja);
 router.post("/all-user-loja/loja", validateToken, getAllUsersLoja);
 router.post("/create", validateToken,createLoja);

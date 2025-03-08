@@ -1,5 +1,6 @@
 import prisma from '../db/db.js';
-import { centsToMoneyBRL, stringToCentsBRL } from '../services/moneyToCents.service.js';
+import { stringToCents, stringToCentsBRL } from '../services/moneytocents.service.js';
+
 
 export const getMetaIndividual = async (req, res, next) => {
     const { id } = req.body;
@@ -26,8 +27,11 @@ export const getMetaIndividual = async (req, res, next) => {
 
 export const createMetaIndividual = async (req, res, next) => {
     try {
-        const {meta, colaborador, dataInicial, dataFinal} = req.body;
+        const {meta, colaborado, dataInicial, dataFinal } = req.body;
         let { valorRealizado, valorMeta } = req.body;
+
+        const di = new Date(dataInicial);
+        const df = new Date(dataFinal);
 
         if(typeof valorRealizado ==="string"){
             valorRealizado = stringToCentsBRL(valorRealizado);
@@ -41,14 +45,15 @@ export const createMetaIndividual = async (req, res, next) => {
             data: {
                 meta: {connect: {id: meta}},
                 colaborador: {connect: {id: colaborador}},
-                dataInicial: dataInicial,
-                dataFinal: dataFinal,
-                valorRealizado: valorRealizado,
-                valorMeta: valorMeta,
+                data_inicial: di,
+                data_final: df,
+                valor_realizado: valorRealizado,
+                valor_meta: valorMeta,
             }
         });
         return res.status(201).json(newRegister);
     } catch (error) {
+        console.log('Error in createMetaIndividual Controller',error);
         next(error);
     }
 };
@@ -74,12 +79,21 @@ export const deleteMetaIndividual = async (req, res, next) => {
 
 export const updateMetaIndividual = async (req, res, next) => {
 
-    const {meta, colaborador, dataInicial, dataFinal} = req.body;
+    const {meta, colaborador, dataInicial, dataFinal } = req.body;
     const {id} = req.body;
     let { valorRealizado, valorMeta } = req.body;
     let colaboradorUpdate ={}
     let metaUpdate ={}
-   
+    let di,df;
+
+    if(dataInicial){
+         di = new Date(dataInicial);
+    }
+
+    if(dataFinal){
+         df = new Date(dataFinal);
+    }
+           
     try{
 
         let metaIndividual = await prisma.meta_Individual.findUnique({
@@ -107,13 +121,16 @@ export const updateMetaIndividual = async (req, res, next) => {
 
         
         metaIndividual = await prisma.meta_Individual.update({
+            where: {
+                id: id
+            },
             data: {
                 meta: colaboradorUpdate,
                 colaborador: metaUpdate,
-                dataInicial: dataInicial || metaIndividual.dataInicial,
-                dataFinal: dataFinal || metaIndividual.dataFinal,
-                valorRealizado: valorRealizado || metaIndividual.valorRealizado,
-                valorMeta: valorMeta || metaIndividual.valorMeta,
+                data_inicial: di || metaIndividual.data_inicial,
+                data_final: df || metaIndividual.data_final,
+                valor_realizado: valorRealizado || metaIndividual.valor_realizado,
+                valor_meta: valorMeta || metaIndividual.valor_meta,
             }
         });
 

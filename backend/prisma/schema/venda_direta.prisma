@@ -1,12 +1,13 @@
 model Venda_Direta {
     id         String   @id @default(uuid())
-    nome       String?  @default("")
+    nome       String   @default("")
     ativo      Boolean  @default(true)
     created_at DateTime @default(now())
     updated_at DateTime @updatedAt
+    loja_id    String
 
     vendasDiretasColaboradores VendaDiretaFuncionario[]
-    lojas                      Loja[]
+    loja                       Loja                     @relation(fields: [loja_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
 
     @@map("vendas_diretas")
 }

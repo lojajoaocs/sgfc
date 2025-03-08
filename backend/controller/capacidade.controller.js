@@ -1,6 +1,6 @@
 import prisma from "../db/db.js";
 
-export const getCapacidade = async (req, res) => {
+export const getCapacidade = async (req, res,next) => {
    
     const id = req.body.id;
 try{

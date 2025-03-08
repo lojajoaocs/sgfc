@@ -21,31 +21,17 @@ import tipoPagamentoRoute from "./routes/tipoPagamento.route.js";
 import metaRoute from "./routes/meta.route.js";
 import metaIndividualRoute from "./routes/metaIndividual.route.js";
 import lojaRoute from "./routes/loja.route.js";
-
-import { errorHandler } from "./middleware/errorHandler.js"
-
-/*
-
-
-
-
-
 import pontoExtraRoute from "./routes/pontoExtra.route.js";
 import vendaDiretaRoute from "./routes/vendaDireta.route.js";
-
+import campanhaRoute from "./routes/campanha.route.js";
 import registroCaixaRoute from "./routes/registroCaixa.route.js";
 import registroDespesaRoute from "./routes/registroDespesa.route.js";
 
-
- */
-
-//import { authMiddleware, protect } from "./middleware/authMiddleware.js";
+import { errorHandler } from "./middleware/errorHandler.js"
 
 import  "./lib/utils/googlePassport.js"
 import  "./lib/utils/microsoftPassport.js" 
 import  "./lib/utils/jwtPassport.js"
-import prisma from "./db/db.js";
-
 
 dotenv.config();
 
@@ -94,21 +80,11 @@ app.use('/api/tipo-pagamento', tipoPagamentoRoute);
 app.use('/api/meta-individual', metaIndividualRoute);
 app.use('/api/meta', metaRoute);
 app.use('/api/loja', lojaRoute);
-/*
-
-
-
-
-
-
+app.use('/api/venda-direta', vendaDiretaRoute);
 app.use('/api/ponto-extra', pontoExtraRoute);
+app.use('/api/campanha', campanhaRoute);
 app.use('/api/registro-caixa', registroCaixaRoute); 
 app.use('/api/registro-despesa', registroDespesaRoute);
-
-
-
-app.use('/api/venda-direta', vendaDiretaRoute); */
-
 
 app.listen(PORT, () =>{
     console.log(`Server Listen on port ${PORT}`);

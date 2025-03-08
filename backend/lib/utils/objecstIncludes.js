@@ -135,9 +135,8 @@ export const objectIncludesLojaFull = {
              }
            }
            
-        }
-    
-
+        },
+        campanhas:true,
 }
 
 export const objectIncludesLoja = {
@@ -210,5 +209,6 @@ export const objectIncludesLoja = {
            }
            
         }
-    }
+    },
+    campanha:true,
 }

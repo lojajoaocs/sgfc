@@ -1,6 +1,6 @@
 import prisma from '../db/db.js';
 
-export const getCategoriaDespesa = async (req, res) => {
+export const getCategoriaDespesa = async (req, res, next) => {
     const { id } = req.body;
     try {
         const categoria = await prisma.categoria_Despesa.findUnique({

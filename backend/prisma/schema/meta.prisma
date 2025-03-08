@@ -16,6 +16,7 @@ model Meta {
 
     loja             Loja              @relation(fields: [loja_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
     metasIndividuais Meta_Individual[]
+    campanhas        Campanha[]
 
     @@map("metas")
 }
