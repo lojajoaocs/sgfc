@@ -1,1 +1,1 @@
-BD com postgres
+BD com postgresql
