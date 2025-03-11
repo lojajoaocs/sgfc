@@ -5,18 +5,18 @@ import { FaBars, FaSignOutAlt, FaHome, FaTools, FaUsers, FaChartBar,
 import { useState } from 'react';
 import PropTypes from 'prop-types';
 import avatar from '../assets/avatar.jpg';
-import UserModal from './modal/UserModal2.jsx';
+import CurrentUserModal from './modal/CurrentUserModal.jsx';
+import getCapacidades from '../services/getCapacidades.js';
 
 export default function Sidebar ({ children , user }){
   
   //console.log('sidebar user',user)
   const navigate = useNavigate();
-  const [isOpen, setIsOpen] = useState(true);
+  const [isOpen, setIsOpen] = useState(window.innerWidth < 768);//useState(true);
   const [expandedMenus, setExpandedMenus] = useState({});
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [userDetails, setUserDetails] = useState({user});
-  
-    
+
     const openModal = () => {
         setIsModalOpen(true);
     };
@@ -33,11 +33,14 @@ export default function Sidebar ({ children , user }){
   let userImg;
 
   let capacidades = [];
-    if(user?.capacidades){
+  if(user?.capacidades){
+    capacidades = getCapacidades(user?.capacidades);
+  }
+  /* if(user?.capacidades){
       user?.capacidades.forEach((item) => (
         capacidades.push(item.codigo))
       );
-    }
+    } */
   //console.log(capacidades)
 
   user?.profileImg ? userImg = user?.profileImg : userImg = avatar;  
@@ -106,7 +109,7 @@ export default function Sidebar ({ children , user }){
 
   return (
     <div className="flex h-screen">
-      <div className={`fixed top-0 left-0 h-screen bg-base-200 text-white transition-all duration-300 ${isOpen ? 'w-64' : 'w-20'} shadow-lg`}>
+      <div className={`fixed top-0 left-0 h-screen bg-base-200 text-white transition-all duration-300 ${isOpen ? 'w-60' : 'w-18'} shadow-lg`}>
         {/* Toggle Button */}
         <button
           onClick={() => setIsOpen(!isOpen)}
@@ -144,7 +147,7 @@ export default function Sidebar ({ children , user }){
             </div>
           )}
         </div>
-        <UserModal
+        <CurrentUserModal
             isOpen={isModalOpen}
             onClose={closeModal}
             onSave={handleSave}

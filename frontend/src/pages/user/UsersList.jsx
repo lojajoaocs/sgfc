@@ -5,7 +5,7 @@ import UserProfileModal from "../../components/modal/UserProfileModal";
 import Table from "../../components/Table";
 import Loading from "../../components/Loading";
 import UserDeleteModal from "../../components/modal/UserDeleteModal";
-import avatar from '../../assets/avatar.jpg';
+//import avatar from '../../assets/avatar.jpg';
 import { buildTable } from "../../utils/buildTable";
 
 export default function UsersList() {
@@ -89,7 +89,7 @@ export default function UsersList() {
   };
   const handleConfirmDelete = async () => {
     try {
-      await axios.delete(`/api/users/${selectedUserId}`);
+      await instance.delete(`/api/users/${selectedUserId}`);
       setIsDeleteModalOpen(false);
       selectedStore === "all" ? fetchUsersAll() : fetchUsersStore();
     } catch (error) {
@@ -114,14 +114,14 @@ export default function UsersList() {
   };
 
   const handleSearch = async () => {
-    if(searchBy === 'username' && selectedStore === 'all'){ 
+    /* if(searchBy === 'username' && selectedStore === 'all'){ 
       const response = await instance.post("user/", { username: searchTerm });
-      const { data } = await axios.get(url);
+      const { data } = await axios.get(url); 
       setUsers(data);
       setFilteredUsers(data);
       const cols = buildTable(data, handleEdit, handleDelete);
       setColumns(cols);
-    } 
+    }  */
   };
 
   const handleEdit = (id) => {

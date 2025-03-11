@@ -5,7 +5,8 @@ import HomePage from "./pages/homePage/HomePage"
 import LayoutAppComponent from "./components/LayoutApp"
 import LayoutAppAdminComponent from "./components/LayoutAppAdmin"
 import UserList from "./pages/user/UsersList"
-import { ToastProvider } from "./context/ToastContext"
+import CapacidadesHandle from "./pages/capacidades/CapacidadesHandle"
+//import { capacidades } from './utils/capacidades';
 
 function App() {
   
@@ -21,6 +22,7 @@ function App() {
           </Route>
           <Route path='/admin' element={<LayoutAppAdminComponent/>}>
             <Route index element={<HomePageAdmin />} />
+            <Route path="/admin/capacidades" element={<CapacidadesHandle/>} />
           </Route>
         </Routes>
       

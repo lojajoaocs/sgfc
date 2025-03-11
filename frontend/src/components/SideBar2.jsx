@@ -6,7 +6,7 @@ import { MdKeyboardArrowDown, MdKeyboardArrowRight } from 'react-icons/md';
 import { useState } from 'react';
 import PropTypes from 'prop-types';
 import avatar from '../assets/avatar.jpg';
-import UserModal from './modal/UserModal2.jsx';
+import CurrentUserModal from './modal/CurrentUserModal.jsx';
 
 export default function Sidebar2 ({ children , user }) {
   
@@ -145,7 +145,7 @@ export default function Sidebar2 ({ children , user }) {
               </div>
             )}
           </div>
-          <UserModal
+          <CurrentUserModal
               isOpen={isModalOpen}
               onClose={closeModal}
               onSave={handleSave}
