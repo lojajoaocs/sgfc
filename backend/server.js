@@ -32,6 +32,7 @@ import { errorHandler } from "./middleware/errorHandler.js"
 import  "./lib/utils/googlePassport.js"
 import  "./lib/utils/microsoftPassport.js" 
 import  "./lib/utils/jwtPassport.js"
+import prisma from "./db/db.js";
 
 dotenv.config();
 

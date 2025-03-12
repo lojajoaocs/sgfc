@@ -14,12 +14,21 @@ export default async function lojaSeed() {
             });
     
     const users = await prisma.user.findMany({
-            select: {
-                id: true,
-            }
-        }).then(async (data) => {
-            return data;
-          }).finally();
+                select: {
+                    id: true,
+                }
+             }).then(async (data) => {
+                return data;
+             }).finally();
+    
+    const campanha = await prisma.campanha.findFirst({
+                select: {
+                    id: true,
+                }
+             }).then(async (data) => {
+                return data;
+             }).finally();
+
 
     try {
         prisma.loja.createMany({
@@ -28,16 +37,20 @@ export default async function lojaSeed() {
                     nome: "Loja Exemplo 1",
                     codigo: "LOJA1",
                     regiao: Regiao.Sul,
+                    campanha_id: campanha.id,
+
                 },
                 {
                     nome: "Loja Exemplo 2",
                     codigo: "LOJA2",
                     regiao: Regiao.Norte,
+                    campanha_id: campanha.id,
                 },
                 {
                     nome: "Loja Exemplo 3",
                     codigo: "LOJA3",
                     regiao: Regiao.Sul,
+                    campanha_id: campanha.id,
                 },
            
         ]

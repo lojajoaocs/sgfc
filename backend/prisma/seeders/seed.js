@@ -9,6 +9,16 @@ import lojaFuncionarioSeed from "./loja_funcionario.seeder.js";
 
 async function seed() {
 
+  try {
+    const campanha = await campanhaSeed();
+    if (campanha) {
+      console.log("campanha seeding completed successfully.");
+      //(async () => await prisma.$disconnect());
+    } 
+  } catch (error) {
+    console.log("campanha seeding failed.");
+  }
+
    try {
     const tipoCapacidade = await tipoCapacidadeSeed();
     if (tipoCapacidade) {
