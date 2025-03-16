@@ -1,16 +1,14 @@
-export function capacidades(data) {
-    let capacidades = [];
+export function capacidades(capacidades) {
+    let capacidadesArray = [];
 
-    if (data.capacidades || data.capacidades !== null || data.capacidades !== undefined) {
-        data.forEach((item, index) => {
-            if (item.capacidades.length > 0 || !item.capacidades === undefined) {
-                item.capacidades.forEach((capacity) => {
-                    capacidades.push(capacity.codigo);
-                });
-                //data[index].capacidades = capacidades;
-            }
-        });
-
+    if(!capacidades.length > 0) {
+        return capacidadesArray;
     }
-    return capacidades;
+
+    if (capacidades || capacidades !== null || capacidades !== undefined) {
+        capacidades.forEach((capacidadeItem) => {
+                capacidadesArray.push(capacidadeItem.codigo);
+        })
+    }
+    return capacidadesArray;
 }

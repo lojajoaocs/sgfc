@@ -1,7 +1,7 @@
 
 import { useNavigate } from 'react-router-dom';
 import { FaBars, FaSignOutAlt, FaHome, FaTools, FaUsers, FaChartBar,
-  FaCog , FaChevronDown, FaChevronRight, FaFile, FaRegUser, FaSignInAlt    } from 'react-icons/fa';
+  FaCog , FaChevronDown, FaChevronRight, FaFile, FaRegUser, FaSignInAlt, FaFileAlt     } from 'react-icons/fa';
 import { useState } from 'react';
 import PropTypes from 'prop-types';
 import avatar from '../assets/avatar.jpg';
@@ -15,7 +15,8 @@ export default function Sidebar ({ children , user }){
   const [isOpen, setIsOpen] = useState(window.innerWidth < 768);//useState(true);
   const [expandedMenus, setExpandedMenus] = useState({});
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [userDetails, setUserDetails] = useState({user});
+  const [userDetails, setUserDetails] = useState(user);
+  //console.log('User detail',userDetails)
 
     const openModal = () => {
         setIsModalOpen(true);
@@ -28,6 +29,7 @@ export default function Sidebar ({ children , user }){
     const handleSave = (data) => {
         //console.log("Saved User Data:", data);
         setUserDetails(data); // Save the updated user details
+        console.log("Updated User Details:", data);
     };
 
   let userImg;
@@ -36,13 +38,7 @@ export default function Sidebar ({ children , user }){
   if(user?.capacidades){
     capacidades = getCapacidades(user?.capacidades);
   }
-  /* if(user?.capacidades){
-      user?.capacidades.forEach((item) => (
-        capacidades.push(item.codigo))
-      );
-    } */
-  //console.log(capacidades)
-
+  
   user?.profileImg ? userImg = user?.profileImg : userImg = avatar;  
 
   const menuItems = [
@@ -87,7 +83,62 @@ export default function Sidebar ({ children , user }){
       icon: <FaTools className="w-5 h-5" />,
       path: '/settings',
       capacidade:'COD2'
-    }
+    },
+    {
+      title: 'Cadastros',
+      icon: <FaFileAlt  className="w-5 h-5" />,
+      capacidade:'COD2',
+      submenu: [
+        { title: 'Usuários', 
+          path: '/users',
+          capacidade:'COD2'
+        },
+        { title: 'Categoria de despesa', 
+          path: '/users/',
+          capacidade:'COD2'
+        },
+        { title: 'Categoria de Pagamento', 
+          path: '/users/',
+          capacidade:'COD2'
+        },
+        { title: 'Campanha', 
+          path: '/users/',
+          capacidade:'COD2'
+        },
+        { title: 'Função', 
+          path: '/users/',
+          capacidade:'COD2'
+        },
+        { title: 'Loja', 
+          path: '/users/',
+          capacidade:'COD2'
+        },
+        { title: 'Meta', 
+          path: '/users/',
+          capacidade:'COD2'
+        },
+        { title: 'Meta individual', 
+          path: '/users/',
+          capacidade:'COD2'
+        },
+        { title: 'Ponto extra', 
+          path: '/users/',
+          capacidade:'COD2'
+        },
+        { title: 'Tipo de despesa', 
+          path: '/users/',
+          capacidade:'COD2'
+        },
+        { title: 'Venda direta', 
+          path: '/users/',
+          capacidade:'COD2'
+        },
+        { title: 'Permissões', 
+          path: '/users/',
+          capacidade:'COD2'
+        }
+      ]
+    },
   ];
 
   const toggleSubmenu = (index) => {
@@ -179,7 +230,7 @@ export default function Sidebar ({ children , user }){
               </div>
             )}
               {isOpen && item.submenu && expandedMenus[index] && (
-                <div className="bg-base-200 rounded-lg">
+                <div className="bg-base-200 rounded-lg max-h-48 overflow-y-auto">
                   {item.submenu.map((subItem, subIndex) => (
                     ((capacidades.includes(subItem.capacidade)
                     || capacidades.includes('ADMIN')) &&

@@ -1,5 +1,5 @@
 import express from "express";
-import { deleteCurrentUser, deleteUser, getAllUsers, getAllUsersTable, getCurrentUser,
+import { currentUserIsAdmin, deleteCurrentUser, deleteUser, getAllUsers, getAllUsersTable, getCurrentUser,
      getUserProfileId, getUserProfileMail, updateUser } from "../controller/user.controller.js";
 //import { authMiddleware } from "../middleware/authMiddleware.js";
 import { validateToken } from "../middleware/auth.js"; 
@@ -7,7 +7,7 @@ import { validateToken } from "../middleware/auth.js";
 const router = express.Router();
 
 
-router.get("/profile/:email");
+router.get("/current/isAdmin", validateToken, currentUserIsAdmin)
 router.post("/profile/email", validateToken, getUserProfileMail);
 router.post("/profile/id", validateToken, getUserProfileId);
 router.get("/all", validateToken, getAllUsers);

@@ -1,18 +1,19 @@
 model User {
-    id           String   @id @default(uuid())
-    username     String   @unique
-    fullName     String?
-    password     String
-    email        String   @unique
-    profile_img  String?
-    google_id    String?
-    microsoft_id String?
-    display_name String?
-    registrado   Boolean  @default(false)
-    config       Json?
-    ativo        Boolean  @default(true)
-    created_at   DateTime @default(now())
-    updated_at   DateTime @default(now()) @updatedAt
+    id             String   @id @default(uuid())
+    username       String   @unique
+    fullName       String?
+    password       String
+    email          String   @unique
+    profile_img    String?
+    google_id      String?
+    microsoft_id   String?
+    display_name   String?
+    registrado     Boolean  @default(false)
+    config         Json?
+    ativo          Boolean  @default(true)
+    created_at     DateTime @default(now())
+    updated_at     DateTime @default(now()) @updatedAt
+    loja_padrao_id String?
 
     colaboradores              LojaFuncionario[]
     pontosExtrasColaboradores  PontoExtraFuncionario[]

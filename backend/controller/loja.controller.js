@@ -122,7 +122,7 @@ export const getAllLoja = async (req, res, next) => {
             include: objectIncludesLojaFull,
         });
         if(loja.length === 0){
-            return res.status(200).json(['Nenhuma loja']);
+            return res.status(200).json([]);
         }
         res.status(200).json(loja);
         

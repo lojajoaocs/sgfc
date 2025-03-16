@@ -3,12 +3,15 @@ import { instance } from '../../services/axios';
 import { FaGoogle, FaMicrosoft, FaUserCircle } from 'react-icons/fa';
 import { FiUpload, FiEdit2, FiSave, FiX, FiEye } from 'react-icons/fi';
 import avatar from "../../assets/avatar.jpg";
+import { toast } from 'react-toastify';
+import { errorToastObject } from '../../utils/toastObject';
 
 export default function CurrentUserModal({ isOpen, onClose, userData }) {
   const [isEditing, setIsEditing] = useState(false);
   const [previewUrl, setPreviewUrl] = useState('');
   const [showPreview, setShowPreview] = useState(false);
   const [hasChanges, setHasChanges] = useState(false);
+
   let userImg = userData.profile_img || avatar;
 
   const [formData, setFormData] = useState({
@@ -21,6 +24,7 @@ export default function CurrentUserModal({ isOpen, onClose, userData }) {
 
   useEffect(() => {
     if (userData) {
+      //console.log('Current User Modal User Data:', userData);
       setFormData({
         username: userData.username || '',
         fullName: userData.fullName || '',
@@ -75,11 +79,29 @@ export default function CurrentUserModal({ isOpen, onClose, userData }) {
     if (!hasChanges) return;
 
     try {
-      await instance.put(`/user/${userData.id}`, formData);
-      setIsEditing(false);
-      onClose();
+        const formDataWithId = {
+          id: userData.id,
+          ...formData
+        };
+        await instance.put('user/update/id', formDataWithId);
+        setIsEditing(false);
+       
+        toast.success('User updated successfully',{
+          position: "top-center",
+          autoClose: 4000,
+          hideProgressBar: false,
+          closeOnClick: true,
+          pauseOnHover: true,
+          draggable: true,
+          progress: undefined,
+          className: "bg-green-500 text-white py-2 px-4 rounded-full",
+          icon: "success",
+          
+        });
+        onClose();
     } catch (error) {
-      console.error('Error updating user:', error);
+        console.error('Error updating user:', error);
+        toast.error(error.response.data.message,errorToastObject);
     }
   };
 

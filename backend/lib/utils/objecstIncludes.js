@@ -69,7 +69,7 @@ export const objectIncludesLojaFull = {
         include:{
             user:{
                 omit:{
-                        password:true,
+                    password:true,
                     }
             },
             funcao:true,
@@ -87,7 +87,7 @@ export const objectIncludesLojaFull = {
                    funcao:true,
                 },
             },
-            lojas:true,
+            loja:true,
         }
     },
     pontosExtras:{
@@ -136,7 +136,7 @@ export const objectIncludesLojaFull = {
            }
            
         },
-        campanhas:true,
+        campanha:true,
 }
 
 export const objectIncludesLoja = {

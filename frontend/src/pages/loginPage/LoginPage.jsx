@@ -8,8 +8,8 @@ import { getfuncao } from '../../services/getFuncao';
 //import { showToast } from '../../components/ShowToast';
 
 //import { useQueryDinamico } from '../../hooks/queryDinamico'
-import { useToast } from '../../context/ToastContext';
 import Loading from '../../components/Loading';
+import { toast } from 'react-toastify';
 
 
 
@@ -23,8 +23,6 @@ const LoginPage = () => {
         email: 'galaxybc.bc2@gmail.com',
         password: '123456'
     });
-
-    const { showToast } = useToast();
 
     const handleInputChange = (e) => {
         const { name, value } = e.target;
@@ -79,7 +77,17 @@ const LoginPage = () => {
 
         } catch (error) {
             //setError(error); // Handle the error
-            showToast(error.response.data.error, 'error', 5000)
+            toast.error(error.response.data.message, {
+                position: "top-center",
+                autoClose: 5000,
+                hideProgressBar: false,
+                closeOnClick: true,
+                pauseOnHover: true,
+                draggable: true,
+                progress: undefined,
+                theme: "light",
+                className: "bg-red-500 text-white font-bold py-2 px-4 rounded-full"
+            });
             console.log('Erro login', error);
             /* setTimeout(() => {
                     setError('');

@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs';
 import prisma from '../db/db.js';
 import { objectIncludesUser } from '../lib/utils/objecstIncludes.js';
+import { capacidades } from '../../frontend/src/utils/capacidades.js';
 
 /**
  * Updates a user's profile information, including name, username, email, password, and other user-specific data.
@@ -115,7 +116,7 @@ try {
 
 
 export const updateUser = async (req, res, next) => {
-    const { fullName, username, email, currentPassword, newPassword, capacidadesAdd, capacidadesRemove, ativo, config } = req.body;
+    const { fullName, username, email, currentPassword, newPassword, capacidadesAdd, capacidadesRemove, ativo, config, display_name } = req.body;
       
     let {profileImg} = req.body;
 
@@ -166,6 +167,7 @@ export const updateUser = async (req, res, next) => {
             data:{
                 fullName : fullName || user.fullName,
                 username: username || user.username,
+                display_name: display_name || user.display_name,
                 email : email || user.email,
                 password: user.password,
                 profile_img: profileImg || user.profile_img,
@@ -282,6 +284,51 @@ export const getCurrentUser = async (req, res, next) => {
     }
 };
 
+export const currentUserIsAdmin = async (req, res, next) => {
+    if (req.userId) {
+      try {
+          const user = await prisma.user.findUnique({
+            where:{
+                id:req.userId,
+            },
+            relationLoadStrategy: "join",
+            include: {
+                capacidades:true,
+                colaboradores:{
+                    include:{
+                        funcao:true,
+                    }
+                }
+            },
+            omit:{
+                password:true,
+            }
+          }).finally(async () => await prisma.$disconnect());
+         
+          if (!user) {
+                const error =  new Error('User not found');
+                next(error);
+              //return res.status(404).json({ error: "User not found" });
+          }
+          
+          if(user.capacidades.some(capacidade => capacidade.codigo === 'ADMIN')){
+            return res.status(200).json(true);
+          }else{
+            if(user.colaboradores.some(colaborador => colaborador.funcao.codigo === 'ADMIN')){
+                return res.status(200).json(true);
+            }else{
+                return res.status(200).json(false);
+            }
+          }
+         
+      } catch (error) {    
+          next(error);
+      }
+    } else {
+      return res.status(401).json({ message: "Not authenticated" });
+    }
+};
+
 export const getAllUsers = async (req, res, next) => {
     try {
         const users = await prisma.user.findMany({
@@ -311,16 +358,28 @@ export const getAllUsersTable = async (req, res, next) => {
         const users = await prisma.user.findMany({
             orderBy:[{
                 username: "asc",
-            }],
-            select:{
-                id:true,
-                username:true,
-                fullName:true,
-                email:true,
-                display_name:true,
-                profile_img:true,
-                ativo:true,
+             }],
+             relationLoadStrategy: "join",
+             include: 
+             {
+                capacidades: true,
+                colaboradores:{
+                    include:{
+                        funcao:true,
+                        loja:true,
+                    }
+                } 
             },
+             omit:{
+                 password:true,
+                 microsoft_id:true,
+                 google_id:true,
+                 config:true,
+                 registrado :true,
+                 created_at:true,
+                 updated_at:true,
+             }
+          
         }).finally(async () => await prisma.$disconnect());
 
         if(users.length === 0){

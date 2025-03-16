@@ -1,33 +1,35 @@
-import { useEffect, useState } from "react";
+import {  useEffect, useState } from "react";
 import { instance } from "../../services/axios";
 import { FaTrashAlt, FaEdit, FaSearch,FaFilter   } from 'react-icons/fa';
 import UserProfileModal from "../../components/modal/UserProfileModal";
 import Table from "../../components/Table";
 import Loading from "../../components/Loading";
 import UserDeleteModal from "../../components/modal/UserDeleteModal";
-//import avatar from '../../assets/avatar.jpg';
+import { toast } from "react-toastify";
+import { errorToastObject } from "../../utils/toastObject";
 import { buildTable } from "../../utils/buildTable";
 
 export default function UsersList() {
 
   const [users, setUsers] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
   const [selectedUserId, setSelectedUserId] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [stores, setStores] = useState([]);
   const [selectedStore, setSelectedStore] = useState('all');
-  const [searchTerm, setSearchTerm] = useState('');
-  const [searchBy, setSearchBy] = useState('username');
   const [activeFilter, setActiveFilter] = useState('all');
   const [filteredUsers, setFilteredUsers] = useState([]);
-  const [columns, setColumns] = useState([]);
+  const [searchField, setSearchField] = useState('name');
+  const [searchQuery, setSearchQuery] = useState('');
+  //const [columns, setColumns] = useState([]);
+  const [tableColumns, setTableColumns] = useState([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
+  
 
-  useEffect(() => {
-    fetchUsersAll();
-  }, []);
-
-  useEffect(() => {
+  useEffect(() =>{
+    isCurrentAdmin();
+    fetchUsersAll(); 
     fetchStores();
   }, []);
 
@@ -35,7 +37,14 @@ export default function UsersList() {
     fetchUsersStore();
   }, [selectedStore]);
 
-  
+  useEffect(() => {
+    const setupTable = async () => {
+      const columns = await buildTable(filteredUsers || users, handleEdit, handleDelete, isAdmin);
+      setTableColumns(columns);
+    };
+    
+    setupTable();
+  }, [users, filteredUsers]);
   /* const { data, error, isLoading } = useQueryDinamico("user/all");
   setUsers(data);
   console.log(users)
@@ -45,9 +54,25 @@ export default function UsersList() {
   if (isLoading) {
     console.log('Loading...');
   } */
+
+    async function isCurrentAdmin(){
+      try {
+        const response = await instance.get('user/current/isAdmin');
+        setIsAdmin(response.data);
+      } catch (error) {
+        toast.error(
+          error?.response?.data?.message || 'Error checking admin status',
+          errorToastObject
+        );
+        console.error('Error checking admin status:', error);
+        setIsAdmin(false);
+      }
+    };
+
   const fetchStores = async () => {
     const { data } = await instance.get('loja/all');
-    setStores(data);
+
+    setStores(data || []);
     //console.log('FETCH STORES API', data)
   };
 
@@ -57,11 +82,12 @@ export default function UsersList() {
     let data = await response.data;
     setUsers(data);
     setFilteredUsers(data);
-    const cols = buildTable(data, handleEdit, handleDelete);
-    setColumns(cols);
+    const cols = buildTable(data, handleEdit, handleDelete,isAdmin);
+    setTableColumns(cols);
     setIsLoading(false);
 
   };
+
   const fetchUsersStore = async () => {
     setIsLoading(true);
     if (selectedStore === "all") {
@@ -70,15 +96,15 @@ export default function UsersList() {
     }
     
     const response = await instance.post("loja/all-user-loja/loja", { lojaId: selectedStore });
-    console.log('FETCH Store API', response.data)
-    const data = await response.data;
-    setUsers(data);
-    setFilteredUsers(data);
-    const cols = buildTable(data, handleEdit, handleDelete);
-    setColumns(cols);
-    setIsLoading(false);
+    //console.log('FETCH Store API', response.data)
+        const data = await response.data;
+        setUsers(data);
+        setFilteredUsers(data);
+        const cols = buildTable(data, handleEdit, handleDelete,isAdmin);
+        setTableColumns(cols);
+        setIsLoading(false);
 
-  };
+    };
 
   const handleDelete = async (id) => {
     /*  await fetch(`/api/users/${id}`, { method: 'DELETE' });
@@ -94,11 +120,12 @@ export default function UsersList() {
       selectedStore === "all" ? fetchUsersAll() : fetchUsersStore();
     } catch (error) {
       console.error('Error deleting user:', error);
+      toast.error(error.response.data.message, errorToastObject);
     }
   };
 
   const handleSave = async (userData) => {
-    await fetch(`/api/users/${userData._id}`, {
+    await fetch(`/api/users/${userData.id}`, {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(userData)
@@ -108,20 +135,38 @@ export default function UsersList() {
 
 
   const handleRowClick = (row) => {
-    //('Row clicked:', row); // Add this to verify click handling
-    setSelectedUserId(row._id);
+    ('Row clicked:', row); // Add this to verify click handling
+    setSelectedUserId(row.id);
     setIsModalOpen(true);
   };
 
-  const handleSearch = async () => {
-    /* if(searchBy === 'username' && selectedStore === 'all'){ 
-      const response = await instance.post("user/", { username: searchTerm });
-      const { data } = await axios.get(url); 
-      setUsers(data);
-      setFilteredUsers(data);
-      const cols = buildTable(data, handleEdit, handleDelete);
-      setColumns(cols);
-    }  */
+  
+  const handleSearch = async (e) => {
+    const query = e.target.value;
+    setSearchQuery(query);
+    setIsLoading(true);
+  
+    if (query === '') {
+      setFilteredUsers(users);
+    } else {
+      const filtered = users.filter(user => {
+        const searchValue = query.toLowerCase();
+        switch (searchField) {
+          case 'name':
+            return user.fullName?.toLowerCase().includes(searchValue);
+          case 'username':
+            return user.username?.toLowerCase().includes(searchValue);
+          case 'email':
+            return user.email?.toLowerCase().includes(searchValue);
+          default:
+            return false;
+        }
+      });
+      setFilteredUsers(filtered);
+    }
+    const columns = await buildTable(filteredUsers || users, handleEdit, handleDelete, isAdmin);
+    setTableColumns(columns);
+    setIsLoading(false);
   };
 
   const handleEdit = (id) => {
@@ -135,12 +180,13 @@ export default function UsersList() {
       if (value === 'all') return true;
       return value === 'yes' ? user.ativo : !user.ativo;
     });
-    console.log('Filtered users:', filter);
-    const cols = buildTable(filter, handleEdit, handleDelete);
-    setColumns(cols);
+    //console.log('Filtered users:', filter);
+    const cols = buildTable(filter, handleEdit, handleDelete, isAdmin);
+    setTableColumns(cols);
     setFilteredUsers(filter);
   };
-
+  
+  
   return (
     <>
       <div className="flex flex-col items-center justify-center mt-4">
@@ -155,9 +201,9 @@ export default function UsersList() {
                   type="text"
                   placeholder="Pesquisa de usuário..."
                   className="input input-bordered join-item"
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  onKeyPress={(e) => e.key === 'Enter' && handleSearch()}
+                  value={searchQuery}
+                  onChange={handleSearch}
+                
                 />
                 <button
                   className="btn btn-primary join-item"
@@ -167,13 +213,13 @@ export default function UsersList() {
                 </button>
               </div>
 
-              <select
-                className="select select-bordered w-40"
-                value={searchBy}
-                onChange={(e) => setSearchBy(e.target.value)}
-              >
+              <select 
+                  value={searchField}
+                  onChange={(e) => setSearchField(e.target.value)}
+                  className="select select-bordered w-32"
+                >
                 <option value="name">Nome</option>
-                <option value="username">Username</option>
+                <option value="username">Usuário</option>
                 <option value="email">Email</option>
               </select>
             </div>
@@ -186,8 +232,8 @@ export default function UsersList() {
                 onChange={(e) => setSelectedStore(e.target.value)}
               >
                 <option value="all">Todas as lojas</option>
-                {stores.map(store => (
-                  <option key={store._id} value={store._id}>
+                {stores?.map(store => (
+                  <option key={store.id} value={store.id}>
                     {store.nome} - {store.codigo}
                   </option>
                 ))}
@@ -206,8 +252,9 @@ export default function UsersList() {
           </div>
           {isLoading ? <Loading /> : (
             <Table
-              columns={columns}
-              data={filteredUsers}
+              //columns={columns}
+              columns={tableColumns}
+              data={filteredUsers || users}
               className="w-full"
               onRowClick={handleRowClick}  // Verify this prop is being passed
             />)}

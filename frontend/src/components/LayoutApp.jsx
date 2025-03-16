@@ -11,7 +11,7 @@ export default function LayoutAppComponent () {
         //const { data, isLoading } = useQueryDinamico("user/current");
        
         const { data, isLoading } = useGet('user/current');
-        console.log('Data Layout',data)
+        //console.log('Data Layout',data)
     
     return (
     <>
