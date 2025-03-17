@@ -94,7 +94,7 @@ export const updateCapacidade = async (req, res, next) => {
             data: {
                 descricao: descricao,
                 codigo: codigo,
-                ativo: ativo,
+                ativo: ativo === undefined ? capacidade.ativo : ativo,
                 tiposCapacidades: tipoCapacidadeUpdate,
             }
         }).finally(async () => await prisma.$disconnect());

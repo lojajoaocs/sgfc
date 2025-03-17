@@ -77,7 +77,7 @@ const LoginPage = () => {
 
         } catch (error) {
             //setError(error); // Handle the error
-            toast.error(error.response.data.message, {
+            toast.error(error.message, {
                 position: "top-center",
                 autoClose: 5000,
                 hideProgressBar: false,

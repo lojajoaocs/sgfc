@@ -79,7 +79,7 @@ export const updateTipoPagamento = async (req, res, next) => {
             data: {
                 descricao: descricao || tipoPagamento.descricao,
                 tipo: tipo || tipoPagamento.tipo,
-                ativo: ativo || tipoPagamento.ativo,
+                ativo: ativo === undefined ? ativo : tipoPagamento.ativo,
             }
         });
         

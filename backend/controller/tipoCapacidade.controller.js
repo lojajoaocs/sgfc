@@ -76,18 +76,18 @@ export const updateTipoCapacidade = async (req, res, next) => {
             await prisma.$disconnect();
             return res.status(404).json({ error: "Tipo Capacidade not found"});
         }   
-        tipoCapacidade.descricao = descricao || tipoCapacidade.descricao;
+        /* tipoCapacidade.descricao = descricao || tipoCapacidade.descricao;
         tipoCapacidade.codigo = codigo || tipoCapacidade.codigo;
-        tipoCapacidade.ativo = ativo || tipoCapacidade.ativo;
+        tipoCapacidade.ativo = ativo === undefined ? tipoCapacidade.ativo : ativo; */
 
         tipoCapacidade = await prisma.tipo_Capacidade.update({
             where: {
                 id: id
             },
             data: {
-                descricao: tipoCapacidade.descricao,
-                codigo: tipoCapacidade.codigo,
-                ativo: tipoCapacidade.ativo,
+                descricao: descricao || tipoCapacidade.descricao,
+                codigo: codigo || tipoCapacidade.codigo,
+                ativo: ativo === undefined ? tipoCapacidade.ativo : ativo,
             },
             relationLoadStrategy: "join",
             include: {

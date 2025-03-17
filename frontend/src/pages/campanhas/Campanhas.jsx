@@ -1,11 +1,13 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { FaPlus } from 'react-icons/fa';
+import { FaPlus, FaTrash, FaTrashAlt  } from 'react-icons/fa';
 import { instance } from '../../services/axios';
 import Table from '../../components/Table';
 import Loading from '../../components/Loading';
 import { toast } from "react-toastify";
 import CampanhaModal from '../../components/modal/CampanhaModal';
 import { errorToastObject } from '../../utils/toastObject';
+import { userService } from '../../services/userService';
+import DeleteModal from '../../components/modal/DeleteModal';
 
 export default function Campanhas() {
   const [campanhas, setCampanhas] = useState([]);
@@ -16,14 +18,30 @@ export default function Campanhas() {
   const [showActive, setShowActive] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedCampanhaId, setSelectedCampanhaId] = useState(null);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [campaignToDelete, setCampaignToDelete] = useState(null);
+  const [campaignNameToDelete, setCampaignNameToDelete] = useState("");
 
   useEffect(() => {
     fetchCampanhas();
+    checkAdminStatus();
   }, []);
+
+  const checkAdminStatus = async () => {
+    try {
+      const response = await userService.checkIsAdmin() 
+      console.log('Check is admin Campanha ',response.data)
+      setIsAdmin(response.data || false);
+    } catch (error) {
+      console.error('Failed to check admin status:', error);
+      setIsAdmin(false);
+    }
+  };
 
   const fetchCampanhas = async () => {
     try {
-      const response = await instance.get('/campanhas');
+      const response = await instance.get('campanha/all');
       setCampanhas(response.data);
       setFilteredCampanhas(response.data);
     } catch (error) {
@@ -34,19 +52,54 @@ export default function Campanhas() {
     }
   };
 
-  const handleActiveToggle = useCallback(async (id, currentStatus) => {
+  const handleActiveChange = useCallback(async (id, ativo) => {
+    if (!isAdmin) {
+      toast.warning('Apenas administradores podem alterar o status');
+      return;
+    }
+    
     try {
-      await instance.patch(`/campanhas/${id}/toggle-active`, {
-        active: !currentStatus
+      await instance.put('campanha/update/id', {
+        id,
+        ativo
       });
       fetchCampanhas();
-      toast('Status updated successfully', 'success',4000);
+      toast.success('Status atualizado com sucesso');
     } catch (error) {
       console.error('Failed to update status:', error);
-      toast('Failed to update status', 'error',4000);
+      toast.error('Falha ao atualizar status');
     }
-  }, []);
+  }, [isAdmin]);
 
+  const openDeleteModal = (id, name) => {
+    if (!isAdmin) {
+      toast.warning('Apenas administradores podem excluir campanhas');
+      return;
+    }
+    
+    setCampaignToDelete(id);
+    setCampaignNameToDelete(name);
+    setIsDeleteModalOpen(true);
+  };
+
+
+  const handleDeleteCampanha = async () => {
+    if (!isAdmin) {
+      toast.warning('Apenas administradores podem excluir campanhas');
+      return;
+    }
+    
+    try {
+      await instance.delete('campanha/delete', { data: { id: campaignToDelete } });
+      toast.success('Campanha excluída com sucesso');
+      fetchCampanhas();
+      setIsDeleteModalOpen(false);
+    } catch (error) {
+      console.error('Failed to delete campanha:', error);
+      toast.error('Falha ao excluir campanha');
+    }
+  };
+    
   const columns = useMemo(() => [
     {
       header: 'Nome',
@@ -69,27 +122,52 @@ export default function Campanhas() {
     {
       header: 'Status',
       accessor: 'ativo',
+      cellClassName: 'text-center',
       render: (row) => (
-        <label className="swap swap-rotate">
+        <div className="flex items-center gap-2 justify-left  w-[100px]">
+          <span className={`px-2 py-1 rounded-full text-xs min-w-[60px] text-center ${row.ativo ? 'bg-success/20 text-success' : 'bg-error/20 text-error'}`}>
+            {row.ativo ? 'Ativo' : 'Inativo'}
+          </span>
           <input
             type="checkbox"
+            className={`toggle ${row.ativo ? 'toggle-success' : 'toggle-error'}`}
             checked={row.ativo}
-            onChange={() => handleActiveToggle(row.id, row.ativo)}
-            className="toggle toggle-primary"
+            onChange={() => handleActiveChange(row.id, !row.ativo)}
+            onClick={(e) => e.stopPropagation()}
+            disabled={!isAdmin}
           />
-        </label>
+        </div>
+      )
+    },
+    {
+      header: 'Ações',
+      accessor: 'actions',
+      cellClassName: 'text-center',
+      render: (row) => (
+        <div className="flex items-center justify-center">
+          <button
+            className={`btn btn-ghost btn-sm text-error ${!isAdmin ? 'opacity-50 cursor-not-allowed' : ''}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              openDeleteModal(row.id, row.nome);
+            }}
+            disabled={!isAdmin}
+          >
+            <FaTrashAlt />
+          </button>
+        </div>
       )
     }
-  ], [handleActiveToggle]);
+  ], [handleActiveChange, isAdmin]);
 
   const useDebounce = (callback, delay) => {
     const timeoutRef = useRef(null);
-    
+
     return (...args) => {
       if (timeoutRef.current) {
         clearTimeout(timeoutRef.current);
       }
-      
+
       timeoutRef.current = setTimeout(() => {
         callback(...args);
       }, delay);
@@ -100,7 +178,7 @@ export default function Campanhas() {
     useDebounce((query, field) => {
       let filtered = campanhas;
       if (query) {
-        filtered = campanhas.filter(campanha => 
+        filtered = campanhas.filter(campanha =>
           campanha[field].toLowerCase().includes(query.toLowerCase())
         );
       }
@@ -122,23 +200,24 @@ export default function Campanhas() {
     setSelectedCampanhaId(row.id);
     setIsModalOpen(true);
   };
-
+ 
   return (
-    <div className="container mx-auto p-4">
-      <div className="flex flex-col md:flex-row justify-between items-center mb-6">
+    
+      <div className="flex flex-col items-center justify-center mt-4 my-4">
+         <h2 className="text-2xl font-bold my-4">Campanhas</h2>
         <button
           onClick={() => {
             setSelectedCampanhaId(null);
             setIsModalOpen(true);
           }}
-          className="btn btn-primary mb-4 md:mb-0"
+          className="btn btn-primary mb-4 md:mb-0 bg-base-200 border-white hover:bg-white hover:border-base-200 hover:text-base-200"
         >
           <FaPlus className="mr-2" />
           Nova Campanha
         </button>
 
-        <div className="flex flex-col md:flex-row gap-2 w-full md:w-auto">
-          <select 
+        <div className="flex flex-col md:flex-row gap-2 w-full md:w-auto my-4">
+          <select
             value={searchField}
             onChange={(e) => setSearchField(e.target.value)}
             className="select select-bordered w-full md:w-32"
@@ -146,7 +225,7 @@ export default function Campanhas() {
             <option value="nome">Nome</option>
             <option value="descricao">Descrição</option>
           </select>
-          
+
           <input
             type="text"
             value={searchQuery}
@@ -162,38 +241,51 @@ export default function Campanhas() {
               checked={showActive}
               onChange={(e) => {
                 setShowActive(e.target.checked);
-                debouncedSearch(searchQuery, searchField);
+                // Immediate filter before debounce
+                const filtered = e.target.checked 
+                  ? filteredCampanhas.filter(campanha => campanha.ativo)
+                  : campanhas;
+                setFilteredCampanhas(filtered);
               }}
               className="checkbox checkbox-primary"
             />
           </label>
         </div>
+
+
+        {isLoading ? (
+          <Loading />
+        ) : (
+          <div className="overflow-x-auto">
+            <Table
+              columns={columns}
+              data={filteredCampanhas}
+              onRowClick={handleRowClick}
+              className="w-full"
+            />
+          </div>
+        )}
+
+        <CampanhaModal
+          isOpen={isModalOpen}
+          onClose={() => {
+            setIsModalOpen(false);
+            setSelectedCampanhaId(null);
+          }}
+          campanhaId={selectedCampanhaId}
+          onSave={() => {
+            fetchCampanhas();
+            setIsModalOpen(false);
+          }}
+        />
+        <DeleteModal
+          isOpen={isDeleteModalOpen}
+          onClose={() => setIsDeleteModalOpen(false)}
+          onConfirm={handleDeleteCampanha}
+          title="Excluir Campanha"
+          message={`Tem certeza que deseja excluir a campanha "${campaignNameToDelete}"? Esta ação não pode ser desfeita.`}
+        />
       </div>
-
-      {isLoading ? (
-        <Loading />
-      ) : (
-        <div className="overflow-x-auto">
-          <Table 
-            columns={columns}
-            data={filteredCampanhas}
-            onRowClick={handleRowClick}
-          />
-        </div>
-      )}
-
-      <CampanhaModal
-        isOpen={isModalOpen}
-        onClose={() => {
-          setIsModalOpen(false);
-          setSelectedCampanhaId(null);
-        }}
-        campanhaId={selectedCampanhaId}
-        onSave={() => {
-          fetchCampanhas();
-          setIsModalOpen(false);
-        }}
-      />
-    </div>
+    
   );
 }

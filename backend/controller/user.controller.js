@@ -172,7 +172,7 @@ export const updateUser = async (req, res, next) => {
                 password: user.password,
                 profile_img: profileImg || user.profile_img,
                 config :  config || user.config,
-                ativo : ativo || user.ativo,
+                ativo : ativo === undefined ? user.ativo : ativo,
                 config: config || user.config,
                 capacidades: capacidadesUpdate,
             
@@ -194,7 +194,7 @@ export const updateUser = async (req, res, next) => {
         capacidades: {
             set: capacidades.map(cap => ({ id: cap.id }))
         }*/
-
+        //console.log('U´date User Back',user);
         return res.status(200).json(user);
       
     } catch (error) {
@@ -312,12 +312,12 @@ export const currentUserIsAdmin = async (req, res, next) => {
           }
           
           if(user.capacidades.some(capacidade => capacidade.codigo === 'ADMIN')){
-            return res.status(200).json(true);
+            return res.status(200).json({isAdmin:true, user:user});
           }else{
             if(user.colaboradores.some(colaborador => colaborador.funcao.codigo === 'ADMIN')){
-                return res.status(200).json(true);
+                return res.status(200).json({isAdmin:true, user:user});
             }else{
-                return res.status(200).json(false);
+                return res.status(200).json({isAdmin:false, user:user});
             }
           }
          

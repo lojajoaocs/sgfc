@@ -63,6 +63,7 @@ export default function UserProfileModal({ userId ='', isOpen, onClose }) {//onS
     try {
      /*  const response = await instance.get('/functions');
       setFunctions(response.data); */
+      setFunctions([]);
     } catch (error) {
       console.error('Error fetching functions:', error);
       toast.error(error.message, errorToastObject);

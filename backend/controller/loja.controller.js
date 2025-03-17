@@ -100,7 +100,7 @@ export const updateLoja = async (req, res, next) => {
                 cidade: cidade || loja.cidade,
                 estado: estado || loja.estado,
                 regiao: Regiao[regiao] || loja.regiao,
-                ativo: ativo || loja.ativo,
+                ativo: ativo === undefined ? loja.ativo : ativo,
                 campanha: campanhaUpdate,
             },
             relationLoadStrategy: "join",

@@ -32,7 +32,7 @@ export const createFuncao = async (req, res, next) => {
             nome:nome,
             codigo:codigo,
             nivelAcesso:nivelAcesso,
-            ativo:ativo,
+            ativo: ativo === undefined ? funcao.ativo : ativo,
          },
          relationLoadStrategy: "join",
          include: objectIncludesFuncao,

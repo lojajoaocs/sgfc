@@ -81,7 +81,7 @@ export const updateTipoDespesa = async (req, res, next) => {
             data: {
                 nome: nome || tipoDespesa.nome,
                 descricao: descricao || tipoDespesa.descricao,
-                ativo: ativo || tipoDespesa.ativo,
+                ativo: ativo === undefined ? tipoDespesa.ativo : ativo,
             }
         });
 

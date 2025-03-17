@@ -96,7 +96,7 @@ export const updatePontoExtra = async (req, res, next) => {
             },
             data: {
                 nome: nome || pontoExtra.nome,
-                ativo: ativo || pontoExtra.ativo,
+                ativo: ativo === undefined ? pontoExtra.ativo : ativo,
                 loja: pontoExtraUpdate,
             }
         })

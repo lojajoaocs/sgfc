@@ -96,7 +96,7 @@ export const updateVendaDireta = async (req, res, next) => {
               },
               data: {
                   nome: nome || vendaDireta.nome,
-                  ativo: ativo || vendaDireta.ativo,
+                  ativo: ativo === undefined ? vendaDireta.ativo : ativo,
                   loja: vendaDiretaUpdate,
               }
           })

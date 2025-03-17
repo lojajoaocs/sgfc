@@ -29,10 +29,10 @@ export const createCampanha = async (req, res, next) => {
    
          const {nome, descricao, loja } = req.body;
     
-         let { dataInicial, dataFinal } = req.body;
+         let { data_inicial, data_final } = req.body;
 
-         const di = new Date(dataInicial);
-         const df = new Date(dataFinal);
+         const di = new Date(data_inicial);
+         const df = new Date(data_final);
 
         try {
 
@@ -74,7 +74,7 @@ export const deleteCampanha = async (req, res, next) => {
 };
 
 export const updateCampanha = async (req, res, next) => {
-    const {nome, descricao, loja} = req.body;
+    const {nome, descricao, loja, ativo} = req.body;
     let { dataInicial, dataFinal } = req.body;
     const {id} = req.body;
     let campanhaUpdate ={}
@@ -110,7 +110,7 @@ export const updateCampanha = async (req, res, next) => {
                 nome: nome || campanha.nome,
                 data_inicial: dataInicial || campanha.data_inicial,
                 data_final: dataFinal || campanha.data_final,
-                ativo: ativo,
+                ativo: ativo === undefined ? campanha.ativo : ativo,
                 
             }
         }).finally(async () => await prisma.$disconnect());

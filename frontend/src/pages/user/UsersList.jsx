@@ -1,13 +1,14 @@
-import {  useEffect, useState } from "react";
+import {  useCallback, useEffect, useState } from "react";
 import { instance } from "../../services/axios";
 import { FaTrashAlt, FaEdit, FaSearch,FaFilter   } from 'react-icons/fa';
 import UserProfileModal from "../../components/modal/UserProfileModal";
 import Table from "../../components/Table";
 import Loading from "../../components/Loading";
-import UserDeleteModal from "../../components/modal/UserDeleteModal";
+import DeleteModal from "../../components/modal/DeleteModal";
 import { toast } from "react-toastify";
 import { errorToastObject } from "../../utils/toastObject";
 import { buildTable } from "../../utils/buildTable";
+import { capacidades } from "../../utils/capacidades";
 
 export default function UsersList() {
 
@@ -25,12 +26,73 @@ export default function UsersList() {
   const [tableColumns, setTableColumns] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
-  
+  const [capacidadesArray, setCapacidadesArray] = useState([]);
+  const [deleteMessage, setDeleteMessage] = useState("Are you sure you want to delete this user?");
 
-  useEffect(() =>{
-    isCurrentAdmin();
-    fetchUsersAll(); 
-    fetchStores();
+  const handleActiveChange = useCallback(async (id, currentStatus) => {
+    try {
+      // Check if user is admin before allowing status change
+      if (!isAdmin) {
+        toast.warning('Only administrators can change user status', errorToastObject);
+        return;
+      }
+      
+      setIsLoading(true);
+      
+      // Call API to update user status
+      await instance.put('user/update/id', {
+        id,
+        ativo: !currentStatus
+      });
+      
+      toast.success('User status updated successfully');
+      
+      // Refresh the user list based on current filter
+      if (selectedStore === "all") {
+        await fetchUsersAll();
+      } else {
+        await fetchUsersStore();
+      }
+    } catch (error) {
+      console.error('Error updating user status:', error);
+      toast.error(
+        error?.response?.data?.message || 'Failed to update user status',
+        errorToastObject
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  }, [isAdmin, selectedStore]); // Add dependencies here
+
+   // Improved handleDelete function
+   const handleDelete = useCallback(async (id) => {
+    // Check if user is admin before allowing deletion
+    if (!isAdmin) {
+      toast.warning('Only administrators can delete users', errorToastObject);
+      return;
+    }
+    
+    // Get user name for confirmation message
+    const userToDelete = users.find(user => user.id === id);
+    const userName = userToDelete ? (userToDelete.fullName || userToDelete.username) : 'this user';
+    
+    // Set selected user and custom message
+    setSelectedUserId(id);
+    setDeleteMessage(`Are you sure you want to delete ${userName}? This action cannot be undone.`);
+    setIsDeleteModalOpen(true);
+  }, [isAdmin, users]); // Add dependencies here
+
+
+  useEffect(() => {
+    const setup = async () => {
+      setIsLoading(true);
+      await isCurrentAdmin();
+      await fetchStores();
+      await fetchUsersAll();
+      setIsLoading(false);
+    };
+    
+    setup();
   }, []);
 
   useEffect(() => {
@@ -39,12 +101,12 @@ export default function UsersList() {
 
   useEffect(() => {
     const setupTable = async () => {
-      const columns = await buildTable(filteredUsers || users, handleEdit, handleDelete, isAdmin);
+      const columns = await buildTable(filteredUsers || users, handleEdit, handleDelete, isAdmin, handleActiveChange,capacidadesArray);
       setTableColumns(columns);
     };
     
     setupTable();
-  }, [users, filteredUsers]);
+  }, [users, filteredUsers, isAdmin, handleActiveChange, handleDelete, capacidadesArray]);
   /* const { data, error, isLoading } = useQueryDinamico("user/all");
   setUsers(data);
   console.log(users)
@@ -55,17 +117,27 @@ export default function UsersList() {
     console.log('Loading...');
   } */
 
+    
+    
+
     async function isCurrentAdmin(){
       try {
         const response = await instance.get('user/current/isAdmin');
-        setIsAdmin(response.data);
+        const adminStatus = response.data.isAdmin;
+        setIsAdmin(adminStatus);
+        if(response.data?.user?.capacidades){
+          setCapacidadesArray(capacidades(response.data?.user?.capacidades))
+        }else{
+          setCapacidadesArray([])
+        }
       } catch (error) {
         toast.error(
-          error?.response?.data?.message || 'Error checking admin status',
+          error?.message || 'Error checking admin status',
           errorToastObject
         );
         console.error('Error checking admin status:', error);
         setIsAdmin(false);
+        return false
       }
     };
 
@@ -76,46 +148,43 @@ export default function UsersList() {
     //console.log('FETCH STORES API', data)
   };
 
-  const fetchUsersAll = async () => {
-    const response = await instance.get("user/allTable");
-    //console.log('FETCH USER API', response.data)
-    let data = await response.data;
-    setUsers(data);
-    setFilteredUsers(data);
-    const cols = buildTable(data, handleEdit, handleDelete,isAdmin);
-    setTableColumns(cols);
-    setIsLoading(false);
+  const fetchUsersAll =  useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const response = await instance.get("user/allTable");
+      let data = await response.data;
+      setUsers(data);
+      setFilteredUsers(data);
+      setIsLoading(false);
+    } catch (error) {
+      console.error('Error fetching users:', error);
+      setIsLoading(false);
+    }
+  }, []);
 
-  };
-
-  const fetchUsersStore = async () => {
+  const fetchUsersStore = useCallback(async () => {
     setIsLoading(true);
     if (selectedStore === "all") {
       fetchUsersAll();
       return;
     }
     
-    const response = await instance.post("loja/all-user-loja/loja", { lojaId: selectedStore });
-    //console.log('FETCH Store API', response.data)
-        const data = await response.data;
-        setUsers(data);
-        setFilteredUsers(data);
-        const cols = buildTable(data, handleEdit, handleDelete,isAdmin);
-        setTableColumns(cols);
-        setIsLoading(false);
-
-    };
-
-  const handleDelete = async (id) => {
-    /*  await fetch(`/api/users/${id}`, { method: 'DELETE' });
-     fetchUsers(); */
-    setSelectedUserId(id);
-    setIsDeleteModalOpen(true);
-
-  };
-  const handleConfirmDelete = async () => {
     try {
-      await instance.delete(`/api/users/${selectedUserId}`);
+      const response = await instance.post("loja/all-user-loja/loja", { lojaId: selectedStore });
+      const data = await response.data;
+      setUsers(data);
+      setFilteredUsers(data);
+      setIsLoading(false);
+    } catch (error) {
+      console.error('Error fetching store users:', error);
+      setIsLoading(false);
+    }
+  }, [selectedStore, fetchUsersAll]);
+
+   const handleConfirmDelete = async () => {
+    try {
+      await instance.delete('user/delete/id', { data: { id: selectedUserId } });
+      toast.success('User deleted successfully',{selectedUserId});
       setIsDeleteModalOpen(false);
       selectedStore === "all" ? fetchUsersAll() : fetchUsersStore();
     } catch (error) {
@@ -164,7 +233,7 @@ export default function UsersList() {
       });
       setFilteredUsers(filtered);
     }
-    const columns = await buildTable(filteredUsers || users, handleEdit, handleDelete, isAdmin);
+    const columns = await buildTable(filteredUsers || users, handleEdit, handleDelete, isAdmin, handleActiveChange,capacidadesArray);
     setTableColumns(columns);
     setIsLoading(false);
   };
@@ -181,12 +250,14 @@ export default function UsersList() {
       return value === 'yes' ? user.ativo : !user.ativo;
     });
     //console.log('Filtered users:', filter);
-    const cols = buildTable(filter, handleEdit, handleDelete, isAdmin);
+    const cols = buildTable(filter, handleEdit, handleDelete, isAdmin, handleActiveChange,capacidadesArray);
     setTableColumns(cols);
     setFilteredUsers(filter);
   };
+
   
-  
+ 
+
   return (
     <>
       <div className="flex flex-col items-center justify-center mt-4">
@@ -269,13 +340,13 @@ export default function UsersList() {
               onSave={handleSave}
             />}
           {!isLoading &&
-            <UserDeleteModal
-              isOpen={isDeleteModalOpen}
-              onClose={() => setIsDeleteModalOpen(false)}
-              onConfirm={handleConfirmDelete}
-              title="Delete User"
-              message="Are you sure you want to delete this user?"
-            />
+            <DeleteModal
+            isOpen={isDeleteModalOpen}
+            onClose={() => setIsDeleteModalOpen(false)}
+            onConfirm={handleConfirmDelete}
+            title="Delete User"
+            message={deleteMessage}
+          />
           }
         </div>
       </>

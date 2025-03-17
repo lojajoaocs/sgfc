@@ -89,7 +89,7 @@ export const updateCategoriaPagamento = async (req, res, next) => {
             },
             data: {
                 nome: nome || categoriaPagamento.nome,
-                ativo: ativo || categoriaPagamento.ativo,
+                ativo: ativo === undefined ? categoriaPagamento.ativo : ativo,
                 tipoPagamento: categoriaUpdate,
             },
             relationLoadStrategy: "join",
