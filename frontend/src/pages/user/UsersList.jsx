@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { instance } from "../../services/axios";
 import { FaTrashAlt, FaEdit, FaSearch, FaFilter, FaPlus } from 'react-icons/fa';
 import UserProfileModal from "../../components/modal/UserProfileModal";
@@ -14,6 +14,7 @@ export default function UsersList() {
 
   const [users, setUsers] = useState([]);
   const [selectedUserId, setSelectedUserId] = useState(null);
+  const [allUsers, setAllUsers] = useState([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [stores, setStores] = useState([]);
@@ -28,6 +29,8 @@ export default function UsersList() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [capacidadesArray, setCapacidadesArray] = useState([]);
   const [deleteMessage, setDeleteMessage] = useState("Are you sure you want to delete this user?");
+
+  const tableNeedsRebuild = useRef(true);
 
   const handleActiveChange = useCallback(async (id, currentStatus) => {
     try {
@@ -105,12 +108,18 @@ export default function UsersList() {
   }, [selectedStore]);
 
   useEffect(() => {
+    if (!tableNeedsRebuild.current) return;
+    
     const setupTable = async () => {
+      console.log('Building table...'); // Add this to track when it's called
       const columns = await buildTable(filteredUsers || users, handleEdit, handleDelete, isAdmin, handleActiveChange, capacidadesArray);
       setTableColumns(columns);
+      tableNeedsRebuild.current = false;
     };
-
-    setupTable();
+    
+    if (users.length > 0 || filteredUsers.length > 0) {
+      setupTable();
+    }
   }, [users, filteredUsers, isAdmin, handleActiveChange, handleDelete, capacidadesArray]);
   /* const { data, error, isLoading } = useQueryDinamico("user/all");
   setUsers(data);
@@ -121,9 +130,6 @@ export default function UsersList() {
   if (isLoading) {
     console.log('Loading...');
   } */
-
-
-
 
   async function isCurrentAdmin() {
     try {
@@ -160,31 +166,45 @@ export default function UsersList() {
       let data = await response.data;
       setUsers(data);
       setFilteredUsers(data);
+      setAllUsers(data);
       setIsLoading(false);
     } catch (error) {
       console.error('Error fetching users:', error);
       setIsLoading(false);
     }
+    tableNeedsRebuild.current = true;
   }, []);
 
   const fetchUsersStore = useCallback(async () => {
     setIsLoading(true);
+    
     if (selectedStore === "all") {
-      fetchUsersAll();
+      // Instead of calling fetchUsersAll() which makes another API call,
+      // we can just fetch all users once and store them in a separate state
+      if (allUsers.length > 0) {
+        // Use cached data if available
+        setUsers(allUsers);
+        setFilteredUsers(allUsers);
+        setIsLoading(false);
+      } else {
+        // Only fetch if we don't have the data
+        await fetchUsersAll();
+      }
       return;
     }
-
+  
     try {
       const response = await instance.post("loja/all-user-loja/loja", { lojaId: selectedStore });
       const data = await response.data;
       setUsers(data);
       setFilteredUsers(data);
-      setIsLoading(false);
     } catch (error) {
       console.error('Error fetching store users:', error);
+      toast.error('Failed to fetch users for this store', errorToastObject);
+    } finally {
       setIsLoading(false);
     }
-  }, [selectedStore, fetchUsersAll]);
+  }, [selectedStore, allUsers, fetchUsersAll]);
 
   const handleConfirmDelete = async () => {
     try {
@@ -238,8 +258,9 @@ export default function UsersList() {
       });
       setFilteredUsers(filtered);
     }
-    const columns = await buildTable(filteredUsers || users, handleEdit, handleDelete, isAdmin, handleActiveChange, capacidadesArray);
-    setTableColumns(columns);
+    //tableNeedsRebuild.current = true;
+    //const columns = await buildTable(filteredUsers || users, handleEdit, handleDelete, isAdmin, handleActiveChange, capacidadesArray);
+    //setTableColumns(columns);
     setIsLoading(false);
   };
 
@@ -255,8 +276,9 @@ export default function UsersList() {
       return value === 'yes' ? user.ativo : !user.ativo;
     });
     //console.log('Filtered users:', filter);
-    const cols = buildTable(filter, handleEdit, handleDelete, isAdmin, handleActiveChange, capacidadesArray);
-    setTableColumns(cols);
+    //const cols = buildTable(filter, handleEdit, handleDelete, isAdmin, handleActiveChange, capacidadesArray);
+    //setTableColumns(cols);
+    //tableNeedsRebuild.current = true;
     setFilteredUsers(filter);
   };
 

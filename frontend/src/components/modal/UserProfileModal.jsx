@@ -4,6 +4,7 @@ import Loading from "../Loading";
 import { toast } from "react-toastify";
 import { FaTimes, FaEdit, FaSave, FaKey } from 'react-icons/fa';
 import { errorToastObject } from "../../utils/toastObject";
+import AuthorizationModal from "./AuthorizationModal";
 
 export default function UserProfileModal({ userId = '', isOpen, onClose, onSave }) {//onSave }) {
   const [formData, setFormData] = useState({
@@ -29,6 +30,8 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
   const [newUserPassword, setNewUserPassword] = useState('');
   const [confirmNewUserPassword, setConfirmNewUserPassword] = useState('');
   const [showPasswordFields, setShowPasswordFields] = useState(false);
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+
 
   useEffect(() => {
     if (isOpen) {
@@ -449,7 +452,7 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
                   <button
                     type="button"
                     className="btn btn-primary"
-                    onClick={() => console.log("Open Auth Modal")}
+                    onClick={() => setIsAuthModalOpen(true)}
                   >
                     <FaKey className="mr-2" />
                     Manage Authorizations
@@ -467,6 +470,17 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
           </form>
         </div>
       </dialog>
+      {!isNewUser && (
+        <AuthorizationModal
+          userId={userId}
+          isOpen={isAuthModalOpen}
+          onClose={() => {
+            setIsAuthModalOpen(false);
+            // Optionally refresh user data to show updated capacidades
+            fetchUserData();
+          }}
+        />
+      )}
     </>
   );
 }
