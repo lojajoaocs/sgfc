@@ -1,4 +1,3 @@
-
 import { useNavigate } from 'react-router-dom';
 import { FaBars, FaSignOutAlt, FaHome, FaTools, FaUsers, FaChartBar,
   FaCog , FaChevronDown, FaChevronRight, FaFile, FaRegUser, FaSignInAlt, FaFileAlt     } from 'react-icons/fa';
@@ -90,7 +89,7 @@ export default function Sidebar ({ children , user }){
       capacidade:'COD2',
       submenu: [
         { title: 'Usuários', 
-          path: '/users',
+          path: '/home/users',
           capacidade:'COD2'
         },
         { title: 'Categoria de despesa', 
@@ -102,7 +101,7 @@ export default function Sidebar ({ children , user }){
           capacidade:'COD2'
         },
         { title: 'Campanha', 
-          path: '/users/',
+          path: '/home/campanhas',
           capacidade:'COD2'
         },
         { title: 'Função', 
@@ -110,7 +109,7 @@ export default function Sidebar ({ children , user }){
           capacidade:'COD2'
         },
         { title: 'Loja', 
-          path: '/users/',
+          path: '/home/lojas',
           capacidade:'COD2'
         },
         { title: 'Meta', 
@@ -198,13 +197,6 @@ export default function Sidebar ({ children , user }){
             </div>
           )}
         </div>
-        <CurrentUserModal
-            isOpen={isModalOpen}
-            onClose={closeModal}
-            onSave={handleSave}
-            userData={userDetails}
-        />
-
         {/* Menu Items */}
         <div className="py-4 overflow-y-auto">
           {menuItems.map((item, index) => (
@@ -265,6 +257,22 @@ export default function Sidebar ({ children , user }){
       <div className="flex-1 p-4 ml-64 transition-all duration-300" style={{ marginLeft: isOpen ? '16rem' : '5rem' }}>
         {children}
       </div>
+       {/* Modal with highest z-index and portal to root */}
+       {isModalOpen && (
+        <div 
+          className="fixed inset-0 bg-black bg-opacity-50 z-[9999] flex items-center justify-center"
+          style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0 }}
+        >
+          <div className="relative z-[10000]">
+            <CurrentUserModal
+              isOpen={isModalOpen}
+              onClose={closeModal}
+              onSave={handleSave}
+              userData={userDetails}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 };

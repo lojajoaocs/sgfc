@@ -1,6 +1,6 @@
-import {  useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { instance } from "../../services/axios";
-import { FaTrashAlt, FaEdit, FaSearch,FaFilter   } from 'react-icons/fa';
+import { FaTrashAlt, FaEdit, FaSearch, FaFilter, FaPlus } from 'react-icons/fa';
 import UserProfileModal from "../../components/modal/UserProfileModal";
 import Table from "../../components/Table";
 import Loading from "../../components/Loading";
@@ -36,17 +36,17 @@ export default function UsersList() {
         toast.warning('Only administrators can change user status', errorToastObject);
         return;
       }
-      
+
       setIsLoading(true);
-      
+
       // Call API to update user status
       await instance.put('user/update/id', {
         id,
         ativo: !currentStatus
       });
-      
+
       toast.success('User status updated successfully');
-      
+
       // Refresh the user list based on current filter
       if (selectedStore === "all") {
         await fetchUsersAll();
@@ -64,23 +64,28 @@ export default function UsersList() {
     }
   }, [isAdmin, selectedStore]); // Add dependencies here
 
-   // Improved handleDelete function
-   const handleDelete = useCallback(async (id) => {
+  // Improved handleDelete function
+  const handleDelete = useCallback(async (id) => {
     // Check if user is admin before allowing deletion
     if (!isAdmin) {
       toast.warning('Only administrators can delete users', errorToastObject);
       return;
     }
-    
+
     // Get user name for confirmation message
     const userToDelete = users.find(user => user.id === id);
     const userName = userToDelete ? (userToDelete.fullName || userToDelete.username) : 'this user';
-    
+
     // Set selected user and custom message
     setSelectedUserId(id);
     setDeleteMessage(`Are you sure you want to delete ${userName}? This action cannot be undone.`);
     setIsDeleteModalOpen(true);
   }, [isAdmin, users]); // Add dependencies here
+
+  const handleAddUser = () => {
+    setSelectedUserId(null); // No user ID means creating a new user
+    setIsModalOpen(true);
+  };
 
 
   useEffect(() => {
@@ -91,7 +96,7 @@ export default function UsersList() {
       await fetchUsersAll();
       setIsLoading(false);
     };
-    
+
     setup();
   }, []);
 
@@ -101,10 +106,10 @@ export default function UsersList() {
 
   useEffect(() => {
     const setupTable = async () => {
-      const columns = await buildTable(filteredUsers || users, handleEdit, handleDelete, isAdmin, handleActiveChange,capacidadesArray);
+      const columns = await buildTable(filteredUsers || users, handleEdit, handleDelete, isAdmin, handleActiveChange, capacidadesArray);
       setTableColumns(columns);
     };
-    
+
     setupTable();
   }, [users, filteredUsers, isAdmin, handleActiveChange, handleDelete, capacidadesArray]);
   /* const { data, error, isLoading } = useQueryDinamico("user/all");
@@ -117,29 +122,29 @@ export default function UsersList() {
     console.log('Loading...');
   } */
 
-    
-    
 
-    async function isCurrentAdmin(){
-      try {
-        const response = await instance.get('user/current/isAdmin');
-        const adminStatus = response.data.isAdmin;
-        setIsAdmin(adminStatus);
-        if(response.data?.user?.capacidades){
-          setCapacidadesArray(capacidades(response.data?.user?.capacidades))
-        }else{
-          setCapacidadesArray([])
-        }
-      } catch (error) {
-        toast.error(
-          error?.message || 'Error checking admin status',
-          errorToastObject
-        );
-        console.error('Error checking admin status:', error);
-        setIsAdmin(false);
-        return false
+
+
+  async function isCurrentAdmin() {
+    try {
+      const response = await instance.get('user/current/isAdmin');
+      const adminStatus = response.data.isAdmin;
+      setIsAdmin(adminStatus);
+      if (response.data?.user?.capacidades) {
+        setCapacidadesArray(capacidades(response.data?.user?.capacidades))
+      } else {
+        setCapacidadesArray([])
       }
-    };
+    } catch (error) {
+      toast.error(
+        error?.message || 'Error checking admin status',
+        errorToastObject
+      );
+      console.error('Error checking admin status:', error);
+      setIsAdmin(false);
+      return false
+    }
+  };
 
   const fetchStores = async () => {
     const { data } = await instance.get('loja/all');
@@ -148,7 +153,7 @@ export default function UsersList() {
     //console.log('FETCH STORES API', data)
   };
 
-  const fetchUsersAll =  useCallback(async () => {
+  const fetchUsersAll = useCallback(async () => {
     setIsLoading(true);
     try {
       const response = await instance.get("user/allTable");
@@ -168,7 +173,7 @@ export default function UsersList() {
       fetchUsersAll();
       return;
     }
-    
+
     try {
       const response = await instance.post("loja/all-user-loja/loja", { lojaId: selectedStore });
       const data = await response.data;
@@ -181,10 +186,10 @@ export default function UsersList() {
     }
   }, [selectedStore, fetchUsersAll]);
 
-   const handleConfirmDelete = async () => {
+  const handleConfirmDelete = async () => {
     try {
       await instance.delete('user/delete/id', { data: { id: selectedUserId } });
-      toast.success('User deleted successfully',{selectedUserId});
+      toast.success('User deleted successfully', { selectedUserId });
       setIsDeleteModalOpen(false);
       selectedStore === "all" ? fetchUsersAll() : fetchUsersStore();
     } catch (error) {
@@ -209,12 +214,12 @@ export default function UsersList() {
     setIsModalOpen(true);
   };
 
-  
+
   const handleSearch = async (e) => {
     const query = e.target.value;
     setSearchQuery(query);
     setIsLoading(true);
-  
+
     if (query === '') {
       setFilteredUsers(users);
     } else {
@@ -233,7 +238,7 @@ export default function UsersList() {
       });
       setFilteredUsers(filtered);
     }
-    const columns = await buildTable(filteredUsers || users, handleEdit, handleDelete, isAdmin, handleActiveChange,capacidadesArray);
+    const columns = await buildTable(filteredUsers || users, handleEdit, handleDelete, isAdmin, handleActiveChange, capacidadesArray);
     setTableColumns(columns);
     setIsLoading(false);
   };
@@ -250,105 +255,107 @@ export default function UsersList() {
       return value === 'yes' ? user.ativo : !user.ativo;
     });
     //console.log('Filtered users:', filter);
-    const cols = buildTable(filter, handleEdit, handleDelete, isAdmin, handleActiveChange,capacidadesArray);
+    const cols = buildTable(filter, handleEdit, handleDelete, isAdmin, handleActiveChange, capacidadesArray);
     setTableColumns(cols);
     setFilteredUsers(filter);
   };
-
-  
- 
 
   return (
     <>
       <div className="flex flex-col items-center justify-center mt-4">
 
-        <h2 className="text-2xl font-bold">User List</h2>
+        <h2 className="text-2xl font-bold my-4">User List</h2>
+        <button
+          onClick={handleAddUser}
+          className="btn btn-primary mb-4 md:mb-0 bg-base-200 border-white hover:bg-white hover:border-base-200 hover:text-base-200"
+        >
+          <FaPlus className="mr-2" />
+          Add User
+        </button>
+        <div className="flex justify-between items-center my-4 gap-2">
+          <div className="flex items-center gap-2">
+            <div className="join">
+              <input
+                type="text"
+                placeholder="Pesquisa de usuário..."
+                className="input input-bordered join-item"
+                value={searchQuery}
+                onChange={handleSearch}
 
-        
-          <div className="flex justify-between items-center my-4 gap-2">
-            <div className="flex items-center gap-2">
-              <div className="join">
-                <input
-                  type="text"
-                  placeholder="Pesquisa de usuário..."
-                  className="input input-bordered join-item"
-                  value={searchQuery}
-                  onChange={handleSearch}
-                
-                />
-                <button
-                  className="btn btn-primary join-item"
-                  onClick={handleSearch}
-                >
-                  <FaSearch className="w-5 h-5" />
-                </button>
-              </div>
-
-              <select 
-                  value={searchField}
-                  onChange={(e) => setSearchField(e.target.value)}
-                  className="select select-bordered w-32"
-                >
-                <option value="name">Nome</option>
-                <option value="username">Usuário</option>
-                <option value="email">Email</option>
-              </select>
+              />
+              <button
+                className="btn btn-primary join-item"
+                onClick={handleSearch}
+              >
+                <FaSearch className="w-5 h-5" />
+              </button>
             </div>
 
-            <div className="flex items-center gap-2">
-              {/*<FaFilter  className="w-5 h-5" />*/}
-              <select
-                className="select select-bordered w-48"
-                value={selectedStore}
-                onChange={(e) => setSelectedStore(e.target.value)}
-              >
-                <option value="all">Todas as lojas</option>
-                {stores?.map(store => (
-                  <option key={store.id} value={store.id}>
-                    {store.nome} - {store.codigo}
-                  </option>
-                ))}
-              </select>
-            </div>
-              <select 
-                className="select select-bordered w-32"
-                value={activeFilter}
-                onChange={(e) => handleActiveFilter(e.target.value)}
-              >
-                <option value="all">Todos</option>
-                <option value="yes">Ativos</option>
-                <option value="no">Inativos</option>
-              </select>
-            
+            <select
+              value={searchField}
+              onChange={(e) => setSearchField(e.target.value)}
+              className="select select-bordered w-32"
+            >
+              <option value="name">Nome</option>
+              <option value="username">Usuário</option>
+              <option value="email">Email</option>
+            </select>
           </div>
-          {isLoading ? <Loading /> : (
-            <Table
-              //columns={columns}
-              columns={tableColumns}
-              data={filteredUsers || users}
-              className="w-full"
-              onRowClick={handleRowClick}  // Verify this prop is being passed
-            />)}
-          {!isLoading &&
-            <UserProfileModal
-              userId={selectedUserId}
-              isOpen={isModalOpen}
-              onClose={() => {
-                setIsModalOpen(false);
-                setSelectedUserId(null);
-              }}
-              onSave={handleSave}
-            />}
-          {!isLoading &&
-            <DeleteModal
+
+          <div className="flex items-center gap-2">
+            {/*<FaFilter  className="w-5 h-5" />*/}
+            <select
+              className="select select-bordered w-48"
+              value={selectedStore}
+              onChange={(e) => setSelectedStore(e.target.value)}
+            >
+              <option value="all">Todas as lojas</option>
+              {stores?.map(store => (
+                <option key={store.id} value={store.id}>
+                  {store.nome} - {store.codigo}
+                </option>
+              ))}
+            </select>
+          </div>
+          <select
+            className="select select-bordered w-32"
+            value={activeFilter}
+            onChange={(e) => handleActiveFilter(e.target.value)}
+          >
+            <option value="all">Todos</option>
+            <option value="yes">Ativos</option>
+            <option value="no">Inativos</option>
+          </select>
+
+        </div>
+        {isLoading ? <Loading /> : (
+          <Table
+            //columns={columns}
+            columns={tableColumns}
+            data={filteredUsers || users}
+            className="w-full"
+            onRowClick={handleRowClick}  // Verify this prop is being passed
+          />)}
+        {!isLoading &&
+          <UserProfileModal
+            userId={selectedUserId}
+            isOpen={isModalOpen}
+            onClose={() => {
+              setIsModalOpen(false);
+              setSelectedUserId(null);
+            }}
+            onSave={handleSave}
+          />}
+        {!isLoading &&
+          <DeleteModal
             isOpen={isDeleteModalOpen}
             onClose={() => setIsDeleteModalOpen(false)}
             onConfirm={handleConfirmDelete}
             title="Delete User"
             message={deleteMessage}
           />
-          }
-        </div>
-      </>
-      );
+        }
+      </div>
+    </>
+  );
 }

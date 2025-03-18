@@ -8,8 +8,9 @@ import CampanhaModal from '../../components/modal/CampanhaModal';
 import { errorToastObject } from '../../utils/toastObject';
 import { userService } from '../../services/userService';
 import DeleteModal from '../../components/modal/DeleteModal';
+import { capacidades } from '../../utils/capacidades';
 
-export default function Campanhas() {
+export default function CampanhaPage() {
   const [campanhas, setCampanhas] = useState([]);
   const [filteredCampanhas, setFilteredCampanhas] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -22,6 +23,7 @@ export default function Campanhas() {
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [campaignToDelete, setCampaignToDelete] = useState(null);
   const [campaignNameToDelete, setCampaignNameToDelete] = useState("");
+  const [capacidadesArray, setCapacidadesArray] = useState([]);
 
   useEffect(() => {
     fetchCampanhas();
@@ -31,8 +33,9 @@ export default function Campanhas() {
   const checkAdminStatus = async () => {
     try {
       const response = await userService.checkIsAdmin() 
-      console.log('Check is admin Campanha ',response.data)
+      console.log('Check is admin Campanha ',response.data.isAdmin)
       setIsAdmin(response.data || false);
+      setCapacidadesArray(capacidades(response.data?.user?.capacidades))
     } catch (error) {
       console.error('Failed to check admin status:', error);
       setIsAdmin(false);
@@ -42,6 +45,10 @@ export default function Campanhas() {
   const fetchCampanhas = async () => {
     try {
       const response = await instance.get('campanha/all');
+      if(response.data.length === 0) {
+        toast.warning('Nenhuma campanha encontrada, cadastre uma camapnha primeiro');
+        return;
+      }
       setCampanhas(response.data);
       setFilteredCampanhas(response.data);
     } catch (error) {
@@ -144,16 +151,14 @@ export default function Campanhas() {
       accessor: 'actions',
       cellClassName: 'text-center',
       render: (row) => (
-        <div className="flex items-center justify-center">
+        <div className="flex gap-2" onClick={(e) => e.stopPropagation()}>
           <button
-            className={`btn btn-ghost btn-sm text-error ${!isAdmin ? 'opacity-50 cursor-not-allowed' : ''}`}
-            onClick={(e) => {
-              e.stopPropagation();
-              openDeleteModal(row.id, row.nome);
-            }}
-            disabled={!isAdmin}
+            className={`btn btn-xs btn-ghost tooltip bg-error/20 text-error ${!isAdmin ? 'opacity-50 cursor-not-allowed' : ''}`}
+            data-tip="Deletar"
+            onClick={() => openDeleteModal(row.id, row.nome)}
+            disabled={!isAdmin && !(capacidadesArray?.includes('COD2'))}
           >
-            <FaTrashAlt />
+            <FaTrashAlt className="w-4 h-4 text-error"/>
           </button>
         </div>
       )

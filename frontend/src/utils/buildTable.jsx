@@ -45,7 +45,7 @@ export function buildTable(data, handleEdit, handleDelete,isAdmin, handleActiveC
         accessor: 'ativo',
         cellClassName: 'text-center',
         render: (row) => (
-          <div className="flex items-center gap-2 justify-center w-[200px]">
+          <div className="flex items-center gap-2 justify-center w-[100px]">
             <span className={`px-2 py-1 rounded-full text-xs  min-w-[60px] text-center ${row.ativo ? 'bg-success/20 text-success' : 'bg-error/20 text-error'}`}>
               {row.ativo ? 'Ativo' : 'Inativo'}
             </span>
@@ -78,7 +78,7 @@ export function buildTable(data, handleEdit, handleDelete,isAdmin, handleActiveC
               </button> */}
               <button
                 onClick={() => handleDelete(row.id)}
-                className="btn btn-xs btn-ghost tooltip"
+                className="btn btn-xs btn-ghost tooltip bg-error/20 text-error"
                 data-tip="Deletar"
                 disabled={!isAdmin && !(capacidadesArray?.includes('COD2'))}
               >

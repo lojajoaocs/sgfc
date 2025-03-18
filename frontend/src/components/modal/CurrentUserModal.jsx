@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { instance } from '../../services/axios';
-import { FaGoogle, FaMicrosoft, FaUserCircle } from 'react-icons/fa';
+import { FaGoogle, FaMicrosoft, FaUserCircle, FaTimes } from 'react-icons/fa';
 import { FiUpload, FiEdit2, FiSave, FiX, FiEye } from 'react-icons/fi';
 import avatar from "../../assets/avatar.jpg";
 import { toast } from 'react-toastify';
@@ -108,6 +108,13 @@ export default function CurrentUserModal({ isOpen, onClose, userData }) {
   return (
     <dialog className={`modal ${isOpen ? 'modal-open' : ''}`}>
       <div className="modal-box w-11/12 max-w-2xl bg-base-200">
+        <button 
+          onClick={onClose}
+          className="absolute top-2 right-2 btn btn-sm btn-circle"
+          aria-label="Close modal"
+        >
+          <FaTimes className="w-4 h-4" />
+        </button>
         <div className="flex flex-col items-center mb-8">
           <div className="avatar online mb-4">
             <div className="w-28 h-28 rounded-full ring ring-primary ring-offset-2 ring-offset-base-100">

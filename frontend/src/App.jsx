@@ -6,7 +6,9 @@ import LayoutAppComponent from "./components/LayoutApp"
 import LayoutAppAdminComponent from "./components/LayoutAppAdmin"
 import UserList from "./pages/user/UsersList"
 import CapacidadesHandle from "./pages/capacidades/CapacidadesHandle"
-import Campanhas from "./pages/campanhas/Campanhas"
+import CampanhaPage from "./pages/campanhas/CampanhaPage"
+import LojaPage from "./pages/lojas/LojaPage"
+import FuncaoPage from "./pages/funcao/FuncaoPage"
 
 function App() {
   
@@ -19,12 +21,14 @@ function App() {
             <Route index element={<HomePage />} />
             <Route path="/home/users" element={<UserList/>} />
             <Route path="/home/capacidades" element={<CapacidadesHandle/>} />
-            <Route path="/home/campanhas" element={<Campanhas/>} />
+            <Route path="/home/campanhas" element={<CampanhaPage/>} />
+            <Route path="/home/lojas" element={<LojaPage/>} />
+            <Route path="/home/funcoes" element={<FuncaoPage/>} />
           </Route>
           <Route path='/admin' element={<LayoutAppComponent/>}>
             <Route index element={<HomePageAdmin />} />
             <Route path="/admin/capacidades" element={<CapacidadesHandle/>} />
-            <Route path="/admin/campanhas" element={<Campanhas/>} />
+            
           </Route>
         </Routes>
       

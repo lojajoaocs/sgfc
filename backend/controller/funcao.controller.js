@@ -64,7 +64,7 @@ export const deleteFuncao = async (req, res, next) => {
 };
 
 export const updateFuncao = async (req, res, next) => {
-    const { nome, codigo, nivelAcesso, ativo} = req.body;
+    const { nome, codigo, nivel_acesso, ativo} = req.body;
     const {id} = req.body;
     try {
         let funcao = await prisma.funcao.findUnique({
@@ -84,8 +84,8 @@ export const updateFuncao = async (req, res, next) => {
             data:{
                 nome: nome || funcao.nome,
                 codigo: codigo || funcao.codigo,
-                nivelAcesso: nivelAcesso || funcao.nivelAcesso,
-                ativo: ativo || funcao.ativo
+                nivelAcesso: nivel_acesso || funcao.nivel_acesso,
+                ativo: ativo === undefined ? funcao.ativo : ativo
             },
             relationLoadStrategy: "join",
             include: objectIncludesFuncao,

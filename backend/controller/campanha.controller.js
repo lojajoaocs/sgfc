@@ -38,7 +38,7 @@ export const createCampanha = async (req, res, next) => {
 
                 const newRegister = await prisma.campanha.create({
                     data: {
-                        nome: nome,
+                        nome: nome.toUpperCase(),
                         descricao: descricao,
                         data_inicial: di,
                         data_final: df,
@@ -137,7 +137,7 @@ export const getAllcampanha = async (req, res, next) => {
             }
         }).finally(async () => await prisma.$disconnect());
         if(campanha.length === 0){
-            return res.status(200).json(['Nenhuma campanha']);
+            return res.status(200).json([]);
         }
         return res.status(200).json(campanha);
         
