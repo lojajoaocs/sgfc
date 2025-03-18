@@ -4,7 +4,8 @@ export default function CapacidadesCard({
   authType, 
   initialUserAuths, 
   onAuthChange, 
-  currentUserIsAdmin 
+  currentUserIsAdmin,
+  isLoading // Add this prop to know when data is loading
 }) {
   const [toggleStates, setToggleStates] = useState({});
 
@@ -19,14 +20,25 @@ export default function CapacidadesCard({
   // User can interact if they're admin or have a permission from this type
   const canInteract = isAdmin || hasTypePermission;
 
+  // Reset toggle states when modal opens/closes or when loading state changes
+  useEffect(() => {
+    if (isLoading) {
+      // Reset all toggles to off when loading
+      setToggleStates({});
+    }
+  }, [isLoading]);
+
   // Initialize toggle states based on user's current authorizations
   useEffect(() => {
-    const initial = {};
-    authType.capacidades.forEach(auth => {
-      initial[auth.codigo] = initialUserAuths.some(userAuth => userAuth.codigo === auth.codigo);
-    });
-    setToggleStates(initial);
-  }, [authType, initialUserAuths]);
+    // Only set toggle states when we have data and we're not loading
+    if (!isLoading && initialUserAuths.length > 0) {
+      const initial = {};
+      authType.capacidades.forEach(auth => {
+        initial[auth.codigo] = initialUserAuths.some(userAuth => userAuth.codigo === auth.codigo);
+      });
+      setToggleStates(initial);
+    }
+  }, [authType, initialUserAuths, isLoading]);
 
   // Handle toggle changes
   const handleToggle = (auth, isChecked) => {
@@ -59,7 +71,7 @@ export default function CapacidadesCard({
                 className={`toggle toggle-sm ${toggleStates[auth.codigo] ? 'toggle-success' : 'toggle-neutral'}`}
                 checked={toggleStates[auth.codigo] || false}
                 onChange={(e) => handleToggle(auth, e.target.checked)}
-                disabled={!canInteract}
+                disabled={!canInteract || isLoading}
               />
             </label>
           ))}

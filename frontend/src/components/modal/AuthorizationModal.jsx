@@ -51,6 +51,16 @@ export default function AuthorizationModal({ userId, isOpen, onClose, onSave }) 
       fetchData(userId);
     }
   }, [isOpen, userId]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      // Reset states when modal closes
+      setInitialUserAuths([]);
+      setAuthTypes([]);
+      setChanges({ toAdd: [], toRemove: [] });
+      setUserData({ username: '', email: '', profile_img: '' });
+    }
+  }, [isOpen]);
   
   const handleAuthChange = (id, isChecked) => {
     setChanges(prev => {
@@ -84,7 +94,7 @@ export default function AuthorizationModal({ userId, isOpen, onClose, onSave }) 
           }
         }
       }
-      
+      console.log(newChanges);
       return newChanges;
     });
   };
@@ -98,8 +108,14 @@ export default function AuthorizationModal({ userId, isOpen, onClose, onSave }) 
         onClose();
         return;
       }
+
+      const requestData = {
+        id: userId,
+        capacidadesAdd: changes.toAdd,
+        capacidadesRemove: changes.toRemove
+      };
       
-      await instance.post(`/user/${userId}/authorizations/update`, changes);
+      await instance.put('user/update/id',requestData);
       toast.success('User authorizations updated successfully');
       
       if (onSave) {
@@ -162,6 +178,7 @@ export default function AuthorizationModal({ userId, isOpen, onClose, onSave }) 
                   initialUserAuths={initialUserAuths}
                   onAuthChange={handleAuthChange}
                   currentUserIsAdmin={isCurrentUserAdmin}
+                  isLoading={isLoading}
                 />
               ))}
             </div>
