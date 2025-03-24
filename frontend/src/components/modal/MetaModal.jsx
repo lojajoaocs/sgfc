@@ -70,6 +70,7 @@ export default function MetaModal({ isOpen, onClose, metaId, onSave, lojas }) {
     };
 
     // Format currency as the user types - Brazilian format
+    // Format currency as the user types - Brazilian format with thousands separators
     const formatCurrencyInput = (value) => {
         // Remove all non-numeric characters
         const numericValue = value.replace(/[^\d]/g, '');
@@ -85,10 +86,14 @@ export default function MetaModal({ isOpen, onClose, metaId, onSave, lojas }) {
             return '';
         }
 
-        // Format as BRL currency (with comma as decimal separator)
+        // Format as BRL currency (with comma as decimal separator and dot as thousands separator)
         const reais = cents / 100;
-        return reais.toFixed(2).replace('.', ',');
+        return reais.toLocaleString('pt-BR', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
     };
+
 
     const initialFormState = {
         id: '',
@@ -105,12 +110,14 @@ export default function MetaModal({ isOpen, onClose, metaId, onSave, lojas }) {
     const [isLoading, setIsLoading] = useState(false);
     const [errors, setErrors] = useState({});
     const [displayValue, setDisplayValue] = useState('');
+    const [originalData, setOriginalData] = useState(null);
 
     useEffect(() => {
         if (isOpen && metaId) {
             fetchMetaDetails();
         } else if (isOpen) {
             setFormData(initialFormState);
+            setOriginalData(initialFormState);
             setDisplayValue('0,00');
         }
     }, [isOpen, metaId]);
@@ -129,6 +136,7 @@ export default function MetaModal({ isOpen, onClose, metaId, onSave, lojas }) {
             };
 
             setFormData(formattedData);
+            setOriginalData(formattedData); // Store original data
 
             // Handle the valor field
             if (typeof meta.valor === 'string') {
@@ -142,12 +150,22 @@ export default function MetaModal({ isOpen, onClose, metaId, onSave, lojas }) {
 
                 const numericValue = parseFloat(valueStr) || 0;
                 setFormData(prev => ({ ...prev, valor: numericValue }));
-                setDisplayValue(numericValue.toFixed(2).replace('.', ','));
+                setOriginalData(prev => prev ? { ...prev, valor: numericValue } : null);
+
+                // Format with thousands separators using toLocaleString
+                setDisplayValue(numericValue.toLocaleString('pt-BR', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2
+                }));
             } else if (typeof meta.valor === 'number') {
-                // If it's already a number, just format it
+                // If it's already a number, just format it with thousands separators
                 setFormData(prev => ({ ...prev, valor: meta.valor }));
-                // Format for display in Brazilian format
-                setDisplayValue(meta.valor.toFixed(2).replace('.', ','));
+
+                // Format with thousands separators using toLocaleString
+                setDisplayValue(meta.valor.toLocaleString('pt-BR', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2
+                }));
             } else {
                 // Fallback
                 setFormData(prev => ({ ...prev, valor: 0 }));
@@ -160,10 +178,27 @@ export default function MetaModal({ isOpen, onClose, metaId, onSave, lojas }) {
             setIsLoading(false);
         }
     };
+    const hasDataChanged = () => {
+        if (!originalData) return true;
+
+        // Check each field for changes
+        if (formData.nome !== originalData.nome) return true;
+        if (formData.descricao !== originalData.descricao) return true;
+        if (formData.loja_id !== originalData.loja_id) return true;
+        if (formData.ativo !== originalData.ativo) return true;
+        if (formData.data_inicial !== originalData.data_inicial) return true;
+        if (formData.data_final !== originalData.data_final) return true;
+
+        // For numeric values, use a small epsilon to account for floating point precision
+        const epsilon = 0.001;
+        if (Math.abs(formData.valor - originalData.valor) > epsilon) return true;
+
+        return false;
+    };
 
     const handleChange = (e) => {
         const { name, value, type, checked } = e.target;
-    
+
         if (type === 'checkbox') {
             setFormData(prev => ({ ...prev, [name]: checked }));
         } else if (name === 'valor') {
@@ -172,13 +207,17 @@ export default function MetaModal({ isOpen, onClose, metaId, onSave, lojas }) {
                 setDisplayValue('');
                 setFormData(prev => ({ ...prev, valor: 0 }));
             } else {
-                // Only allow numeric input and comma
-                if (/^[0-9,]*$/.test(value)) {
-                    const formattedValue = formatCurrencyInput(value);
+                // Allow numeric input, comma, and dot
+                if (/^[0-9.,]*$/.test(value)) {
+                    // Remove existing formatting to get clean input
+                    const cleanValue = value.replace(/\./g, '').replace(',', '');
+
+                    // Format with thousands separators
+                    const formattedValue = formatCurrencyInput(cleanValue);
                     setDisplayValue(formattedValue);
-                    
-                    // Convert to number for form data (replace comma with dot for parsing)
-                    const numericValue = parseFloat(formattedValue.replace(',', '.')) || 0;
+
+                    // Convert to number for form data (replace formatting for parsing)
+                    const numericValue = parseFloat(formattedValue.replace(/\./g, '').replace(',', '.')) || 0;
                     setFormData(prev => ({ ...prev, valor: numericValue }));
                 }
             }
@@ -194,7 +233,7 @@ export default function MetaModal({ isOpen, onClose, metaId, onSave, lojas }) {
         } else {
             setFormData(prev => ({ ...prev, [name]: value }));
         }
-    
+
         // Clear error for this field when changed
         if (errors[name]) {
             setErrors(prev => ({ ...prev, [name]: null }));
@@ -203,18 +242,16 @@ export default function MetaModal({ isOpen, onClose, metaId, onSave, lojas }) {
 
     const handleCurrencyBlur = () => {
         if (displayValue) {
-            // Ensure proper formatting with comma as decimal separator
-            const valueStr = displayValue.replace(/[^\d,]/g, '');
-            const parts = valueStr.split(',');
+            // Convert the display value to a number
+            const numericValue = parseFloat(displayValue.replace(/\./g, '').replace(',', '.')) || 0;
 
-            let reais = parts[0] || '0';
-            let centavos = parts.length > 1 ? parts[1].padEnd(2, '0').substring(0, 2) : '00';
+            // Format with thousands separators and decimal comma
+            const formatted = numericValue.toLocaleString('pt-BR', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            });
 
-            const formatted = `${reais},${centavos}`;
             setDisplayValue(formatted);
-
-            // Store as number in form data (with dot as decimal separator)
-            const numericValue = parseFloat(reais + '.' + centavos) || 0;
             setFormData(prev => ({ ...prev, valor: numericValue }));
         } else {
             setDisplayValue('0,00');
@@ -264,6 +301,13 @@ export default function MetaModal({ isOpen, onClose, metaId, onSave, lojas }) {
             return;
         }
 
+        // Check if data has changed
+        if (metaId && !hasDataChanged()) {
+            toast.info('Nenhuma alteração detectada');
+            onClose();
+            return;
+        }
+
         setIsLoading(true);
 
         try {
@@ -296,6 +340,16 @@ export default function MetaModal({ isOpen, onClose, metaId, onSave, lojas }) {
         }
     };
 
+    const handleClose = () => {
+        if (hasDataChanged()) {
+            if (window.confirm('Há alterações não salvas. Deseja realmente sair?')) {
+                onClose();
+            }
+        } else {
+            onClose();
+        }
+    };
+
     if (!isOpen) return null;
 
     return (
@@ -307,11 +361,12 @@ export default function MetaModal({ isOpen, onClose, metaId, onSave, lojas }) {
                             {metaId ? 'Editar Meta' : 'Nova Meta'}
                         </h3>
                         <button
-                            onClick={onClose}
+                            onClick={handleClose}
                             className="btn btn-sm btn-circle btn-ghost"
                         >
                             <FaTimes />
                         </button>
+
                     </div>
 
                     {isLoading ? (
@@ -435,7 +490,7 @@ export default function MetaModal({ isOpen, onClose, metaId, onSave, lojas }) {
                             <div className="flex justify-end gap-2 mt-6">
                                 <button
                                     type="button"
-                                    onClick={onClose}
+                                    onClick={handleClose}
                                     className="btn btn-outline"
                                 >
                                     Cancelar

@@ -37,12 +37,14 @@ export const createMeta = async (req, res, next) => {
           
      let { data_inicial, data_final, valor } = req.body;
 
-     let mes_inicial = (new Date(data_inicial).getMonth()) + 1;
-     let mes_final = new Date(data_final).getMonth()+1;
-     let ano_inicial = new Date(data_inicial).getFullYear();
-     let ano_final = new Date(data_final).getFullYear();
      const di = new Date(`${data_inicial}T00:00:00-03:00`);
      const df = new Date(`${data_final}T00:00:00-03:00`);
+
+     let mes_inicial = di.getMonth() + 1;
+     let mes_final = df.getMonth() + 1;
+     let ano_inicial = di.getFullYear();
+     let ano_final = df.getFullYear();
+    
 
      if(typeof valor !== "string"){
         valor = valor.toString();
@@ -96,15 +98,15 @@ export const deleteMeta = async (req, res, next) => {
 };
 
 export const updateMeta = async (req, res, next) => {
-    const {nome, descricao, mes_inicial, mes_final, ano_inicial, ano_final, loja, ativo} = req.body;
+    const {nome, descricao, loja_id, ativo} = req.body;
     let {id} = req.body;
-    let { valor,data_inicial, data_final } = req.body;
+    let { valor,data_inicial, data_final,mes_inicial, mes_final, ano_inicial, ano_final} = req.body;
     let lojaUpdate ={}
 
     try {
 
-        if(loja){
-             lojaUpdate.connect = {id: loja}
+        if(loja_id){
+             lojaUpdate.connect = {id:loja_id}
         }
                 
         let meta = await prisma.meta.findUnique({
@@ -115,15 +117,19 @@ export const updateMeta = async (req, res, next) => {
 
         if(data_inicial){
             data_inicial = new Date(`${data_inicial}T00:00:00-03:00`);
-            mes_inicial = data_inicial.getMonth();
+            mes_inicial = data_inicial.getMonth() + 1;
             ano_inicial = data_inicial.getFullYear();
         }
 
         if(data_final){
             data_final = new Date(`${data_final}T00:00:00-03:00`);
-            mes_final = data_inicial.getMonth();
+            mes_final = data_inicial.getMonth() + 1;
             ano_final = data_inicial.getFullYear();
         }
+
+        if(typeof valor !== "string"){
+            valor = valor.toString();
+         }
 
         if(valor){
             if(typeof valor ==="string" && !null){
