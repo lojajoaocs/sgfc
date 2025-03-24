@@ -1,5 +1,5 @@
 import prisma from '../db/db.js';
-import { stringToCentsBRL } from '../services/moneytocents.service.js';
+import { centsToMoney, centsToMoneyBRL, stringToCentsBRL } from '../services/moneytocents.service.js';
 
 BigInt.prototype.toJSON = function () {
     const int = Number.parseInt(this.toString());
@@ -22,7 +22,8 @@ export const getMeta = async (req, res, next) => {
 
         if (!meta) {
             return res.status(404).json({ error: "Meta not found" });
-        } 
+        }
+        meta.valor = centsToMoney(meta.valor);
         return res.status(200).json(meta);
 
     } catch (error) {
@@ -32,16 +33,16 @@ export const getMeta = async (req, res, next) => {
 
 export const createMeta = async (req, res, next) => {
     
-     const {nome, descricao, loja } = req.body;
+     const {nome, descricao, loja_id } = req.body;
           
-     let { dataInicial, dataFinal, valor } = req.body;
+     let { data_inicial, data_final, valor } = req.body;
 
-     let mes_inicial = (new Date(dataInicial).getMonth()) + 1;
-     let mes_final = new Date(dataFinal).getMonth()+1;
-     let ano_inicial = new Date(dataInicial).getFullYear();
-     let ano_final = new Date(dataFinal).getFullYear();
-     const di = new Date(dataInicial);
-     const df = new Date(dataFinal);
+     let mes_inicial = (new Date(data_inicial).getMonth()) + 1;
+     let mes_final = new Date(data_final).getMonth()+1;
+     let ano_inicial = new Date(data_inicial).getFullYear();
+     let ano_final = new Date(data_final).getFullYear();
+     const di = new Date(`${data_inicial}T00:00:00-03:00`);
+     const df = new Date(`${data_final}T00:00:00-03:00`);
 
      if(typeof valor !== "string"){
         valor = valor.toString();
@@ -67,9 +68,10 @@ export const createMeta = async (req, res, next) => {
                 mes_final: mes_final,
                 ano_inicial: ano_inicial,
                 ano_final: ano_final,
-                loja: {connect: {id: loja}},
+                loja: {connect: {id: loja_id}},
                 }
         });
+        newRegister.valor = centsToMoney(newRegister.valor);
 
         return res.status(201).json(newRegister);
    } catch (error) {
@@ -94,9 +96,9 @@ export const deleteMeta = async (req, res, next) => {
 };
 
 export const updateMeta = async (req, res, next) => {
-    const {nome, descricao, mes_inicial, mes_final, ano_inicial, ano_final, loja} = req.body;
+    const {nome, descricao, mes_inicial, mes_final, ano_inicial, ano_final, loja, ativo} = req.body;
     let {id} = req.body;
-    let { valor,dataInicial, dataFinal } = req.body;
+    let { valor,data_inicial, data_final } = req.body;
     let lojaUpdate ={}
 
     try {
@@ -111,16 +113,16 @@ export const updateMeta = async (req, res, next) => {
             },
         });
 
-        if(dataInicial){
-            dataInicial = new Date(dataInicial);
-            mes_inicial = dataInicial.getMonth();
-            ano_inicial = dataInicial.getFullYear();
+        if(data_inicial){
+            data_inicial = new Date(`${data_inicial}T00:00:00-03:00`);
+            mes_inicial = data_inicial.getMonth();
+            ano_inicial = data_inicial.getFullYear();
         }
 
-        if(dataFinal){
-            dataFinal = new Date(dataFinal);
-            mes_final = dataInicial.getMonth();
-            ano_final = dataInicial.getFullYear();
+        if(data_final){
+            data_final = new Date(`${data_final}T00:00:00-03:00`);
+            mes_final = data_inicial.getMonth();
+            ano_final = data_inicial.getFullYear();
         }
 
         if(valor){
@@ -139,16 +141,18 @@ export const updateMeta = async (req, res, next) => {
                 nome: nome || meta.nome,
                 descricao: descricao || meta.descricao,
                 valor: valor || meta.valor,
-                data_inicial: dataInicial || meta.dataInicial,
-                data_final: dataFinal || meta.dataFinal,
+                data_inicial: data_inicial || meta.data_inicial,
+                data_final: data_final || meta.data_final,
                 mes_inicial: mes_inicial || meta.mes_inicial,
                 mes_final: mes_final || meta.mes_final,
                 ano_inicial: ano_inicial || meta.ano_inicial,
                 ano_final: ano_final || meta.ano_final,
+                ativo: ativo === undefined ? meta.ativo : ativo,
                 loja:lojaUpdate
             }
         });
 
+        meta.valor = centsToMoney(meta.valor);
         return res.status(200).json(meta);
 
    } catch (error) {
@@ -170,8 +174,13 @@ export const getAllMeta = async (req, res, next) => {
         });
 
         if(meta.length === 0){
-            return res.status(200).json(['Nenhuma meta']);
+            return res.status(200).json([]);
         }
+        meta.forEach(meta => {
+            meta.valor = centsToMoneyBRL(meta.valor);
+            
+        });
+        //console.log(meta);
         return res.status(200).json(meta);
         
     } catch (error) {

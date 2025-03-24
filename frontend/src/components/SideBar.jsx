@@ -105,7 +105,7 @@ export default function Sidebar ({ children , user }){
           capacidade:'COD2'
         },
         { title: 'Função', 
-          path: '/users/',
+          path: '/home/funcoes',
           capacidade:'COD2'
         },
         { title: 'Loja', 

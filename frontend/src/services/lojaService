@@ -1,0 +1,12 @@
+import { instance } from './axios';
+
+export const lojaService = {
+  getAllLojas: async () => {
+    try {
+      const response = await instance.get('loja/all');
+      return response.data;
+    } catch (error) {
+      throw error;
+    }
+  }
+};

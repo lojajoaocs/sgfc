@@ -77,7 +77,7 @@ const LoginPage = () => {
 
         } catch (error) {
             //setError(error); // Handle the error
-            toast.error(error.message, {
+            toast.error(error.message + ' - ' + error.response?.data?.error, {
                 position: "top-center",
                 autoClose: 5000,
                 hideProgressBar: false,
@@ -88,7 +88,7 @@ const LoginPage = () => {
                 theme: "light",
                 className: "bg-red-500 text-white font-bold py-2 px-4 rounded-full"
             });
-            console.log('Erro login', error);
+            console.log('Erro login', error.response?.data?.error);
             /* setTimeout(() => {
                     setError('');
                     }, 4000); // Hide the alert after 5 seconds */

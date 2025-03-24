@@ -97,6 +97,11 @@ export const signup = async (req, res, next) => {
             return res.status(400).json({error :"Invalid credentials, email is incorrect"});
          };
 
+         if(user.ativo === false){
+            async () => await prisma.$disconnect();
+            return res.status(400).json({error :"User is inactive"});
+         }
+
         const isPasswordCorrect = await bcrypt.compare(password,user?.password || "");
         
         if(!isPasswordCorrect){

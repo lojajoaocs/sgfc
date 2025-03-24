@@ -120,7 +120,7 @@ export const getAllCapacidade = async (req, res, next) => {
             }
         }).finally(async () => await prisma.$disconnect());
         if(capacidade.length === 0){
-            return res.status(200).json(['Nenhuma Capacidade']);
+            return res.status(200).json([]);
         }
         return res.status(200).json(capacidade);
         

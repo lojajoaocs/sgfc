@@ -112,7 +112,7 @@ export const getAllFuncao = async (req, res, next) => {
         }).finally(async () => await prisma.$disconnect());
 
         if(funcao.length === 0){
-            return res.status(200).json(['Nenhuma funcao']);
+            return res.status(200).json([]);
         }
         return res.status(200).json(funcao);
         

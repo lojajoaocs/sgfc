@@ -154,7 +154,7 @@ export const getAllMetaIndividual = async (req, res, next) => {
         });
 
         if(metaIndividual.length === 0){
-            return res.status(200).json(['Nenhuma meta individual']);
+            return res.status(200).json([]);
         }
         return res.status(200).json(metaIndividual);
         

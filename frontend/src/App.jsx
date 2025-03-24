@@ -9,6 +9,7 @@ import CapacidadesHandle from "./pages/capacidades/CapacidadesHandle"
 import CampanhaPage from "./pages/campanhas/CampanhaPage"
 import LojaPage from "./pages/lojas/LojaPage"
 import FuncaoPage from "./pages/funcao/FuncaoPage"
+import MetaPage from "./pages/metas/MetaPage"
 
 function App() {
   
@@ -24,6 +25,7 @@ function App() {
             <Route path="/home/campanhas" element={<CampanhaPage/>} />
             <Route path="/home/lojas" element={<LojaPage/>} />
             <Route path="/home/funcoes" element={<FuncaoPage/>} />
+            <Route path="/home/metas" element={<MetaPage/>} />
           </Route>
           <Route path='/admin' element={<LayoutAppComponent/>}>
             <Route index element={<HomePageAdmin />} />

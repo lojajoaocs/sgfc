@@ -29,6 +29,7 @@ export default function UsersList() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [capacidadesArray, setCapacidadesArray] = useState([]);
   const [deleteMessage, setDeleteMessage] = useState("Are you sure you want to delete this user?");
+  const [currentUser, setCurrentUser] = useState(false);
 
   const tableNeedsRebuild = useRef(true);
 
@@ -41,6 +42,11 @@ export default function UsersList() {
       }
 
       setIsLoading(true);
+
+      if(id===currentUser.id && currentStatus){
+        toast.warning('Você esta desabilitando a sua conta e será deslogado', errorToastObject);
+        return;
+      }
 
       // Call API to update user status
       await instance.put('user/update/id', {
@@ -135,6 +141,7 @@ export default function UsersList() {
     try {
       const response = await instance.get('user/current/isAdmin');
       const adminStatus = response.data.isAdmin;
+      setCurrentUser(response.data?.user);
       setIsAdmin(adminStatus);
       if (response.data?.user?.capacidades) {
         setCapacidadesArray(capacidades(response.data?.user?.capacidades))
