@@ -1,30 +1,6 @@
 import React from 'react';
 import { FaEdit, FaTrashAlt } from 'react-icons/fa';
-import { format } from 'date-fns';
-import { ptBR } from 'date-fns/locale';
-
-// Formatting functions
-const formatCurrency = (value) => {
-  // Check if value is already a string (pre-formatted)
-  if (typeof value === 'string') {
-    // If it's a string but doesn't include R$, add it
-    if (!value.includes('R$')) {
-      return `R$ ${value}`;
-    }
-    return value; // Already has R$
-  }
-  
-  // If it's a number, format it with Intl.NumberFormat
-  return new Intl.NumberFormat('pt-BR', {
-    style: 'currency',
-    currency: 'BRL'
-  }).format(value);
-};
-
-const formatDate = (dateString) => {
-  if (!dateString) return '';
-  return format(new Date(dateString), 'dd/MM/yyyy', { locale: ptBR });
-};
+import { formatCurrency, formatDate } from '../../utils/formattDateCurrency';
 
 export const getMetaColumns = ({
   metas,
@@ -62,14 +38,14 @@ export const getMetaColumns = ({
         return {
           header: customHeaders[key] || key.charAt(0).toUpperCase() + key.slice(1),
           accessor: `${key}_field`,
-          className: 'w-[150px]', // Fixed width instead of min/max
+          className: 'min-w-[130px]', // Fixed width instead of min/max
           render: (row) => formatCurrency(row.valor)
         };
       } else if (key === 'data_inicial' || key === 'data_final') {
         return {
           header: customHeaders[key] || key.charAt(0).toUpperCase() + key.slice(1),
           accessor: `${key}_field`,
-          className: 'w-[120px]', // Fixed width for dates
+          className: 'min-w-[120px]', // Fixed width for dates
           render: (row) => formatDate(row[key])
         };
       } else if (key === 'descricao') {
@@ -83,7 +59,7 @@ export const getMetaColumns = ({
         return {
           header: customHeaders[key] || key.charAt(0).toUpperCase() + key.slice(1),
           accessor: `${key}_field`,
-          className: 'w-[150px]', // Default width
+          className: 'min-w-[100px]', // Default width
           render: (row) => row[key]
         };
       }
@@ -94,7 +70,7 @@ export const getMetaColumns = ({
     {
       header: customHeaders['loja_nome'],
       accessor: 'loja_nome_custom',
-      className: 'w-[150px]', // Fixed width
+      className: 'min-w-[120px]', // Fixed width
       render: (row) => row.loja?.nome || '-'
     }
   ];

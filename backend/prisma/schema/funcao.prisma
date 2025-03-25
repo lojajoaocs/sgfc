@@ -1,3 +1,14 @@
+enum NivelAcesso {
+    ADMIN
+    GERENTE
+    SUPERVISOR
+    LIDER
+    CONSULTOR_RESPONSAVEL
+    CONSULTOR_2
+    CONSULTOR_1
+    CONSULTOR
+}
+
 model Funcao {
     id           String   @id @default(uuid())
     nome         String   @unique

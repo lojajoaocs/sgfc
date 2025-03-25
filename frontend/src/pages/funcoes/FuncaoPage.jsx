@@ -8,7 +8,7 @@ import { errorToastObject } from '../../utils/toastObject';
 import FuncaoModal from '../../components/modal/FuncaoModal';
 import DeleteModal from '../../components/modal/DeleteModal';
 import { capacidades } from '../../utils/capacidades';
-import {userService} from '../../services/userService';
+import { userService } from '../../services/userService';
 
 export default function FuncaoPage() {
   const [funcoes, setFuncoes] = useState([]);
@@ -35,7 +35,7 @@ export default function FuncaoPage() {
       const response = await userService.checkIsAdmin();
       console.log('Check is admin Funcao', response.data);
       setIsAdmin(response.data?.isAdmin || false);
-      if(response.data?.user?.capacidades)
+      if (response.data?.user?.capacidades)
         setCapacidadesArray(capacidades(response.data?.user?.capacidades));
     } catch (error) {
       console.error('Failed to check admin status:', error);
@@ -61,7 +61,7 @@ export default function FuncaoPage() {
       toast.warning('Você não tem permissão para alterar o status');
       return;
     }
-    
+
     try {
       await instance.put('funcao/update/id', {
         id,
@@ -80,7 +80,7 @@ export default function FuncaoPage() {
       toast.warning('Você não tem permissão para excluir funções');
       return;
     }
-    
+
     setFuncaoToDelete(id);
     setFuncaoNameToDelete(nome);
     setIsDeleteModalOpen(true);
@@ -91,9 +91,9 @@ export default function FuncaoPage() {
       toast.warning('Você não tem permissão para excluir funções');
       return;
     }
-    
+
     try {
-      await instance.delete('funcao/delete', { data: { id: funcaoToDelete } });
+      await instance.delete('funcao/delete/id', { data: { id: funcaoToDelete } });
       toast.success('Função excluída com sucesso');
       fetchFuncoes();
       setIsDeleteModalOpen(false);
@@ -102,12 +102,12 @@ export default function FuncaoPage() {
       toast.error('Falha ao excluir função');
     }
   };
-    
+
   const columns = useMemo(() => {
     if (!funcoes.length) return [];
 
     // Define fields to hide from the table
-    const hiddenFields = ['id', 'created_at', 'updated_at','lojasColaboradores','vendasDiretasColaboradores','pontosExtrasColaboradores'];
+    const hiddenFields = ['id', 'created_at', 'updated_at', 'lojasColaboradores', 'vendasDiretasColaboradores', 'pontosExtrasColaboradores','codigo'];
 
     // Define custom headers for better display
     const customHeaders = {
@@ -115,6 +115,15 @@ export default function FuncaoPage() {
       codigo: 'Código',
       nivel_acesso: 'Nível de Acesso',
       ativo: 'Status'
+    };
+
+    // Format text function to capitalize first letter and replace underscores with spaces
+    const formatText = (text) => {
+      if (!text) return '';
+      // Replace underscores with spaces and convert to lowercase
+      const textWithSpaces = text.toLowerCase().replace(/_/g, ' ');
+      // Capitalize first letter
+      return textWithSpaces.charAt(0).toUpperCase() + textWithSpaces.slice(1);
     };
 
     // Generate columns dynamically from the data
@@ -142,6 +151,12 @@ export default function FuncaoPage() {
               </div>
             )
           };
+        } else if (key === 'nivel_acesso') {
+          return {
+            header: customHeaders[key] || key.charAt(0).toUpperCase() + key.slice(1),
+            accessor: key,
+            render: (row) => formatText(row[key])
+          };
         } else {
           return {
             header: customHeaders[key] || key.charAt(0).toUpperCase() + key.slice(1),
@@ -160,7 +175,7 @@ export default function FuncaoPage() {
           <button
             className={`btn btn-xs btn-ghost tooltip bg-error/20 text-error ${!isAdmin ? 'opacity-50 cursor-not-allowed' : ''}`}
             data-tip="Deletar"
-            onClick={() => {openDeleteModal(row.id, row.nome)}}
+            onClick={() => { openDeleteModal(row.id, row.nome) }}
             disabled={!isAdmin && !capacidadesArray.includes('COD2')}
           >
             <FaTrashAlt />
@@ -289,7 +304,7 @@ export default function FuncaoPage() {
           setIsModalOpen(false);
         }}
       />
-      
+
       <DeleteModal
         isOpen={isDeleteModalOpen}
         onClose={() => setIsDeleteModalOpen(false)}

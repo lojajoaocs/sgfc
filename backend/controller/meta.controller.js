@@ -1,5 +1,6 @@
 import prisma from '../db/db.js';
 import { centsToMoney, centsToMoneyBRL, stringToCentsBRL } from '../services/moneytocents.service.js';
+import { getAllUsersInternal } from './user.controller.js';
 
 BigInt.prototype.toJSON = function () {
     const int = Number.parseInt(this.toString());
@@ -127,7 +128,7 @@ export const updateMeta = async (req, res, next) => {
             ano_final = data_inicial.getFullYear();
         }
 
-        if(typeof valor !== "string"){
+        if(typeof valor !== "string" && (valor==!null || valor==!undefined)){
             valor = valor.toString();
          }
 
@@ -191,5 +192,86 @@ export const getAllMeta = async (req, res, next) => {
         
     } catch (error) {
         next(error);
+    }
+};
+
+export const getAllMetaActive = async (req, res, next) => {
+    try {
+        const meta = await prisma.meta.findMany({
+            orderBy: {
+                nome: 'asc'
+            },
+            where: {
+                ativo: true
+            },
+            relationLoadStrategy: "join",
+            include: {
+                metasIndividuais: true,
+                loja: true,
+            }
+        });
+
+        if(meta.length === 0){
+            return res.status(200).json([]);
+        }
+        meta.forEach(meta => {
+            meta.valor = centsToMoneyBRL(meta.valor);
+            
+        });
+        //console.log(meta);
+        return res.status(200).json(meta);
+        
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const getMetaIndividualAvailableUser = async (req, res, next) => {
+
+    const id = req.body.meta_id;
+    const user_id = req.body.user_id;
+
+    let allUsers = await getAllUsersInternal();
+
+    try {
+        const meta = await prisma.meta.findUnique({
+            where:{
+                id: id
+            },          
+            relationLoadStrategy: "join",
+            include: {
+                metasIndividuais:{ 
+                    include: {
+                        colaborador: true,
+                    }
+                }
+            }
+        });
+
+        if(meta.length === 0){
+            return res.status(200).json([]);
+        }
+
+        let arrayUsersMeta=[];
+        if(!meta.metasIndividuais.length===0){
+            meta.forEach(meta => {
+                arrayUsersmeta.push(meta.metasIndividuais.colaborador.id);
+             });
+        }
+
+        if(!arrayUsersMeta.length===0 && allUsers.length===0){
+            allUsers.forEach((user,index) => {
+                if((user.id).includes(arrayUsersMeta)){
+                    allUsers.splice(index,1);
+                }
+                
+            });
+            return res.status(200).json(allUsers);
+        }
+        return res.status(200).json(allUsers);       
+        
+    } catch (error) {
+        next(error);
+        
     }
 };

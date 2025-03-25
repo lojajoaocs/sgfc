@@ -84,7 +84,7 @@ export const updateFuncao = async (req, res, next) => {
             data:{
                 nome: nome || funcao.nome,
                 codigo: codigo || funcao.codigo,
-                nivelAcesso: nivel_acesso || funcao.nivel_acesso,
+                nivel_acesso: nivel_acesso || funcao.nivel_acesso,
                 ativo: ativo === undefined ? funcao.ativo : ativo
             },
             relationLoadStrategy: "join",

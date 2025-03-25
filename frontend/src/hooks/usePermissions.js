@@ -36,7 +36,7 @@ export const usePermissions = () => {
     checkAdminStatus();
   }, [checkAdminStatus]);
 
-  const checkPermission = useCallback((requiredPermission = 'COD2') => {
+  const checkPermission = useCallback((requiredPermission = 'ADMIN') => {
     return hasPermission(
       permissionState.isAdmin, 
       permissionState.capacidadesArray, 

@@ -1,5 +1,6 @@
 import prisma from '../db/db.js';
 import { stringToCents, stringToCentsBRL } from '../services/moneytocents.service.js';
+import { getAllUsersInternal } from './user.controller.js';
 
 
 export const getMetaIndividual = async (req, res, next) => {
@@ -16,7 +17,7 @@ export const getMetaIndividual = async (req, res, next) => {
             }
         });
         if (!metaIndividual) {
-            return res.status(404).json({ error: "Meta Individual not found" });
+            return res.status(404).json([]);
         }  
         return res.status(200).json(metaIndividual);
     } catch (error) {
@@ -163,3 +164,33 @@ export const getAllMetaIndividual = async (req, res, next) => {
         
     }
 };
+export const getAllMetaIndividualByUser = async (req, res, next) => {
+
+    const {user_id : id} = req.body;
+
+    try {
+        const metaIndividual = await prisma.meta_Individual.findMany({
+            where: {
+                colaborador: {
+                    id: id
+                }
+            },
+            relationLoadStrategy: "join",
+            include: {
+                meta: true,
+                colaborador: true,
+            }
+        });
+
+        if(metaIndividual.length === 0){
+            return res.status(200).json([]);
+        }
+        return res.status(200).json(metaIndividual);
+        
+    } catch (error) {
+        next(error);
+        
+    }
+};
+
+

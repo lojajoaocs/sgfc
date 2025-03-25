@@ -17,10 +17,13 @@ export default function FuncaoModal({ isOpen, onClose, funcaoId, onSave }) {
     { value: 'ADMIN', label: 'Administrador' },
     { value: 'GERENTE', label: 'Gerente' },
     { value: 'SUPERVISOR', label: 'Supervisor' },
-    { value: 'VENDEDOR', label: 'Vendedor' },
-    { value: 'AUXILIAR', label: 'Auxiliar' }
+    { value: 'LIDER', label: 'Lider' },
+    { value: 'CONSULTOR_RESPONSAVEL', label: 'Consultor Responsavel' },
+    { value: 'CONSULTOR_2', label: 'Consultor 2' },
+    { value: 'CONSULTOR_1', label: 'Consultor 1' },
+    { value: 'CONSULTOR', label: 'Consultor' },
   ];
-
+    
   useEffect(() => {
     if (isOpen && funcaoId) {
       fetchFuncao(funcaoId);

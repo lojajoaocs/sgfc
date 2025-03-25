@@ -63,7 +63,7 @@ export const useMetas = () => {
     }
     
     try {
-      await instance.post('meta/get-by-id/id', {
+      await instance.put('meta/update/id', {
         id,
         ativo: !ativo
       });

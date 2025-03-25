@@ -1,99 +1,25 @@
+// Import statements are good, but could be grouped by type
+// UI components
 import React, { useState, useEffect } from 'react';
 import { FaTimes, FaSave } from 'react-icons/fa';
-import { instance } from '../../services/axios';
 import Loading from '../Loading';
+import ConfirmationModal from './ConfirmationModal';
+
+// Services and utilities
+import { instance } from '../../services/axios';
 import { toast } from 'react-toastify';
 import { errorToastObject } from '../../utils/toastObject';
+import { 
+  formatCurrencyInput, 
+  formatDateForBackend, 
+  formatDateForDateInput, 
+  formatDateForDisplay 
+} from '../../utils/formattDateCurrency';
+
 
 export default function MetaModal({ isOpen, onClose, metaId, onSave, lojas }) {
-    // Date formatting functions
-    const formatDateForDisplay = (date) => {
-        if (!date) return '';
-
-        if (typeof date === 'string') {
-            // Check if already in dd-MM-yyyy format
-            if (/^\d{2}-\d{2}-\d{4}$/.test(date)) {
-                return date;
-            }
-
-            // Try to parse the string to a date
-            date = new Date(date);
-        }
-
-        if (!(date instanceof Date) || isNaN(date.getTime())) {
-            return '';
-        }
-
-        const day = String(date.getDate()).padStart(2, '0');
-        const month = String(date.getMonth() + 1).padStart(2, '0');
-        const year = date.getFullYear();
-
-        return `${day}-${month}-${year}`;
-    };
-
-    const formatDateForBackend = (dateString) => {
-        if (!dateString) return '';
-
-        // Convert from dd-MM-yyyy to yyyy-MM-dd
-        const parts = dateString.split('-');
-        if (parts.length === 3) {
-            return `${parts[2]}-${parts[1]}-${parts[0]}`;
-        }
-
-        return dateString;
-    };
-
-    // Helper function to convert dd-MM-yyyy to yyyy-MM-dd for date inputs
-    const formatDateForDateInput = (dateString) => {
-        if (!dateString) return '';
-
-        // Check if the date is in dd-MM-yyyy format
-        const ddMMyyyyPattern = /^(\d{2})-(\d{2})-(\d{4})$/;
-        const match = dateString.match(ddMMyyyyPattern);
-
-        if (match) {
-            // Convert from dd-MM-yyyy to yyyy-MM-dd
-            return `${match[3]}-${match[2]}-${match[1]}`;
-        }
-
-        // If it's already in yyyy-MM-dd format or another format, try to parse it
-        try {
-            const date = new Date(dateString);
-            if (!isNaN(date.getTime())) {
-                return date.toISOString().split('T')[0];
-            }
-        } catch (error) {
-            console.error('Error parsing date:', error);
-        }
-
-        return '';
-    };
-
-    // Format currency as the user types - Brazilian format
-    // Format currency as the user types - Brazilian format with thousands separators
-    const formatCurrencyInput = (value) => {
-        // Remove all non-numeric characters
-        const numericValue = value.replace(/[^\d]/g, '');
-
-        if (!numericValue) {
-            return '';
-        }
-
-        // Convert to a number (in cents)
-        const cents = parseInt(numericValue, 10);
-
-        if (isNaN(cents) || cents === 0) {
-            return '';
-        }
-
-        // Format as BRL currency (with comma as decimal separator and dot as thousands separator)
-        const reais = cents / 100;
-        return reais.toLocaleString('pt-BR', {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2
-        });
-    };
-
+   
+    const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
 
     const initialFormState = {
         id: '',
@@ -342,12 +268,19 @@ export default function MetaModal({ isOpen, onClose, metaId, onSave, lojas }) {
 
     const handleClose = () => {
         if (hasDataChanged()) {
-            if (window.confirm('Há alterações não salvas. Deseja realmente sair?')) {
-                onClose();
-            }
+            setIsConfirmModalOpen(true);
         } else {
             onClose();
         }
+    };
+
+    const handleConfirmClose = () => {
+        setIsConfirmModalOpen(false);
+        onClose();
+    };
+
+    const handleCancelClose = () => {
+        setIsConfirmModalOpen(false);
     };
 
     if (!isOpen) return null;
@@ -508,6 +441,17 @@ export default function MetaModal({ isOpen, onClose, metaId, onSave, lojas }) {
                     )}
                 </div>
             </div>
+            <ConfirmationModal
+                isOpen={isConfirmModalOpen}
+                onClose={handleCancelClose}
+                onConfirm={handleConfirmClose}
+                title="Alterações não salvas"
+                message="Há alterações não salvas. Deseja realmente sair?"
+                cancelText="Cancelar"
+                confirmText="Sair sem salvar"
+                confirmButtonClass="btn-warning"
+            />
+
         </div>
     );
 }

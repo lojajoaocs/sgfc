@@ -354,6 +354,30 @@ export const getAllUsers = async (req, res, next) => {
     }
 };
 
+export const getAllUsersInternal = async (req, res, next) => {
+    try {
+        const users = await prisma.user.findMany({
+            orderBy:[{
+                username: "asc",
+            }],
+            relationLoadStrategy: "join",
+            include: objectIncludesUser,
+            omit:{
+                password:true,
+            }
+            }).finally(async () => await prisma.$disconnect());
+
+        if(users.length === 0){
+            return [];
+        }
+        return users;
+        
+    } catch (error) {
+        next(error);
+       
+    }
+};
+
 export const getAllUsersTable = async (req, res, next) => {
     try {
         const users = await prisma.user.findMany({
