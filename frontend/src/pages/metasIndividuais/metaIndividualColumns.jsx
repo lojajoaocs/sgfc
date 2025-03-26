@@ -1,6 +1,6 @@
 import React from 'react';
 import { FaEdit, FaTrashAlt } from 'react-icons/fa';
-import { formatCurrency } from '../../utils/formattDateCurrency';
+import { formatCurrency, formatDate, parseCurrencyForBackend } from '../../utils/formattDateCurrency';
 
 export const getMetaIndividualColumns = ({
     metasIndividuais,
@@ -11,67 +11,55 @@ export const getMetaIndividualColumns = ({
 }) => {
     if (!metasIndividuais || !metasIndividuais.length) return [];
 
-    // Format date for display
-    const formatDate = (dateString) => {
-        if (!dateString) return '';
-        
-        const date = new Date(dateString);
-        if (isNaN(date.getTime())) return dateString;
-        
-        return new Intl.DateTimeFormat('pt-BR', {
-            day: '2-digit',
-            month: '2-digit',
-            year: 'numeric'
-        }).format(date);
-    };
-
-    // Calculate progress percentage
-    const calculateProgress = (valorRealizado, valorMeta) => {
-        if (!valorMeta || valorMeta === 0) return 0;
-        const progress = (valorRealizado / valorMeta) * 100;
-        return Math.min(Math.max(progress, 0), 100); // Clamp between 0 and 100
-    };
-
     // Define columns
     return [
         {
             header: 'Colaborador',
             accessor: 'colaborador',
+            className: 'min-w-[40px]',
             render: (row) => row.colaborador?.username || row.colaborador?.email || 'N/A'
         },
         {
             header: 'Meta',
             accessor: 'meta',
+            className: 'min-w-[40px]',
             render: (row) => row.meta?.nome || 'N/A'
         },
         {
             header: 'Valor Meta',
             accessor: 'valor_meta',
+            className: 'min-w-[40px]',
             render: (row) => formatCurrency(row.valor_meta)
         },
         {
             header: 'Valor Realizado',
             accessor: 'valor_realizado',
+            className: 'min-w-[40px]',
             render: (row) => formatCurrency(row.valor_realizado)
         },
         {
             header: 'Progresso',
             accessor: 'progresso',
+            className: 'w-[50px]', // Make this column wider
             render: (row) => {
                 const progress = calculateProgress(row.valor_realizado, row.valor_meta);
-                const progressColor = progress >= 100 ? 'bg-success' : 
-                                     progress >= 75 ? 'bg-info' : 
-                                     progress >= 50 ? 'bg-warning' : 'bg-error';
-                
+
+                // Updated color logic with red for zero progress
+                const progressColor = 
+                                    progress >= 100 ? 'bg-success' :
+                                    progress >= 75 ? 'bg-info' :
+                                    progress >= 30 ? 'bg-warning' :
+                                    progress >= 10 ? 'bg-purple-500' : 'bg-error';
+
                 return (
                     <div className="w-full">
                         <div className="flex items-center justify-between mb-1">
                             <span className="text-xs font-medium">{progress.toFixed(0)}%</span>
                         </div>
                         <div className="w-full bg-gray-200 rounded-full h-2.5">
-                            <div 
-                                className={`h-2.5 rounded-full ${progressColor}`} 
-                                style={{ width: `${progress}%` }}
+                            <div
+                                className={`h-2.5 rounded-full ${progressColor}`}
+                                style={{ width: progress === 0 ? '3%' : `${progress}%` }}
                             ></div>
                         </div>
                     </div>
@@ -81,10 +69,17 @@ export const getMetaIndividualColumns = ({
         {
             header: 'Período',
             accessor: 'periodo',
+            className: 'min-w-[120px]',
             render: (row) => (
                 <div className="text-xs">
-                    <div>Início: {formatDate(row.data_inicial)}</div>
-                    <div>Fim: {formatDate(row.data_final)}</div>
+                    <div className="grid grid-cols-[40px_auto]">
+                        <span>Início:</span>
+                        <span>{formatDate(row.data_inicial)}</span>
+                    </div>
+                    <div className="grid grid-cols-[40px_auto]">
+                        <span>Fim:</span>
+                        <span>{formatDate(row.data_final)}</span>
+                    </div>
                 </div>
             )
         },
@@ -92,6 +87,7 @@ export const getMetaIndividualColumns = ({
             header: 'Ações',
             accessor: 'actions',
             cellClassName: 'text-center',
+            className: 'w-[100px]',
             render: (row) => (
                 <div className="flex gap-2" onClick={(e) => e.stopPropagation()}>
                     <button
@@ -114,4 +110,20 @@ export const getMetaIndividualColumns = ({
             )
         }
     ];
+
+    // Calculate progress percentage with proper parsing for currency values
+    function calculateProgress(valorRealizado, valorMeta) {
+        // Parse values if they are strings (formatted currency)
+        const realizado = typeof valorRealizado === 'string'
+            ? parseCurrencyForBackend(valorRealizado)
+            : valorRealizado;
+
+        const meta = typeof valorMeta === 'string'
+            ? parseCurrencyForBackend(valorMeta)
+            : valorMeta;
+
+        if (!meta || meta === 0) return 0;
+        const progress = (realizado / meta) * 100;
+        return Math.min(Math.max(progress, 0), 100); // Clamp between 0 and 100
+    }
 };

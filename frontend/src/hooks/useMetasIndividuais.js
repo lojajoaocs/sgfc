@@ -80,7 +80,7 @@ export const useMetasIndividuais = () => {
         }
 
         try {
-            await instance.delete('meta-individual/delete', { data: { id } });
+            await instance.delete('meta-individual/delete/id', { data: { id } });
             toast.success('Meta individual excluída com sucesso');
             fetchMetasIndividuais();
             return true;

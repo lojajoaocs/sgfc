@@ -1,7 +1,5 @@
 import prisma from '../db/db.js';
-import { stringToCents, stringToCentsBRL } from '../services/moneytocents.service.js';
-import { getAllUsersInternal } from './user.controller.js';
-
+import { centsToMoneyBRL, stringToCentsBRL } from '../services/moneytocents.service.js';
 
 export const getMetaIndividual = async (req, res, next) => {
     const { id } = req.body;
@@ -18,7 +16,9 @@ export const getMetaIndividual = async (req, res, next) => {
         });
         if (!metaIndividual) {
             return res.status(404).json([]);
-        }  
+        }
+        metaIndividual.valor_realizado = centsToMoneyBRL(metaIndividual.valor_realizado);
+        metaIndividual.valor_meta = centsToMoneyBRL(metaIndividual.valor_meta);
         return res.status(200).json(metaIndividual);
     } catch (error) {
         next(error);
@@ -28,18 +28,18 @@ export const getMetaIndividual = async (req, res, next) => {
 
 export const createMetaIndividual = async (req, res, next) => {
     try {
-        const {meta, colaborado, dataInicial, dataFinal } = req.body;
-        let { valorRealizado, valorMeta } = req.body;
+        const {meta, colaborador, data_inicial, data_final } = req.body;
+        let { valor_realizado, valor_meta } = req.body;
 
-        const di = new Date(dataInicial);
-        const df = new Date(dataFinal);
+        const di = new Date(data_inicial);
+        const df = new Date(data_final);
 
-        if(typeof valorRealizado ==="string"){
-            valorRealizado = stringToCentsBRL(valorRealizado);
+        if(typeof valor_realizado ==="string"){
+            valor_realizado = stringToCentsBRL(valor_realizado);
         }
 
-        if(typeof valorMeta ==="string"){
-            valorMeta = stringToCentsBRL(valorMeta);
+        if(typeof valor_meta ==="string"){
+            valor_meta = stringToCentsBRL(valor_meta);
         }
         
         const newRegister = await prisma.meta_Individual.create({
@@ -48,8 +48,8 @@ export const createMetaIndividual = async (req, res, next) => {
                 colaborador: {connect: {id: colaborador}},
                 data_inicial: di,
                 data_final: df,
-                valor_realizado: valorRealizado,
-                valor_meta: valorMeta,
+                valor_realizado: valor_realizado,
+                valor_meta: valor_meta,
             }
         });
         return res.status(201).json(newRegister);
@@ -80,19 +80,19 @@ export const deleteMetaIndividual = async (req, res, next) => {
 
 export const updateMetaIndividual = async (req, res, next) => {
 
-    const {meta, colaborador, dataInicial, dataFinal } = req.body;
+    const {meta, colaborador, data_inicial, data_final } = req.body;
     const {id} = req.body;
-    let { valorRealizado, valorMeta } = req.body;
+    let { valor_realizado, valor_meta } = req.body;
     let colaboradorUpdate ={}
     let metaUpdate ={}
     let di,df;
 
-    if(dataInicial){
-         di = new Date(dataInicial);
+    if(data_inicial){
+         di = new Date(data_inicial);
     }
 
-    if(dataFinal){
-         df = new Date(dataFinal);
+    if(data_final){
+         df = new Date(data_final);
     }
            
     try{
@@ -103,12 +103,12 @@ export const updateMetaIndividual = async (req, res, next) => {
             },
         });
 
-        if(typeof valorRealizado ==="string" && !null){
-            valorRealizado = stringToCentsBRL(valorRealizado);
+        if(typeof valor_realizado ==="string" && !null){
+            valor_realizado = stringToCentsBRL(valor_realizado);
         }
 
-        if(typeof valorMeta ==="string" && !null){
-            valorMeta = stringToCentsBRL(valorMeta);
+        if(typeof valor_meta ==="string" && !null){
+            valor_meta = stringToCentsBRL(valor_meta);
         }
 
         if(colaborador){
@@ -126,12 +126,12 @@ export const updateMetaIndividual = async (req, res, next) => {
                 id: id
             },
             data: {
-                meta: colaboradorUpdate,
-                colaborador: metaUpdate,
+                meta: metaUpdate,
+                colaborador: colaboradorUpdate,
                 data_inicial: di || metaIndividual.data_inicial,
                 data_final: df || metaIndividual.data_final,
-                valor_realizado: valorRealizado || metaIndividual.valor_realizado,
-                valor_meta: valorMeta || metaIndividual.valor_meta,
+                valor_realizado: valor_realizado || metaIndividual.valor_realizado,
+                valor_meta: valor_meta || metaIndividual.valor_meta,
             }
         });
 
@@ -157,6 +157,10 @@ export const getAllMetaIndividual = async (req, res, next) => {
         if(metaIndividual.length === 0){
             return res.status(200).json([]);
         }
+        metaIndividual.forEach(metaIndividual => {
+                    metaIndividual.valor_meta = centsToMoneyBRL(metaIndividual.valor_meta);
+                    metaIndividual.valor_realizado = centsToMoneyBRL(metaIndividual.valor_realizado);                    
+                });
         return res.status(200).json(metaIndividual);
         
     } catch (error) {

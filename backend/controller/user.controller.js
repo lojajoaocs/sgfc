@@ -117,11 +117,24 @@ try {
 
 
 export const updateUser = async (req, res, next) => {
-    const { fullName, username, email, currentPassword, newPassword, capacidadesAdd, capacidadesRemove, ativo, config, display_name } = req.body;
-      
+    const {
+        fullName,
+        username,
+        email,
+        currentPassword,
+        newPassword,
+        capacidadesAdd,
+        capacidadesRemove,
+        ativo,
+        config,
+        display_name,
+        loja_padrao_id,
+        colaboradores
+    } = req.body;
+     
     let {profileImg} = req.body;
 
-    const {id: id} = req.body;
+    const {id} = req.body;
 
     let add, remove;
 
@@ -133,12 +146,16 @@ export const updateUser = async (req, res, next) => {
             relationLoadStrategy: "join",
             include: objectIncludesUser,
         });
+
         if (!user) {
             return res.status(404).json({ error: "User not found" });
         }
+
+        // Password validation and hashing
         if((!newPassword && currentPassword) || (!currentPassword && newPassword)){
             return res.status(400).json({error:"Please provide current password and new password"});
         }
+
         if(currentPassword && newPassword){
             const isMatch = await bcrypt.compare(currentPassword, user.password);
             if(!isMatch){
@@ -151,73 +168,111 @@ export const updateUser = async (req, res, next) => {
             user.password = await bcrypt.hash(newPassword, salt);
         }
 
+        // Prepare capacidades updates
         let capacidadesUpdate = {};
-    
+   
         if (capacidadesAdd?.length > 0) {
             capacidadesUpdate.connect = capacidadesAdd.map(id => ({ id: id }));
         }
-        
+       
         if (capacidadesRemove?.length > 0) {
             capacidadesUpdate.disconnect = capacidadesRemove.map(id => ({ id: id }));
         }
 
-        user = await prisma.user.update({
-            where:{
-                id:id,
-            },
-            data:{
-                fullName : fullName || user.fullName,
-                username: username || user.username,
-                display_name: display_name || user.display_name,
-                email : email || user.email,
-                password: user.password,
-                profile_img: profileImg || user.profile_img,
-                config :  config || user.config,
-                ativo : ativo === undefined ? user.ativo : ativo,
-                config: config || user.config,
-                capacidades: capacidadesUpdate,
-            
-            },
-            omit:{
-                password:true,
-            },
-            relationLoadStrategy: "join",
-            include: objectIncludesUser,
-        }).finally(async () => await prisma.$disconnect());
+        // Start a transaction to handle both user update and LojaFuncionario updates
+        const result = await prisma.$transaction(async (prisma) => {
+            // 1. Update the user record
+            const updatedUser = await prisma.user.update({
+                where: {
+                    id: id,
+                },
+                data: {
+                    fullName: fullName || user.fullName,
+                    username: username || user.username,
+                    display_name: display_name || user.display_name,
+                    email: email || user.email,
+                    password: user.password,
+                    profile_img: profileImg || user.profile_img,
+                    config: config || user.config,
+                    ativo: ativo === undefined ? user.ativo : ativo,
+                    loja_padrao_id: loja_padrao_id || user.loja_padrao_id,
+                    capacidades: capacidadesUpdate,
+                },
+                include: objectIncludesUser,
+            });
 
-        /*user.password = null; // pass should be null in response
-        Use connect to add new relationships
-        Use disconnect to remove specific relationships
-        Use set to replace all relationships at once
-        capacidades: {
-                disconnect: capacidadesToRemove.map(cap => ({ id: cap.id }))
+            // 2. Handle multiple LojaFuncionario relationships
+            if (colaboradores && Array.isArray(colaboradores) && colaboradores.length > 0) {
+                // First, get all existing LojaFuncionario records for this user
+                const existingRecords = await prisma.lojaFuncionario.findMany({
+                    where: {
+                        user_id: id
+                    }
+                });
+                
+                // Create a map of existing records for easy lookup
+                const existingRecordsMap = new Map();
+                existingRecords.forEach(record => {
+                    // Use loja_id as the key for uniqueness
+                    existingRecordsMap.set(record.loja_id, record);
+                });
+                
+                // Track which loja_ids are being updated
+                const updatedLojaIds = new Set();
+                
+                // Process each colaborador entry
+                for (const colaborador of colaboradores) {
+                    const { loja_id, funcao_id } = colaborador;
+                    
+                    if (!loja_id || !funcao_id) {
+                        continue; // Skip invalid entries
+                    }
+                    
+                    updatedLojaIds.add(loja_id);
+                    
+                    // Check if this loja already exists for the user
+                    if (existingRecordsMap.has(loja_id)) {
+                        // Update existing record
+                        const existingRecord = existingRecordsMap.get(loja_id);
+                        await prisma.lojaFuncionario.update({
+                            where: {
+                                id: existingRecord.id
+                            },
+                            data: {
+                                funcao_id: funcao_id
+                            }
+                        });
+                    } else {
+                        // Create new record
+                        await prisma.lojaFuncionario.create({
+                            data: {
+                                user_id: id,
+                                loja_id: loja_id,
+                                funcao_id: funcao_id
+                            }
+                        });
+                    }
+                }
+                
+                // Delete any records that weren't in the update list
+                for (const [lojaId, record] of existingRecordsMap.entries()) {
+                    if (!updatedLojaIds.has(lojaId)) {
+                        await prisma.lojaFuncionario.delete({
+                            where: {
+                                id: record.id
+                            }
+                        });
+                    }
+                }
             }
-        capacidades: {
-            set: capacidades.map(cap => ({ id: cap.id }))
-        }*/
-        //console.log('U´date User Back',user);
-        return res.status(200).json(user);
-      
+
+            return updatedUser;
+        });
+
+        return res.status(200).json(result);
     } catch (error) {
         next(error);
-     
     }
-      /* if(profileImg){
-            if(user.profileImg){
-                await cloudinary.uploader.destroy(user.profileImg.split("/").pop().split(".")[0]);
-            }
-            const uploadedResponse = await cloudinary.uploader.upload(profileImg);
-            profileImg = uploadedResponse.secure_url;
-        }
-
-        if(coverImg){
-            if(coverImg){
-                await cloudinary.uploader.destroy(user.coverImg.split("/").pop().split(".")[0]);
-            }    
-            const uploadedResponse = await cloudinary.uploader.upload(coverImg);
-            coverImg = uploadedResponse.secure_url;
-        }
- */
 };
 
 export const deleteUser = async (req, res, next) => {

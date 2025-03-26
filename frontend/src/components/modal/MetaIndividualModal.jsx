@@ -154,6 +154,8 @@ export default function MetaIndividualModal({ isOpen, onClose, metaIndividualId,
         }
     };
 
+    // In the fetchMetaIndividualDetails function:
+
     const fetchMetaIndividualDetails = async () => {
         setIsLoading(true);
         try {
@@ -173,7 +175,7 @@ export default function MetaIndividualModal({ isOpen, onClose, metaIndividualId,
             // Fetch available colaboradores including the current one
             fetchAvailableColaboradores(metaIndividual.meta_id, metaIndividual.colaborador_id);
 
-            // Handle valor_meta field
+            // Handle valor_meta field - Using the same approach as MetaModal
             if (typeof metaIndividual.valor_meta === 'string') {
                 // If it's a string like "2.500,00", properly parse it
                 // First, remove any currency symbol
@@ -185,6 +187,7 @@ export default function MetaIndividualModal({ isOpen, onClose, metaIndividualId,
 
                 const numericValue = parseFloat(valueStr) || 0;
                 setFormData(prev => ({ ...prev, valor_meta: numericValue }));
+                setOriginalData(prev => prev ? { ...prev, valor_meta: numericValue } : null);
 
                 // Format with thousands separators using toLocaleString
                 setDisplayValorMeta(numericValue.toLocaleString('pt-BR', {
@@ -206,7 +209,7 @@ export default function MetaIndividualModal({ isOpen, onClose, metaIndividualId,
                 setDisplayValorMeta('0,00');
             }
 
-            // Handle valor_realizado field
+            // Handle valor_realizado field - Using the same approach as MetaModal
             if (typeof metaIndividual.valor_realizado === 'string') {
                 // If it's a string like "2.500,00", properly parse it
                 // First, remove any currency symbol
@@ -218,6 +221,7 @@ export default function MetaIndividualModal({ isOpen, onClose, metaIndividualId,
 
                 const numericValue = parseFloat(valueStr) || 0;
                 setFormData(prev => ({ ...prev, valor_realizado: numericValue }));
+                setOriginalData(prev => prev ? { ...prev, valor_realizado: numericValue } : null);
 
                 // Format with thousands separators using toLocaleString
                 setDisplayValorRealizado(numericValue.toLocaleString('pt-BR', {
@@ -247,6 +251,7 @@ export default function MetaIndividualModal({ isOpen, onClose, metaIndividualId,
         }
     };
 
+
     const hasDataChanged = () => {
         if (!originalData) return true;
 
@@ -264,11 +269,12 @@ export default function MetaIndividualModal({ isOpen, onClose, metaIndividualId,
         return false;
     };
 
+    // For the handleChange function:
     const handleChange = (e) => {
         const { name, value, type } = e.target;
 
-        if (name === 'valor_meta' || name === 'valor_realizado') {
-            // For currency field - use the formatCurrencyInput function
+        if (['valor_meta', 'valor_realizado'].includes(name)) {
+            // For currency fields - use the formatCurrencyInput function
             if (value === '') {
                 if (name === 'valor_meta') {
                     setDisplayValorMeta('');
@@ -315,6 +321,7 @@ export default function MetaIndividualModal({ isOpen, onClose, metaIndividualId,
         }
     };
 
+    // For the handleCurrencyBlur function:
     const handleCurrencyBlur = (fieldName) => {
         let displayValue;
         if (fieldName === 'valor_meta') {
@@ -350,6 +357,7 @@ export default function MetaIndividualModal({ isOpen, onClose, metaIndividualId,
             setFormData(prev => ({ ...prev, [fieldName]: 0 }));
         }
     };
+
 
     const validateForm = () => {
         const newErrors = {};
@@ -409,14 +417,14 @@ export default function MetaIndividualModal({ isOpen, onClose, metaIndividualId,
         try {
             // Prepare data for submission
             const dataToSubmit = {
-                ...formData,
+                id: formData.id,
+                meta: formData.meta_id,
+                colaborador: formData.colaborador_id,
                 data_inicial: formatDateForBackend(formData.data_inicial),
                 data_final: formatDateForBackend(formData.data_final),
-                // Send valores as numbers
-                valor_meta: formData.valor_meta,
-                valor_realizado: formData.valor_realizado
+                valor_meta: (formData.valor_meta).toString(),
+                valor_realizado: (formData.valor_realizado).toString(),
             };
-
             if (metaIndividualId) {
                 // Update existing meta individual
                 await instance.put('meta-individual/update/id', dataToSubmit);

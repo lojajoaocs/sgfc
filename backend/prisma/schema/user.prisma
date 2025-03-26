@@ -19,7 +19,7 @@ model User {
     pontosExtrasColaboradores  PontoExtraFuncionario[]
     capacidades                Capacidade[]
     vendasDiretasColaboradores VendaDiretaFuncionario[]
-    metaIndividual             Meta_Individual?
+    metaIndividual             Meta_Individual[]
     registrosCaixas            Registro_Caixa[]
     registrosDespesas          Registro_Despesa[]
 

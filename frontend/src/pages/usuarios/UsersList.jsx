@@ -1,390 +1,384 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { instance } from "../../services/axios";
-import { FaTrashAlt, FaEdit, FaSearch, FaFilter, FaPlus } from 'react-icons/fa';
-import UserProfileModal from "../../components/modal/UserProfileModal";
-import Table from "../../components/Table";
-import Loading from "../../components/Loading";
-import DeleteModal from "../../components/modal/DeleteModal";
-import { toast } from "react-toastify";
-import { errorToastObject } from "../../utils/toastObject";
-import { buildTable } from "../../utils/buildTable";
-import { capacidades } from "../../utils/capacidades";
+import React, { useState, useCallback, useMemo, useEffect } from 'react';
+import { FaPlus } from 'react-icons/fa';
+import DataTable from '../../components/common/DataTable';
+import Loading from '../../components/Loading';
+import UserModal from '../../components/modal/UserProfileModal';
+import ConfirmationModal from '../../components/modal/ConfirmationModal';
+import { useColaboradores } from '../../hooks/useUsuarios';
+import { useLojas } from '../../hooks/useLojas';
+import { usePermissions } from '../../hooks/usePermissions';
+import { toast } from 'react-toastify';
+import { instance } from '../../services/axios';
+import avatar from '../../assets/avatar.jpg';
+import { useDebounce } from '../../hooks/useDebounce';
+import { buildFunctionColumn, buildStoreColumn } from '../../utils/columnBuilder';
 
-export default function UsersList() {
+export default function UserList() {
+    // Use the hook with the original name
+    const { colaboradores, isLoading: isLoadingUsers, fetchColaboradores } = useColaboradores();
 
-  const [users, setUsers] = useState([]);
-  const [selectedUserId, setSelectedUserId] = useState(null);
-  const [allUsers, setAllUsers] = useState([]);
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
-  const [stores, setStores] = useState([]);
-  const [selectedStore, setSelectedStore] = useState('all');
-  const [activeFilter, setActiveFilter] = useState('all');
-  const [filteredUsers, setFilteredUsers] = useState([]);
-  const [searchField, setSearchField] = useState('name');
-  const [searchQuery, setSearchQuery] = useState('');
-  //const [columns, setColumns] = useState([]);
-  const [tableColumns, setTableColumns] = useState([]);
-  const [isLoading, setIsLoading] = useState(false);
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [capacidadesArray, setCapacidadesArray] = useState([]);
-  const [deleteMessage, setDeleteMessage] = useState("Are you sure you want to delete this user?");
-  const [currentUser, setCurrentUser] = useState(false);
+    // Rename for clarity in this component
+    const users = colaboradores;
+    const fetchUsers = fetchColaboradores;
 
-  const tableNeedsRebuild = useRef(true);
+    // Add lojas hook
+    const { lojas, isLoading: isLoadingLojas } = useLojas();
 
-  const handleActiveChange = useCallback(async (id, currentStatus) => {
-    try {
-      // Check if user is admin before allowing status change
-      if (!isAdmin) {
-        toast.warning('Only administrators can change user status', errorToastObject);
-        return;
-      }
+    const { isAdmin, capacidadesArray } = usePermissions();
 
-      setIsLoading(true);
+    // Local state for modals
+    const [isModalOpen, setIsModalOpen] = useState(false);
+    const [selectedUserId, setSelectedUserId] = useState(null);
+    const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+    const [userToDelete, setUserToDelete] = useState(null);
+    const [userNameToDelete, setUserNameToDelete] = useState("");
 
-      if(id===currentUser.id && currentStatus){
-        toast.warning('Você esta desabilitando a sua conta e será deslogado', errorToastObject);
-        return;
-      }
+    // Filter states
+    const [filteredData, setFilteredData] = useState([]);
+    const [searchQuery, setSearchQuery] = useState('');
+    const [searchField, setSearchField] = useState('username');
+    const [showOnlyActive, setShowOnlyActive] = useState(false);
+    const [selectedLoja, setSelectedLoja] = useState('');
 
-      // Call API to update user status
-      await instance.put('user/update/id', {
-        id,
-        ativo: !currentStatus
-      });
+    // Debounced search
+    const debouncedSearch = useDebounce((query) => {
+        setSearchQuery(query);
+    }, 300);
 
-      toast.success('User status updated successfully');
+    // Combined loading state
+    const isLoading = isLoadingUsers || isLoadingLojas;
 
-      // Refresh the user list based on current filter
-      if (selectedStore === "all") {
-        await fetchUsersAll();
-      } else {
-        await fetchUsersStore();
-      }
-    } catch (error) {
-      console.error('Error updating user status:', error);
-      toast.error(
-        error?.response?.data?.message || 'Failed to update user status',
-        errorToastObject
-      );
-    } finally {
-      setIsLoading(false);
-    }
-  }, [isAdmin, selectedStore]); // Add dependencies here
+    // Apply filters when dependencies change
+    useEffect(() => {
+        if (!users) return;
 
-  // Improved handleDelete function
-  const handleDelete = useCallback(async (id) => {
-    // Check if user is admin before allowing deletion
-    if (!isAdmin) {
-      toast.warning('Only administrators can delete users', errorToastObject);
-      return;
-    }
+        let result = [...users];
 
-    // Get user name for confirmation message
-    const userToDelete = users.find(user => user.id === id);
-    const userName = userToDelete ? (userToDelete.fullName || userToDelete.username) : 'this user';
+        // Filter by active status if checkbox is checked
+        if (showOnlyActive) {
+            result = result.filter(user => user.ativo);
+        }
 
-    // Set selected user and custom message
-    setSelectedUserId(id);
-    setDeleteMessage(`Are you sure you want to delete ${userName}? This action cannot be undone.`);
-    setIsDeleteModalOpen(true);
-  }, [isAdmin, users]); // Add dependencies here
+        // Filter by selected loja if any
+        if (selectedLoja) {
+            result = result.filter(user => {
+                // Check if user has colaboradores and if any of them belong to the selected loja
+                return user.colaboradores?.some(
+                    colaborador => colaborador.loja_id === selectedLoja
+                );
+            });
+        }
 
-  const handleAddUser = () => {
-    setSelectedUserId(null); // No user ID means creating a new user
-    setIsModalOpen(true);
-  };
+        // Filter by search query using the selected search field
+        if (searchQuery) {
+            result = result.filter(user => {
+                if (searchField === 'username') {
+                    return user.username && user.username.toLowerCase().includes(searchQuery.toLowerCase());
+                } else if (searchField === 'email') {
+                    return user.email && user.email.toLowerCase().includes(searchQuery.toLowerCase());
+                }
+                return false;
+            });
+        }
 
+        setFilteredData(result);
+    }, [users, searchQuery, showOnlyActive, selectedLoja, searchField]);
 
-  useEffect(() => {
-    const setup = async () => {
-      setIsLoading(true);
-      await isCurrentAdmin();
-      await fetchStores();
-      await fetchUsersAll();
-      setIsLoading(false);
-    };
+    // Enhanced checkPermission function that accepts specific capabilities
+    const checkSpecificPermission = useCallback((requiredCapabilities = ['COD2']) => {
+        if (isAdmin) return true; // Admin always has all permissions
 
-    setup();
-  }, []);
+        // Check if user has any of the required capabilities
+        return requiredCapabilities.some(cap => capacidadesArray.includes(cap));
+    }, [isAdmin, capacidadesArray]);
 
-  useEffect(() => {
-    fetchUsersStore();
-  }, [selectedStore]);
+    // Handle active status change
+    const handleActiveChange = useCallback(async (id, ativo) => {
+        // Check for permission
+        if (!checkSpecificPermission(['COD2'])) {
+            toast.warning('Você não tem permissão para alterar o status');
+            return;
+        }
 
-  useEffect(() => {
-    if (!tableNeedsRebuild.current) return;
-    
-    const setupTable = async () => {
-      console.log('Building table...'); // Add this to track when it's called
-      const columns = await buildTable(filteredUsers || users, handleEdit, handleDelete, isAdmin, handleActiveChange, capacidadesArray);
-      setTableColumns(columns);
-      tableNeedsRebuild.current = false;
-    };
-    
-    if (users.length > 0 || filteredUsers.length > 0) {
-      setupTable();
-    }
-  }, [users, filteredUsers, isAdmin, handleActiveChange, handleDelete, capacidadesArray]);
-  /* const { data, error, isLoading } = useQueryDinamico("user/all");
-  setUsers(data);
-  console.log(users)
-  if (error) {
-    console.error('Error fetching users:', error);
-  }
-  if (isLoading) {
-    console.log('Loading...');
-  } */
+        try {
+            await instance.put('user/update/id', { id, ativo: !ativo });
+            toast.success('Status atualizado com sucesso');
+            fetchUsers(); // Refresh the list
+        } catch (error) {
+            console.error('Failed to update status:', error);
+            toast.error('Falha ao atualizar status');
+        }
+    }, [checkSpecificPermission, fetchUsers]);
 
-  async function isCurrentAdmin() {
-    try {
-      const response = await instance.get('user/current/isAdmin');
-      const adminStatus = response.data.isAdmin;
-      setCurrentUser(response.data?.user);
-      setIsAdmin(adminStatus);
-      if (response.data?.user?.capacidades) {
-        setCapacidadesArray(capacidades(response.data?.user?.capacidades))
-      } else {
-        setCapacidadesArray([])
-      }
-    } catch (error) {
-      toast.error(
-        error?.message || 'Error checking admin status',
-        errorToastObject
-      );
-      console.error('Error checking admin status:', error);
-      setIsAdmin(false);
-      return false
-    }
-  };
+    // Open delete modal
+    const openDeleteModal = useCallback((id, username) => {
+        // Check for permission
+        if (!checkSpecificPermission(['COD2'])) {
+            toast.warning('Você não tem permissão para excluir usuários');
+            return;
+        }
 
-  const fetchStores = async () => {
-    const { data } = await instance.get('loja/all');
+        setUserToDelete(id);
+        setUserNameToDelete(username);
+        setIsDeleteModalOpen(true);
+    }, [checkSpecificPermission]);
 
-    setStores(data || []);
-    //console.log('FETCH STORES API', data)
-  };
-
-  const fetchUsersAll = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      const response = await instance.get("user/allTable");
-      let data = await response.data;
-      setUsers(data);
-      setFilteredUsers(data);
-      setAllUsers(data);
-      setIsLoading(false);
-    } catch (error) {
-      console.error('Error fetching users:', error);
-      setIsLoading(false);
-    }
-    tableNeedsRebuild.current = true;
-  }, []);
-
-  const fetchUsersStore = useCallback(async () => {
-    setIsLoading(true);
-    
-    if (selectedStore === "all") {
-      // Instead of calling fetchUsersAll() which makes another API call,
-      // we can just fetch all users once and store them in a separate state
-      if (allUsers.length > 0) {
-        // Use cached data if available
-        setUsers(allUsers);
-        setFilteredUsers(allUsers);
-        setIsLoading(false);
-      } else {
-        // Only fetch if we don't have the data
-        await fetchUsersAll();
-      }
-      return;
-    }
-  
-    try {
-      const response = await instance.post("loja/all-user-loja/loja", { lojaId: selectedStore });
-      const data = await response.data;
-      setUsers(data);
-      setFilteredUsers(data);
-    } catch (error) {
-      console.error('Error fetching store users:', error);
-      toast.error('Failed to fetch users for this store', errorToastObject);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [selectedStore, allUsers, fetchUsersAll]);
-
-  const handleConfirmDelete = async () => {
-    try {
-      await instance.delete('user/delete/id', { data: { id: selectedUserId } });
-      toast.success('User deleted successfully', { selectedUserId });
-      setIsDeleteModalOpen(false);
-      selectedStore === "all" ? fetchUsersAll() : fetchUsersStore();
-    } catch (error) {
-      console.error('Error deleting user:', error);
-      toast.error(error.response.data.message, errorToastObject);
-    }
-  };
-
-  const handleSave = async (userData) => {
-    await fetch(`/api/users/${userData.id}`, {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(userData)
-    });
-    selectedStore === "all" ? fetchUsersAll() : fetchUsersStore();
-  };
-
-
-  const handleRowClick = (row) => {
-    ('Row clicked:', row); // Add this to verify click handling
-    setSelectedUserId(row.id);
-    setIsModalOpen(true);
-  };
-
-
-  const handleSearch = async (e) => {
-    const query = e.target.value;
-    setSearchQuery(query);
-    setIsLoading(true);
-
-    if (query === '') {
-      setFilteredUsers(users);
-    } else {
-      const filtered = users.filter(user => {
-        const searchValue = query.toLowerCase();
-        switch (searchField) {
-          case 'name':
-            return user.fullName?.toLowerCase().includes(searchValue);
-          case 'username':
-            return user.username?.toLowerCase().includes(searchValue);
-          case 'email':
-            return user.email?.toLowerCase().includes(searchValue);
-          default:
+    // Handle delete user
+    const handleDeleteUser = useCallback(async () => {
+        // Check for permission
+        if (!checkSpecificPermission(['COD2'])) {
+            toast.warning('Você não tem permissão para excluir usuários');
             return false;
         }
-      });
-      setFilteredUsers(filtered);
-    }
-    //tableNeedsRebuild.current = true;
-    //const columns = await buildTable(filteredUsers || users, handleEdit, handleDelete, isAdmin, handleActiveChange, capacidadesArray);
-    //setTableColumns(columns);
-    setIsLoading(false);
-  };
 
-  const handleEdit = (id) => {
-    console.log('Edit user:', id);
+        try {
+            await instance.delete(`user/delete/${userToDelete}`);
+            toast.success('Usuário excluído com sucesso');
+            setIsDeleteModalOpen(false);
+            fetchUsers(); // Refresh the list
+            return true;
+        } catch (error) {
+            console.error('Failed to delete user:', error);
+            toast.error('Falha ao excluir usuário');
+            return false;
+        }
+    }, [userToDelete, checkSpecificPermission, fetchUsers]);
 
-  }
+    // Row click handler
+    const handleRowClick = useCallback((row) => {
+        // Check for permission
+        if (!checkSpecificPermission(['COD2'])) {
+            toast.warning('Você não tem permissão para visualizar detalhes de usuários');
+            return;
+        }
 
-  const handleActiveFilter = (value) => {
-    setActiveFilter(value);
-    const filter = users.filter(user => {
-      if (value === 'all') return true;
-      return value === 'yes' ? user.ativo : !user.ativo;
-    });
-    //console.log('Filtered users:', filter);
-    //const cols = buildTable(filter, handleEdit, handleDelete, isAdmin, handleActiveChange, capacidadesArray);
-    //setTableColumns(cols);
-    //tableNeedsRebuild.current = true;
-    setFilteredUsers(filter);
-  };
+        setSelectedUserId(row.id);
+        setIsModalOpen(true);
+    }, [checkSpecificPermission]);
 
-  return (
-    <>
-      <div className="flex flex-col items-center justify-center mt-4">
+    // New user handler
+    const handleNewUser = useCallback(() => {
+        // Check for permission
+        if (!checkSpecificPermission(['COD2'])) {
+            toast.warning('Você não tem permissão para criar usuários');
+            return;
+        }
 
-        <h2 className="text-2xl font-bold my-4">User List</h2>
-        <button
-          onClick={handleAddUser}
-          className="btn btn-primary mb-4 md:mb-0 bg-base-200 border-white hover:bg-white hover:border-base-200 hover:text-base-200"
-        >
-          <FaPlus className="mr-2" />
-          Add User
-        </button>
-        <div className="flex justify-between items-center my-4 gap-2">
-          <div className="flex items-center gap-2">
-            <div className="join">
-              <input
-                type="text"
-                placeholder="Pesquisa de usuário..."
-                className="input input-bordered join-item"
-                value={searchQuery}
-                onChange={handleSearch}
+        setSelectedUserId(null);
+        setIsModalOpen(true);
+    }, [checkSpecificPermission]);
 
-              />
-              <button
-                className="btn btn-primary join-item"
-                onClick={handleSearch}
-              >
-                <FaSearch className="w-5 h-5" />
-              </button>
+    // Edit user handler
+    const handleEditUser = useCallback((id) => {
+        // Check for permission
+        if (!checkSpecificPermission(['COD2'])) {
+            toast.warning('Você não tem permissão para editar usuários');
+            return;
+        }
+
+        setSelectedUserId(id);
+        setIsModalOpen(true);
+    }, [checkSpecificPermission]);
+
+    const handleCloseModal = useCallback(() => {
+        setIsModalOpen(false);
+        setSelectedUserId(null);
+    }, []);
+
+    const handleSaveUser = useCallback(() => {
+        fetchUsers(); // Refresh the user list
+        setIsModalOpen(false);
+    }, [fetchUsers]);
+
+    // Handle loja filter change
+    const handleLojaFilterChange = useCallback((e) => {
+        setSelectedLoja(e.target.value);
+    }, []);
+
+    // Handle search change with debounce
+    const handleSearchChange = useCallback((e) => {
+        debouncedSearch(e.target.value);
+    }, [debouncedSearch]);
+
+    // Define permission options for column builders using useMemo
+    const permissionOptions = useMemo(() => ({
+        isAdmin,
+        userCapabilities: capacidadesArray,
+        requiredCapabilities: ['COD2'],
+        actionCapabilities: {
+            edit: ['COD2'],
+            delete: ['COD2'],
+            status: ['COD2']
+        }
+    }), [isAdmin, capacidadesArray]);
+
+    // Define columns - IMPORTANT: Remove status and actions columns since they'll be added by DataTable
+    const columns = useMemo(() => {
+        if (!users || !users.length) return [];
+
+        return [
+            {
+                header: '',
+                accessor: 'profileImg',
+                className: 'w-[50px]',
+                render: (row) => (
+                    <div className="avatar">
+                        <div className="w-8 h-8 rounded-full">
+                            <img src={row.profile_img || avatar} alt="Profile" className="object-cover" />
+                        </div>
+                    </div>
+                )
+            },
+            {
+                header: 'Nome',
+                accessor: 'username',
+                className: 'min-w-[150px]'
+            },
+            {
+                header: 'E-mail',
+                accessor: 'email',
+                className: 'min-w-[200px]'
+            },
+            // Use the buildStoreFunctionColumn with debugging
+            buildStoreColumn('Lojas', {
+                maxItems: 2,
+                showDefault: true,
+                className: 'min-w-[150px]'
+            }),
+            buildFunctionColumn('Funções', {
+                maxItems: 2,
+                className: 'min-w-[150px]'
+            })
+        ];
+    }, [users]);
+
+    // Check if user has permission to create new users
+    const canCreateUser = checkSpecificPermission(['COD2']);
+
+    return (
+        <div className="flex flex-col items-center justify-center mt-4 my-4">
+            <h2 className="text-2xl font-bold my-4">Usuários</h2>
+
+            <div className="w-full max-w-6xl px-4 mb-4 flex justify-center">
+                <button
+                    onClick={handleNewUser}
+                    className="btn btn-primary mb-4 md:mb-0 bg-base-200 border-white hover:bg-white hover:border-base-200 hover:text-base-200"
+                    disabled={!canCreateUser}
+                >
+                    <FaPlus className="mr-2" />
+                    Novo Usuário
+                </button>
             </div>
 
-            <select
-              value={searchField}
-              onChange={(e) => setSearchField(e.target.value)}
-              className="select select-bordered w-32"
-            >
-              <option value="name">Nome</option>
-              <option value="username">Usuário</option>
-              <option value="email">Email</option>
-            </select>
-          </div>
+            {/* Filter Section - All in one line */}
+            <div className="w-full max-w-6xl px-4 mb-4">
+                <div className="flex flex-wrap gap-4 items-center justify-center bg-base-200 p-4 rounded-lg">
+                    {/* Search Field with Field Selector */}
+                    <div className="flex gap-2">
+                        <div className="form-control">
+                            <input
+                                type="text"
+                                placeholder="Pesquisar..."
+                                className="input input-bordered w-[150px]"
+                                onChange={handleSearchChange}
+                            />
+                        </div>
+                        <div className="form-control">
+                            <select
+                                className="select select-bordered w-[100px]"
+                                value={searchField}
+                                onChange={(e) => setSearchField(e.target.value)}
+                            >
+                                <option value="username">Nome</option>
+                                <option value="email">Email</option>
+                            </select>
+                        </div>
+                    </div>
 
-          <div className="flex items-center gap-2">
-            {/*<FaFilter  className="w-5 h-5" />*/}
-            <select
-              className="select select-bordered w-48"
-              value={selectedStore}
-              onChange={(e) => setSelectedStore(e.target.value)}
-            >
-              <option value="all">Todas as lojas</option>
-              {stores?.map(store => (
-                <option key={store.id} value={store.id}>
-                  {store.nome} - {store.codigo}
-                </option>
-              ))}
-            </select>
-          </div>
-          <select
-            className="select select-bordered w-32"
-            value={activeFilter}
-            onChange={(e) => handleActiveFilter(e.target.value)}
-          >
-            <option value="all">Todos</option>
-            <option value="yes">Ativos</option>
-            <option value="no">Inativos</option>
-          </select>
+                    {/* Loja Filter */}
+                    <div className="form-control">
+                        <select
+                            className="select select-bordered w-[150px]"
+                            value={selectedLoja}
+                            onChange={handleLojaFilterChange}
+                        >
+                            <option value="">Todas as Lojas</option>
+                            {lojas.map(loja => (
+                                <option key={loja.id} value={loja.id}>
+                                    {loja.nome}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
 
+                    {/* Status Checkbox */}
+                    <div className="form-control">
+                        <label className="label cursor-pointer gap-2">
+                            <span className="label-text">Mostrar apenas ativos</span>
+                            <input
+                                type="checkbox"
+                                className="checkbox checkbox-success"
+                                checked={showOnlyActive}
+                                onChange={() => setShowOnlyActive(!showOnlyActive)}
+                            />
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            {isLoading ? (
+                <Loading />
+            ) : (
+                <div className="flex justify-center">
+                    <div className="overflow-x-auto">
+                        <DataTable
+                            data={filteredData}
+                            columns={columns}
+                            searchable={false} // We're handling search manually
+                            onRowClick={handleRowClick}
+                            emptyMessage="Nenhum usuário encontrado"
+                            className="table-auto"
+                            // Add these props to match MetaPage approach
+                            includeStatusColumn={true}
+                            statusColumnOptions={{
+                                handleActiveChange: handleActiveChange,
+                                permissionOptions
+                            }}
+                            includeActionsColumn={true}
+                            actionsColumnOptions={{
+                                handlers: {
+                                    onEdit: handleEditUser,
+                                    onDelete: openDeleteModal
+                                },
+                                permissionOptions,
+                                options: {
+                                    showEdit: true,
+                                    showDelete: true,
+                                    nameField: 'username'
+                                }
+                            }}
+                        />
+                    </div>
+                </div>
+            )}
+
+            <UserModal
+                isOpen={isModalOpen}
+                onClose={handleCloseModal}
+                userId={selectedUserId}
+                onSave={handleSaveUser}
+                lojas={lojas}
+            />
+
+            <ConfirmationModal
+                isOpen={isDeleteModalOpen}
+                onClose={() => setIsDeleteModalOpen(false)}
+                onConfirm={handleDeleteUser}
+                title="Excluir Usuário"
+                message={`Tem certeza que deseja excluir o usuário "${userNameToDelete}"? Esta ação não pode ser desfeita.`}
+                confirmText="Excluir"
+                confirmButtonClass="btn-error"
+            />
         </div>
-        {isLoading ? <Loading /> : (
-          <Table
-            //columns={columns}
-            columns={tableColumns}
-            data={filteredUsers || users}
-            className="w-full"
-            onRowClick={handleRowClick}  // Verify this prop is being passed
-          />)}
-        {!isLoading &&
-          <UserProfileModal
-            userId={selectedUserId}
-            isOpen={isModalOpen}
-            onClose={() => {
-              setIsModalOpen(false);
-              setSelectedUserId(null);
-            }}
-            onSave={handleSave}
-          />}
-        {!isLoading &&
-          <DeleteModal
-            isOpen={isDeleteModalOpen}
-            onClose={() => setIsDeleteModalOpen(false)}
-            onConfirm={handleConfirmDelete}
-            title="Delete User"
-            message={deleteMessage}
-          />
-        }
-      </div>
-    </>
-  );
+    );
 }

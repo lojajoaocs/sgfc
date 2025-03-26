@@ -1,22 +1,22 @@
-import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { FaPlus, FaTrashAlt } from 'react-icons/fa';
-import { instance } from '../../services/axios';
-import Table from '../../components/Table';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { FaPlus } from 'react-icons/fa';
+import DataTable from '../../components/common/DataTable';
 import Loading from '../../components/Loading';
+import FuncaoModal from '../../components/modal/FuncaoModal';
+import ConfirmationModal from '../../components/modal/ConfirmationModal';
+import { instance } from '../../services/axios';
 import { toast } from "react-toastify";
 import { errorToastObject } from '../../utils/toastObject';
-import FuncaoModal from '../../components/modal/FuncaoModal';
-import DeleteModal from '../../components/modal/DeleteModal';
 import { capacidades } from '../../utils/capacidades';
 import { userService } from '../../services/userService';
+import { useDebounce } from '../../hooks/useDebounce';
 
 export default function FuncaoPage() {
   const [funcoes, setFuncoes] = useState([]);
   const [filteredFuncoes, setFilteredFuncoes] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [searchField, setSearchField] = useState('nome');
   const [searchQuery, setSearchQuery] = useState('');
-  const [showActive, setShowActive] = useState(false);
+  const [showOnlyActive, setShowOnlyActive] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedFuncaoId, setSelectedFuncaoId] = useState(null);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -25,25 +25,8 @@ export default function FuncaoPage() {
   const [funcaoNameToDelete, setFuncaoNameToDelete] = useState("");
   const [capacidadesArray, setCapacidadesArray] = useState([]);
 
-  useEffect(() => {
-    fetchFuncoes();
-    checkAdminStatus();
-  }, []);
-
-  const checkAdminStatus = async () => {
-    try {
-      const response = await userService.checkIsAdmin();
-      console.log('Check is admin Funcao', response.data);
-      setIsAdmin(response.data?.isAdmin || false);
-      if (response.data?.user?.capacidades)
-        setCapacidadesArray(capacidades(response.data?.user?.capacidades));
-    } catch (error) {
-      console.error('Failed to check admin status:', error);
-      setIsAdmin(false);
-    }
-  };
-
-  const fetchFuncoes = async () => {
+  // Wrap fetchFuncoes in useCallback to maintain reference stability
+  const fetchFuncoes = useCallback(async () => {
     try {
       const response = await instance.get('funcao/all');
       setFuncoes(response.data);
@@ -54,10 +37,37 @@ export default function FuncaoPage() {
     } finally {
       setIsLoading(false);
     }
+  }, []);
+
+  useEffect(() => {
+    fetchFuncoes();
+    checkAdminStatus();
+  }, [fetchFuncoes]);
+
+  const checkAdminStatus = async () => {
+    try {
+      const response = await userService.checkIsAdmin();
+      setIsAdmin(response.data?.isAdmin || false);
+      if (response.data?.user?.capacidades)
+        setCapacidadesArray(capacidades(response.data?.user?.capacidades));
+    } catch (error) {
+      console.error('Failed to check admin status:', error);
+      setIsAdmin(false);
+    }
   };
 
+  // Create a more flexible checkPermission function that accepts specific capabilities
+  const checkPermission = useCallback((requiredCapabilities = ['COD2']) => {
+    if (isAdmin) return true; // Admin always has all permissions
+    
+    // Check if user has any of the required capabilities
+    return requiredCapabilities.some(cap => capacidadesArray.includes(cap));
+  }, [isAdmin, capacidadesArray]);
+
+  // Update the handleActiveChange function with specific permission check
   const handleActiveChange = useCallback(async (id, ativo) => {
-    if (!isAdmin && !capacidadesArray.includes('COD2')) {
+    // Check for UPDATE_STATUS permission specifically
+    if (!checkPermission(['UPDATE_STATUS', 'COD2', 'ADMIN'])) {
       toast.warning('Você não tem permissão para alterar o status');
       return;
     }
@@ -67,16 +77,47 @@ export default function FuncaoPage() {
         id,
         ativo: !ativo
       });
-      fetchFuncoes();
+
+      // Update local state directly instead of refetching
+      setFuncoes(prevFuncoes =>
+        prevFuncoes.map(funcao =>
+          funcao.id === id ? { ...funcao, ativo: !ativo } : funcao
+        )
+      );
+
       toast.success('Status atualizado com sucesso');
     } catch (error) {
       console.error('Failed to update status:', error);
       toast.error('Falha ao atualizar status');
     }
-  }, [isAdmin, capacidadesArray]);
+  }, [checkPermission]);
 
-  const openDeleteModal = (id, nome) => {
-    if (!isAdmin && !capacidadesArray.includes('COD2')) {
+  // Add handleEditFuncao function with specific permission check
+  const handleEditFuncao = useCallback((id) => {
+    // Check for EDIT_FUNCAO permission specifically
+    if (!checkPermission(['EDIT_FUNCAO', 'COD2', 'ADMIN'])) {
+      toast.warning('Você não tem permissão para editar funções');
+      return;
+    }
+    
+    setSelectedFuncaoId(id);
+    setIsModalOpen(true);
+  }, [checkPermission]);
+
+  const handleNewFuncao = useCallback(() => {
+    // Check for CREATE_FUNCAO permission specifically
+    if (!checkPermission(['CREATE_FUNCAO', 'COD2', 'ADMIN'])) {
+      toast.warning('Você não tem permissão para criar funções');
+      return;
+    }
+    
+    setSelectedFuncaoId(null);
+    setIsModalOpen(true);
+  }, [checkPermission]);
+
+  const openDeleteModal = useCallback((id, nome) => {
+    // Check for DELETE_FUNCAO permission specifically
+    if (!checkPermission(['DELETE_FUNCAO', 'COD2', 'ADMIN'])) {
       toast.warning('Você não tem permissão para excluir funções');
       return;
     }
@@ -84,18 +125,24 @@ export default function FuncaoPage() {
     setFuncaoToDelete(id);
     setFuncaoNameToDelete(nome);
     setIsDeleteModalOpen(true);
-  };
+  }, [checkPermission]);
 
   const handleDeleteFuncao = async () => {
-    if (!isAdmin && !capacidadesArray.includes('COD2')) {
+    // Check for DELETE_FUNCAO permission specifically
+    if (!checkPermission(['DELETE_FUNCAO', 'COD2', 'ADMIN'])) {
       toast.warning('Você não tem permissão para excluir funções');
       return;
     }
 
     try {
       await instance.delete('funcao/delete/id', { data: { id: funcaoToDelete } });
+
+      // Update local state directly
+      setFuncoes(prevFuncoes =>
+        prevFuncoes.filter(funcao => funcao.id !== funcaoToDelete)
+      );
+
       toast.success('Função excluída com sucesso');
-      fetchFuncoes();
       setIsDeleteModalOpen(false);
     } catch (error) {
       console.error('Failed to delete funcao:', error);
@@ -103,214 +150,196 @@ export default function FuncaoPage() {
     }
   };
 
-  const columns = useMemo(() => {
-    if (!funcoes.length) return [];
-
-    // Define fields to hide from the table
-    const hiddenFields = ['id', 'created_at', 'updated_at', 'lojasColaboradores', 'vendasDiretasColaboradores', 'pontosExtrasColaboradores','codigo'];
-
-    // Define custom headers for better display
-    const customHeaders = {
-      nome: 'Nome',
-      codigo: 'Código',
-      nivel_acesso: 'Nível de Acesso',
-      ativo: 'Status'
-    };
-
-    // Format text function to capitalize first letter and replace underscores with spaces
-    const formatText = (text) => {
-      if (!text) return '';
-      // Replace underscores with spaces and convert to lowercase
-      const textWithSpaces = text.toLowerCase().replace(/_/g, ' ');
-      // Capitalize first letter
-      return textWithSpaces.charAt(0).toUpperCase() + textWithSpaces.slice(1);
-    };
-
-    // Generate columns dynamically from the data
-    const dynamicColumns = Object.keys(funcoes[0])
-      .filter(key => !hiddenFields.includes(key))
-      .map(key => {
-        if (key === 'ativo') {
-          return {
-            header: customHeaders[key] || key.charAt(0).toUpperCase() + key.slice(1),
-            accessor: key,
-            cellClassName: 'text-center',
-            render: (row) => (
-              <div className="flex items-center gap-2 justify-left w-[100px]">
-                <span className={`px-2 py-1 rounded-full text-xs min-w-[60px] text-center ${row.ativo ? 'bg-success/20 text-success' : 'bg-error/20 text-error'}`}>
-                  {row.ativo ? 'Ativo' : 'Inativo'}
-                </span>
-                <input
-                  type="checkbox"
-                  className={`toggle ${row.ativo ? 'toggle-success' : 'toggle-error'}`}
-                  checked={row.ativo}
-                  onChange={() => handleActiveChange(row.id, row.ativo)}
-                  onClick={(e) => e.stopPropagation()}
-                  disabled={!isAdmin && !capacidadesArray.includes('COD2')}
-                />
-              </div>
-            )
-          };
-        } else if (key === 'nivel_acesso') {
-          return {
-            header: customHeaders[key] || key.charAt(0).toUpperCase() + key.slice(1),
-            accessor: key,
-            render: (row) => formatText(row[key])
-          };
-        } else {
-          return {
-            header: customHeaders[key] || key.charAt(0).toUpperCase() + key.slice(1),
-            accessor: key,
-          };
-        }
-      });
-
-    // Add actions column
-    const actionsColumn = {
-      header: 'Ações',
-      accessor: 'actions',
-      cellClassName: 'text-center',
-      render: (row) => (
-        <div className="flex gap-2" onClick={(e) => e.stopPropagation()}>
-          <button
-            className={`btn btn-xs btn-ghost tooltip bg-error/20 text-error ${!isAdmin ? 'opacity-50 cursor-not-allowed' : ''}`}
-            data-tip="Deletar"
-            onClick={() => { openDeleteModal(row.id, row.nome) }}
-            disabled={!isAdmin && !capacidadesArray.includes('COD2')}
-          >
-            <FaTrashAlt />
-          </button>
-        </div>
-      )
-    };
-
-    return [...dynamicColumns, actionsColumn];
-  }, [funcoes, handleActiveChange, isAdmin, capacidadesArray]);
-
-  const useDebounce = (callback, delay) => {
-    const timeoutRef = useRef(null);
-
-    return (...args) => {
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current);
-      }
-
-      timeoutRef.current = setTimeout(() => {
-        callback(...args);
-      }, delay);
-    };
-  };
-
-  const debouncedSearch = useCallback(
-    useDebounce((query, field) => {
-      let filtered = funcoes;
-      if (query) {
-        filtered = funcoes.filter(funcao =>
-          String(funcao[field] || '').toLowerCase().includes(query.toLowerCase())
-        );
-      }
-      if (showActive) {
-        filtered = filtered.filter(funcao => funcao.ativo);
-      }
-      setFilteredFuncoes(filtered);
-    }, 300),
-    [funcoes, showActive]
-  );
-
-  const handleSearch = (e) => {
-    const query = e.target.value;
-    setSearchQuery(query);
-    debouncedSearch(query, searchField);
-  };
-
-  const handleRowClick = (row) => {
+  const handleRowClick = useCallback((row) => {
+    // Check for VIEW_FUNCAO_DETAILS permission specifically
+    if (!checkPermission(['VIEW_FUNCAO_DETAILS', 'EDIT_FUNCAO', 'COD2', 'ADMIN'])) {
+      toast.warning('Você não tem permissão para visualizar detalhes de funções');
+      return;
+    }
+    
     setSelectedFuncaoId(row.id);
     setIsModalOpen(true);
+  }, [checkPermission]);
+
+  const handleCloseModal = useCallback(() => {
+    setIsModalOpen(false);
+    setSelectedFuncaoId(null);
+  }, []);
+
+  const handleSaveFuncao = useCallback(() => {
+    fetchFuncoes();
+    setIsModalOpen(false);
+  }, [fetchFuncoes]);
+
+  // Format text function to capitalize first letter and replace underscores with spaces
+  const formatText = (text) => {
+    if (!text) return '';
+    // Replace underscores with spaces and convert to lowercase
+    const textWithSpaces = text.toLowerCase().replace(/_/g, ' ');
+    // Capitalize first letter
+    return textWithSpaces.charAt(0).toUpperCase() + textWithSpaces.slice(1);
   };
+
+  // Define columns directly in the component
+  const columns = useMemo(() => {
+    if (!funcoes || !funcoes.length) return [];
+
+    return [
+      {
+        header: 'Nome',
+        accessor: 'nome',
+        className: 'min-w-[150px]',
+        render: (row) => row.nome
+      },
+      {
+        header: 'Nível de Acesso',
+        accessor: 'nivel_acesso',
+        className: 'min-w-[150px]',
+        render: (row) => formatText(row.nivel_acesso)
+      }
+    ];
+  }, [funcoes]);
+
+  // Define permission options with specific capabilities for each action
+  const permissionOptions = {
+    isAdmin,
+    userCapabilities: capacidadesArray,
+    requiredCapabilities: ['COD2', 'ADMIN'],
+    // Add specific capabilities for each action type
+    actionCapabilities: {
+      edit: ['EDIT_FUNCAO', 'COD2', 'ADMIN'],
+      delete: ['DELETE_FUNCAO', 'COD2', 'ADMIN'],
+      status: ['UPDATE_STATUS', 'COD2', 'ADMIN']
+    }
+  };
+
+  // Debounced search
+  const debouncedSearch = useDebounce((query) => {
+    setSearchQuery(query);
+  }, 300);
+
+  // Apply filters when dependencies change
+  useEffect(() => {
+    if (!funcoes) return;
+
+    let result = [...funcoes];
+
+    // Filter by active status if checkbox is checked
+    if (showOnlyActive) {
+      result = result.filter(funcao => funcao.ativo);
+    }
+
+    // Filter by name search query
+    if (searchQuery) {
+      result = result.filter(funcao =>
+        (funcao.nome && funcao.nome.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        (funcao.codigo && funcao.codigo.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        (funcao.nivel_acesso && funcao.nivel_acesso.toLowerCase().includes(searchQuery.toLowerCase()))
+      );
+    }
+
+    setFilteredFuncoes(result);
+  }, [funcoes, searchQuery, showOnlyActive]);
+
+  const handleSearchChange = (e) => {
+    debouncedSearch(e.target.value);
+  };
+
+  // Check if user has permission to create new functions
+  const canCreateFuncao = checkPermission(['CREATE_FUNCAO', 'COD2', 'ADMIN']);
 
   return (
     <div className="flex flex-col items-center justify-center mt-4 my-4">
       <h2 className="text-2xl font-bold my-4">Funções</h2>
+
       <button
-        onClick={() => {
-          setSelectedFuncaoId(null);
-          setIsModalOpen(true);
-        }}
+        onClick={handleNewFuncao}
         className="btn btn-primary mb-4 md:mb-0 bg-base-200 border-white hover:bg-white hover:border-base-200 hover:text-base-200"
+        disabled={!canCreateFuncao}
       >
         <FaPlus className="mr-2" />
         Nova Função
       </button>
 
-      <div className="flex flex-col md:flex-row gap-2 w-full md:w-auto my-4">
-        <select
-          value={searchField}
-          onChange={(e) => setSearchField(e.target.value)}
-          className="select select-bordered w-full md:w-32"
-        >
-          <option value="nome">Nome</option>
-          <option value="codigo">Código</option>
-          <option value="nivel_acesso">Nível de Acesso</option>
-        </select>
+      {/* Custom Filter Section */}
+      <div className="w-full max-w-6xl px-4 mb-4">
+        <div className="flex flex-wrap gap-4 items-center justify-center bg-base-200 p-4 rounded-lg">
+          {/* Search Input */}
+          <div className="form-control">
+            <input
+              type="text"
+              placeholder="Pesquisar..."
+              className="input input-bordered min-w-[200px] w-auto"
+              onChange={handleSearchChange}
+            />
+          </div>
 
-        <input
-          type="text"
-          value={searchQuery}
-          onChange={handleSearch}
-          placeholder="Buscar..."
-          className="input input-bordered w-full md:w-64"
-        />
-
-        <label className="label cursor-pointer justify-start gap-2">
-          <span className="label-text">Mostrar apenas ativos</span>
-          <input
-            type="checkbox"
-            checked={showActive}
-            onChange={(e) => {
-              setShowActive(e.target.checked);
-              // Immediate filter before debounce
-              const filtered = e.target.checked
-                ? filteredFuncoes.filter(funcao => funcao.ativo)
-                : funcoes;
-              setFilteredFuncoes(filtered);
-            }}
-            className="checkbox checkbox-primary"
-          />
-        </label>
+          {/* Status Checkbox */}
+          <div className="form-control">
+            <label className="label cursor-pointer gap-2">
+              <span className="label-text">Mostrar apenas ativas</span>
+              <input
+                type="checkbox"
+                className="checkbox checkbox-success"
+                checked={showOnlyActive}
+                onChange={() => setShowOnlyActive(!showOnlyActive)}
+              />
+            </label>
+          </div>
+        </div>
       </div>
 
       {isLoading ? (
         <Loading />
       ) : (
-        <div className="overflow-x-auto">
-          <Table
-            columns={columns}
-            data={filteredFuncoes}
-            onRowClick={handleRowClick}
-            className="w-full"
-          />
+        <div className="flex justify-center">
+          <div className="overflow-x-auto">
+            <DataTable
+              data={filteredFuncoes}
+              columns={columns}
+              searchable={false}
+              onRowClick={handleRowClick}
+              emptyMessage="Nenhuma função encontrada"
+              className="table-auto"
+              // Use the enhanced permission options
+              includeStatusColumn={true}
+              statusColumnOptions={{
+                handleActiveChange: handleActiveChange,
+                permissionOptions: permissionOptions
+              }}
+              includeActionsColumn={true}
+              actionsColumnOptions={{
+                handlers: {
+                  onEdit: handleEditFuncao,
+                  onDelete: openDeleteModal
+                },
+                permissionOptions: permissionOptions,
+                options: {
+                  showEdit: true,
+                  showDelete: true,
+                  nameField: 'nome'
+                }
+              }}
+            />
+          </div>
         </div>
       )}
 
       <FuncaoModal
         isOpen={isModalOpen}
-        onClose={() => {
-          setIsModalOpen(false);
-          setSelectedFuncaoId(null);
-        }}
+        onClose={handleCloseModal}
         funcaoId={selectedFuncaoId}
-        onSave={() => {
-          fetchFuncoes();
-          setIsModalOpen(false);
-        }}
+        onSave={handleSaveFuncao}
       />
 
-      <DeleteModal
+      <ConfirmationModal
         isOpen={isDeleteModalOpen}
         onClose={() => setIsDeleteModalOpen(false)}
         onConfirm={handleDeleteFuncao}
         title="Excluir Função"
         message={`Tem certeza que deseja excluir a função "${funcaoNameToDelete}"? Esta ação não pode ser desfeita.`}
+        confirmText="Excluir"
+        confirmButtonClass="btn-error"
       />
     </div>
   );

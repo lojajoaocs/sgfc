@@ -1,6 +1,6 @@
 import { useRef, useCallback } from 'react';
 
-export const useDebounce = (callback, delay) => {
+export function useDebounce(callback, delay) {
   const timeoutRef = useRef(null);
 
   return useCallback((...args) => {
@@ -12,4 +12,4 @@ export const useDebounce = (callback, delay) => {
       callback(...args);
     }, delay);
   }, [callback, delay]);
-};
+}

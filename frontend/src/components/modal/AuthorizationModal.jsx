@@ -1,40 +1,40 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { instance } from '../../services/axios';
 import { toast } from 'react-toastify';
-import { errorToastObject } from '../../utils/toastObject';
+import { errorToastObject, successToastObject } from '../../utils/toastObject';
 import Loading from '../../components/Loading';
 import CapacidadesCard from '../../components/CapacidadesCard';
 import avatar from '../../assets/avatar.jpg';
 
-export default function AuthorizationModal({ userId, isOpen, onClose, onSave }) {
+export default function AuthorizationModal({ 
+  userId, 
+  isOpen, 
+  onClose, 
+  onSave,
+  // New props to receive data from parent
+  userData = { username: '', email: '', profile_img: '' },
+  userCapacidades = [],
+  isCurrentUserAdmin = false
+}) {
   const [authTypes, setAuthTypes] = useState([]);
   const [initialUserAuths, setInitialUserAuths] = useState([]);
   const [changes, setChanges] = useState({ toAdd: [], toRemove: [] });
-  const [userData, setUserData] = useState({ username: '', email: '', profile_img: '' });
   const [isLoading, setIsLoading] = useState(false);
-  const [isCurrentUserAdmin, setIsCurrentUserAdmin] = useState(false);
-  
+
   // Derived state for checking if user has admin capacidade
-  const hasCapacidadeAdmin = useMemo(() => 
+  const hasCapacidadeAdmin = useMemo(() =>
     initialUserAuths.some(auth => auth?.codigo === 'ADMIN'),
     [initialUserAuths]
   );
-  
-  const fetchData = async (id) => {
+
+  const fetchData = async () => {
     setIsLoading(true);
     try {
-      const [typesResponse, userAuthsResponse, adminResponse] = await Promise.all([
-        instance.get('/tipo-capacidade/all'),
-        instance.post('/user/profile/id', {id}),
-        instance.get('/user/current/isAdmin'),
-      ]);
-      
-      const userCapacidades = userAuthsResponse.data?.capacidades || [];
+      // Only fetch auth types - we already have user data and admin status
+      const typesResponse = await instance.get('/tipo-capacidade/all');
       
       setAuthTypes(typesResponse?.data || []);
       setInitialUserAuths(userCapacidades);
-      setUserData(userAuthsResponse.data || {});
-      setIsCurrentUserAdmin(adminResponse.data?.isAdmin || false);
       
       // Reset changes when fetching new data
       setChanges({ toAdd: [], toRemove: [] });
@@ -45,12 +45,12 @@ export default function AuthorizationModal({ userId, isOpen, onClose, onSave }) 
       setIsLoading(false);
     }
   };
-  
+
   useEffect(() => {
     if (isOpen && userId) {
-      fetchData(userId);
+      fetchData();
     }
-  }, [isOpen, userId]);
+  }, [isOpen, userId, userCapacidades]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -58,10 +58,9 @@ export default function AuthorizationModal({ userId, isOpen, onClose, onSave }) 
       setInitialUserAuths([]);
       setAuthTypes([]);
       setChanges({ toAdd: [], toRemove: [] });
-      setUserData({ username: '', email: '', profile_img: '' });
     }
   }, [isOpen]);
-  
+
   const handleAuthChange = (id, isChecked) => {
     setChanges(prev => {
       const newChanges = {
@@ -94,11 +93,10 @@ export default function AuthorizationModal({ userId, isOpen, onClose, onSave }) 
           }
         }
       }
-      console.log(newChanges);
       return newChanges;
     });
   };
-  
+
   const handleSubmit = async () => {
     setIsLoading(true);
     try {
@@ -115,8 +113,8 @@ export default function AuthorizationModal({ userId, isOpen, onClose, onSave }) 
         capacidadesRemove: changes.toRemove
       };
       
-      await instance.put('user/update/id',requestData);
-      toast.success('User authorizations updated successfully');
+      await instance.put('user/update/id', requestData);
+      toast.success('User authorizations updated successfully', successToastObject);
       
       if (onSave) {
         onSave();
@@ -133,19 +131,19 @@ export default function AuthorizationModal({ userId, isOpen, onClose, onSave }) 
       setIsLoading(false);
     }
   };
-  
+
   const handleKeyDown = (e) => {
     if (e.key === 'Escape') {
       onClose();
     }
   };
-  
+
   const userImg = userData.profile_img || avatar;
-  
+
   return (
     <>
       {isLoading && <Loading />}
-      <dialog 
+      <dialog
         className={`modal ${isOpen ? 'modal-open' : ''}`}
         aria-modal="true"
         aria-labelledby="auth-modal-title"

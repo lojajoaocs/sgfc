@@ -1,9 +1,11 @@
 model LojaFuncionario {
     id        String @id @default(uuid())
     user      User   @relation(fields: [user_id], references: [id], onDelete: Cascade)
-    user_id   String @unique
+    user_id   String
     loja      Loja   @relation(fields: [loja_id], references: [id], onDelete: Cascade)
     loja_id   String
     funcao    Funcao @relation(fields: [funcao_id], references: [id], onDelete: Cascade)
     funcao_id String
+
+    @@unique([user_id, loja_id])
 }

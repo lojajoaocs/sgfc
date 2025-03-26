@@ -25,13 +25,13 @@ export const getFuncao = async (req, res, next) => {
 
 export const createFuncao = async (req, res, next) => {
     try {
-     const {nome, codigo, nivelAcesso, ativo} = req.body;
+     const {nome, codigo, nivel_acesso, ativo} = req.body;
 
      const funcao = await prisma.funcao.create({
         data:{
             nome:nome,
             codigo:codigo,
-            nivelAcesso:nivelAcesso,
+            nivel_acesso:nivel_acesso,
             ativo: ativo === undefined ? funcao.ativo : ativo,
          },
          relationLoadStrategy: "join",
