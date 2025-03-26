@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { instance } from "../../services/axios";
 import Loading from "../Loading";
 import { toast } from "react-toastify";
@@ -72,6 +72,8 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
     setRawColaboradores([]);
     setImagePreview('');
     setProfileImage(null);
+    setNewUserPassword('');
+    setConfirmNewUserPassword('');
   }, []);
 
   // Fetch user data
@@ -143,11 +145,13 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
     }
   }, []);
 
+  const formInitializedRef = useRef(false);
+
   // Initialize modal
   useEffect(() => {
     if (isOpen) {
       fetchFunctions();
-
+  
       if (userId) {
         setIsNewUser(false);
         setIsEditing(false);
@@ -158,13 +162,20 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
           newPassword: '',
           confirmPassword: ''
         });
+        formInitializedRef.current = true;
       } else {
         setIsNewUser(true);
         setIsEditing(true);
-        resetForm();
-        setNewUserPassword('');
-        setConfirmNewUserPassword('');
+        
+        // Only reset if the form hasn't been initialized yet
+        if (!formInitializedRef.current) {
+          resetForm();
+          formInitializedRef.current = true;
+        }
       }
+    } else {
+      // Reset the initialization flag when modal closes
+      formInitializedRef.current = false;
     }
   }, [isOpen, userId, fetchFunctions, fetchUserData, resetForm]);
 
@@ -227,12 +238,14 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
     try {
       setIsSubmitting(true);
 
+      // Validate required fields
       if (!formData.username || !formData.email) {
         toast.error('Username and email are required', errorToastObject);
         setIsSubmitting(false);
         return;
       }
 
+      // Validate password for new users
       if (isNewUser) {
         if (!newUserPassword) {
           toast.error('Password is required for new users', errorToastObject);
@@ -247,14 +260,17 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
         }
       }
 
+      // Validate store assignments - this is the key validation
       if (userStores.length === 0) {
         toast.error('User must be assigned to at least one store', errorToastObject);
         setIsSubmitting(false);
         return;
       }
 
+      // Get default store
       const defaultStore = userStores.find(s => s.isDefault)?.store_id || userStores[0].store_id;
 
+      // Prepare user data
       const userData = {
         username: formData.username,
         email: formData.email,
@@ -275,6 +291,7 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
         userData.password = newUserPassword;
       }
 
+      // Create or update user
       if (isNewUser) {
         await instance.post('user/create', userData);
         toast.success('User created successfully', successToastObject);
@@ -283,6 +300,7 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
         toast.success('User updated successfully', successToastObject);
       }
 
+      // Handle profile image upload
       if (profileImage) {
         const imageData = new FormData();
         imageData.append('profile_img', profileImage);
@@ -296,6 +314,7 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
         }
       }
 
+      // Handle password update for existing users
       if (!isNewUser && showPasswordFields &&
         passwordData.currentPassword &&
         passwordData.newPassword) {
@@ -315,16 +334,14 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
         toast.success('Password updated successfully', successToastObject);
       }
 
+      // Call onSave callback and close modal
       if (onSave) onSave();
-
-      // Ensure we close the modal
       onClose();
     } catch (error) {
       console.error('Error saving user:', error);
       toast.error(error.response?.data?.message || 'Failed to save user', errorToastObject);
-    } finally {
+      // Don't reset the form or change editing state on error
       setIsSubmitting(false);
-      setIsEditing(false);
     }
   };
 
@@ -820,3 +837,4 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
     </div>
   );
 }
+

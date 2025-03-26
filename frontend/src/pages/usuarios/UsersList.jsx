@@ -8,18 +8,26 @@ import { useColaboradores } from '../../hooks/useUsuarios';
 import { useLojas } from '../../hooks/useLojas';
 import { usePermissions } from '../../hooks/usePermissions';
 import { toast } from 'react-toastify';
-import { instance } from '../../services/axios';
 import avatar from '../../assets/avatar.jpg';
 import { useDebounce } from '../../hooks/useDebounce';
 import { buildFunctionColumn, buildStoreColumn } from '../../utils/columnBuilder';
+import { hasPermission } from '../../utils/permission';
 
 export default function UserList() {
-    // Use the hook with the original name
-    const { colaboradores, isLoading: isLoadingUsers, fetchColaboradores } = useColaboradores();
+    // Use the enhanced hook with more functionality - rename isLoading to avoid conflicts
+    const {
+        colaboradores,
+        isLoading: isLoadingUsers,
+        deleteColaborador,
+        updateUserStatus,
+        refreshData
+    } = useColaboradores({
+        initialFetch: true,
+        useCache: true
+    });
 
     // Rename for clarity in this component
     const users = colaboradores;
-    const fetchUsers = fetchColaboradores;
 
     // Add lojas hook
     const { lojas, isLoading: isLoadingLojas } = useLojas();
@@ -48,71 +56,77 @@ export default function UserList() {
     // Combined loading state
     const isLoading = isLoadingUsers || isLoadingLojas;
 
+    // Permission check using the utility function
+    const checkSpecificPermission = useCallback((requiredCapabilities = ['COD2']) => {
+        return hasPermission(isAdmin, capacidadesArray, requiredCapabilities);
+    }, [isAdmin, capacidadesArray]);
+
     // Apply filters when dependencies change
     useEffect(() => {
-        if (!users) return;
+        if (!users?.length) return;
 
-        let result = [...users];
+        // Apply all filters in a single pass for better performance
+        const result = users.filter(user => {
+            // Filter by active status
+            if (showOnlyActive && !user.ativo) return false;
 
-        // Filter by active status if checkbox is checked
-        if (showOnlyActive) {
-            result = result.filter(user => user.ativo);
-        }
+            // Filter by selected loja
+            if (selectedLoja && !user.colaboradores?.some(
+                colaborador => colaborador.loja_id === selectedLoja
+            )) return false;
 
-        // Filter by selected loja if any
-        if (selectedLoja) {
-            result = result.filter(user => {
-                // Check if user has colaboradores and if any of them belong to the selected loja
-                return user.colaboradores?.some(
-                    colaborador => colaborador.loja_id === selectedLoja
-                );
-            });
-        }
-
-        // Filter by search query using the selected search field
-        if (searchQuery) {
-            result = result.filter(user => {
-                if (searchField === 'username') {
-                    return user.username && user.username.toLowerCase().includes(searchQuery.toLowerCase());
-                } else if (searchField === 'email') {
-                    return user.email && user.email.toLowerCase().includes(searchQuery.toLowerCase());
+            // Filter by search query
+            if (searchQuery) {
+                const field = user[searchField];
+                if (!field || !field.toLowerCase().includes(searchQuery.toLowerCase())) {
+                    return false;
                 }
-                return false;
-            });
-        }
+            }
+
+            return true;
+        });
 
         setFilteredData(result);
     }, [users, searchQuery, showOnlyActive, selectedLoja, searchField]);
 
-    // Enhanced checkPermission function that accepts specific capabilities
-    const checkSpecificPermission = useCallback((requiredCapabilities = ['COD2']) => {
-        if (isAdmin) return true; // Admin always has all permissions
+    // Handle active status change - define this first so it can be used in other callbacks
+    const handleStatusToggle = useCallback(async (id, currentStatus) => {
+        try {
+            const result = await updateUserStatus(id, !currentStatus);
+            if (result.shouldRefresh) {
+                refreshData();
+            }
+        } catch (error) {
+            console.error('Error toggling status:', error);
+        }
+    }, [updateUserStatus, refreshData]);
 
-        // Check if user has any of the required capabilities
-        return requiredCapabilities.some(cap => capacidadesArray.includes(cap));
-    }, [isAdmin, capacidadesArray]);
-
-    // Handle active status change
+    // Handle active status change for DataTable
     const handleActiveChange = useCallback(async (id, ativo) => {
-        // Check for permission
         if (!checkSpecificPermission(['COD2'])) {
             toast.warning('Você não tem permissão para alterar o status');
             return;
         }
 
+        await handleStatusToggle(id, ativo);
+    }, [checkSpecificPermission, handleStatusToggle]);
+
+    // Handle user deletion - define this first so it can be used in other callbacks
+    const performUserDeletion = useCallback(async (id) => {
         try {
-            await instance.put('user/update/id', { id, ativo: !ativo });
-            toast.success('Status atualizado com sucesso');
-            fetchUsers(); // Refresh the list
+            const result = await deleteColaborador(id);
+            if (result.shouldRefresh) {
+                refreshData();
+            }
+            return true;
         } catch (error) {
-            console.error('Failed to update status:', error);
-            toast.error('Falha ao atualizar status');
+            console.error('Error deleting user:', error);
+            return false;
         }
-    }, [checkSpecificPermission, fetchUsers]);
+    }, [deleteColaborador, refreshData]);
 
     // Open delete modal
     const openDeleteModal = useCallback((id, username) => {
-        // Check for permission
         if (!checkSpecificPermission(['COD2'])) {
             toast.warning('Você não tem permissão para excluir usuários');
             return;
@@ -123,30 +137,22 @@ export default function UserList() {
         setIsDeleteModalOpen(true);
     }, [checkSpecificPermission]);
 
-    // Handle delete user
+    // Handle delete user confirmation
     const handleDeleteUser = useCallback(async () => {
-        // Check for permission
         if (!checkSpecificPermission(['COD2'])) {
             toast.warning('Você não tem permissão para excluir usuários');
             return false;
         }
 
-        try {
-            await instance.delete(`user/delete/${userToDelete}`);
-            toast.success('Usuário excluído com sucesso');
+        const success = await performUserDeletion(userToDelete);
+        if (success) {
             setIsDeleteModalOpen(false);
-            fetchUsers(); // Refresh the list
-            return true;
-        } catch (error) {
-            console.error('Failed to delete user:', error);
-            toast.error('Falha ao excluir usuário');
-            return false;
         }
-    }, [userToDelete, checkSpecificPermission, fetchUsers]);
+        return success;
+    }, [userToDelete, checkSpecificPermission, performUserDeletion]);
 
     // Row click handler
     const handleRowClick = useCallback((row) => {
-        // Check for permission
         if (!checkSpecificPermission(['COD2'])) {
             toast.warning('Você não tem permissão para visualizar detalhes de usuários');
             return;
@@ -158,7 +164,6 @@ export default function UserList() {
 
     // New user handler
     const handleNewUser = useCallback(() => {
-        // Check for permission
         if (!checkSpecificPermission(['COD2'])) {
             toast.warning('Você não tem permissão para criar usuários');
             return;
@@ -170,7 +175,6 @@ export default function UserList() {
 
     // Edit user handler
     const handleEditUser = useCallback((id) => {
-        // Check for permission
         if (!checkSpecificPermission(['COD2'])) {
             toast.warning('Você não tem permissão para editar usuários');
             return;
@@ -186,9 +190,9 @@ export default function UserList() {
     }, []);
 
     const handleSaveUser = useCallback(() => {
-        fetchUsers(); // Refresh the user list
         setIsModalOpen(false);
-    }, [fetchUsers]);
+        refreshData(); // Explicitly refresh data after save
+    }, [refreshData]);
 
     // Handle loja filter change
     const handleLojaFilterChange = useCallback((e) => {
@@ -212,9 +216,9 @@ export default function UserList() {
         }
     }), [isAdmin, capacidadesArray]);
 
-    // Define columns - IMPORTANT: Remove status and actions columns since they'll be added by DataTable
+    // Define columns - memoized for performance
     const columns = useMemo(() => {
-        if (!users || !users.length) return [];
+        if (!users?.length) return [];
 
         return [
             {
@@ -239,7 +243,6 @@ export default function UserList() {
                 accessor: 'email',
                 className: 'min-w-[200px]'
             },
-            // Use the buildStoreFunctionColumn with debugging
             buildStoreColumn('Lojas', {
                 maxItems: 2,
                 showDefault: true,
@@ -382,3 +385,4 @@ export default function UserList() {
         </div>
     );
 }
+

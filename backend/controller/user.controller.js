@@ -21,6 +21,120 @@ import { capacidades } from '../../frontend/src/utils/capacidades.js';
  * @returns {Promise<Object>} - The updated user object.
  */
 
+export const createUser = async (req, res, next) => {
+    const {
+        fullName,
+        username,
+        email,
+        password,
+        capacidades,
+        ativo = true,
+        config,
+        display_name,
+        loja_padrao_id,
+        colaboradores
+    } = req.body;
+    
+    let { profile_img } = req.body;
+
+    try {
+        // Validate required fields
+        if (!username || !email || !password) {
+            return res.status(400).json({ error: "Username, email, and password are required" });
+        }
+
+        // Validate password length
+        if (password.length < 6) {
+            return res.status(400).json({ error: "Password must be at least 6 characters long" });
+        }
+
+        // Check if user with email already exists
+        const existingUser = await prisma.user.findUnique({
+            where: {
+                email: email
+            }
+        });
+
+        if (existingUser) {
+            return res.status(400).json({ error: "User with this email already exists" });
+        }
+
+        // Validate store assignments
+        if (!colaboradores || !Array.isArray(colaboradores) || colaboradores.length === 0) {
+            return res.status(400).json({ error: "User must be assigned to at least one store" });
+        }
+
+        // Validate default store
+        if (loja_padrao_id) {
+            const storeExists = colaboradores.some(col => col.loja_id === loja_padrao_id);
+            if (!storeExists) {
+                return res.status(400).json({ error: "Default store must be one of the assigned stores" });
+            }
+        } else if (colaboradores.length > 0) {
+            // If no default store is specified, use the first one
+            loja_padrao_id = colaboradores[0].loja_id;
+        }
+
+        // Hash password using the same approach as in the existing code
+        const salt = await bcrypt.genSalt(10);
+        const hashedPassword = await bcrypt.hash(password, salt);
+
+        // Prepare capacidades connections
+        let capacidadesConnect = [];
+        if (capacidades && Array.isArray(capacidades) && capacidades.length > 0) {
+            capacidadesConnect = capacidades.map(id => ({ id }));
+        }
+
+        // Start a transaction to handle both user creation and LojaFuncionario creation
+        const result = await prisma.$transaction(async (prisma) => {
+            // 1. Create the user record
+            const newUser = await prisma.user.create({
+                data: {
+                    fullName: fullName || "",
+                    username,
+                    display_name: display_name || username,
+                    email,
+                    password: hashedPassword,
+                    profile_img: profile_img || "",
+                    config: config || {},
+                    ativo: ativo === undefined ? true : ativo,
+                    loja_padrao_id,
+                    capacidades: capacidades && capacidades.length > 0 ? {
+                        connect: capacidadesConnect
+                    } : undefined
+                },
+                include: objectIncludesUser,
+            });
+
+            // 2. Create LojaFuncionario relationships
+            if (colaboradores && Array.isArray(colaboradores)) {
+                for (const colaborador of colaboradores) {
+                    const { loja_id, funcao_id } = colaborador;
+                    
+                    if (!loja_id || !funcao_id) {
+                        continue; // Skip invalid entries
+                    }
+                    
+                    await prisma.lojaFuncionario.create({
+                        data: {
+                            user_id: newUser.id,
+                            loja_id,
+                            funcao_id
+                        }
+                    });
+                }
+            }
+
+            return newUser;
+        });
+
+        return res.status(201).json(result);
+    } catch (error) {
+        next(error);
+    }
+};
+
+
 export const registerUser = async (req, res, next) => {
     try {
         
