@@ -13,7 +13,7 @@ import { toast } from 'react-toastify';
 
 
 
-const LoginPage = () => {
+export const LoginPage = () => {
     const navigate = useNavigate();
     const [isLogin, setIsLogin] = useState(true);
     const [isLoading, setIsLoading] = useState(false);
@@ -211,4 +211,4 @@ const LoginPage = () => {
     );
 };
 
-export default LoginPage;
+//export default LoginPage;

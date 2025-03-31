@@ -157,7 +157,7 @@ export const getAllRegistroCaixa = async (req, res, next) => {
             }
         });
         if(registroCaixa.length === 0){
-            return res.status(200).json(['Nenhum registro de caixa']);
+            return res.status(200).json([]);
         }
         return res.status(200).json(registroCaixa);
         

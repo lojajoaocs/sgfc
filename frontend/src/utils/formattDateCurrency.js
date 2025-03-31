@@ -1,189 +1,413 @@
-import { format } from "date-fns";
+import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-// Format date from Date object to display format (dd-MM-yyyy)
-export const formatDateForDisplay = (date) => {
-  if (!date) return '';
+
+// Currency formatting functions
+export const formatCurrency = (value) => {
+  // Handle null, undefined, NaN, and non-numeric strings
+  if (value === null || value === undefined) return 'R$ 0,00';
+  
+  // If it's a string, try to parse it
+  if (typeof value === 'string') {
+    // Remove currency symbols and non-numeric characters except for comma and dot
+    const cleanValue = value.replace(/[^\d,.]/g, '')
+                            .replace(/\./g, '')  // Remove dots (thousand separators)
+                            .replace(',', '.');  // Replace comma with dot for decimal
+    
+    // Parse the cleaned string
+    value = parseFloat(cleanValue);
+  }
+  
+  // If parsing failed or value is not a number, return zero
+  if (isNaN(value)) return 'R$ 0,00';
+  
+  // Format the valid number
+  return new Intl.NumberFormat('pt-BR', {
+    style: 'currency',
+    currency: 'BRL',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  }).format(value);
+};
+
+export const parseCurrencyForBackend = (currencyString) => {
+  if (!currencyString) return 0;
+  
   try {
-    if (typeof date === 'string') {
-      // If it's already in the right format, return it
-      if (/^\d{2}-\d{2}-\d{4}$/.test(date)) {
-        return date;
-      }
-      // Otherwise, parse it as a Date
-      date = new Date(date);
-    }
+    // If it's already a number, return it
+    if (typeof currencyString === 'number') return currencyString;
+    
+    // Remove currency symbol, thousands separators, and convert decimal comma to dot
+    const numericString = currencyString
+      .replace(/[^\d,.-]/g, '') // Remove all non-numeric characters except comma, dot, and minus
+      .replace(/\./g, '')       // Remove thousands separators (dots)
+      .replace(',', '.');       // Convert decimal comma to dot
+    
+    // Parse as float
+    const value = parseFloat(numericString);
+    
+    // Return 0 if parsing failed
+    return isNaN(value) ? 0 : value;
+  } catch (e) {
+    console.error("Error parsing currency for backend:", e, currencyString);
+    return 0;
+  }
+};
+export const formatCurrencyForDisplay = (value) => {
+  return value.toLocaleString('pt-BR', {
+    style: 'currency',
+    currency: 'BRL',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
+};
 
-    // Format as dd-MM-yyyy
-    const day = String(date.getDate()).padStart(2, '0');
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const year = date.getFullYear();
+export const formatCurrencyInput = (value) => {
+  if (!value) return '';
+  
+  // Convert to string if it's a number
+  const stringValue = typeof value === 'number' ? value.toString() : value;
+  
+  // Remove non-numeric characters
+  const numericValue = stringValue.replace(/\D/g, '');
+  
+  // Convert to cents (divide by 100)
+  const cents = parseInt(numericValue, 10) / 100;
+  
+  // Format with thousands separators and decimal comma
+  return cents.toLocaleString('pt-BR', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
+};
 
-    return `${day}-${month}-${year}`;
+// Original date formatting functions - KEEPING FOR BACKWARD COMPATIBILITY
+export const formatDate = (dateString) => {
+  if (!dateString) return '';
+  
+  try {
+    const date = new Date(dateString);
+    return format(date, 'dd/MM/yyyy', { locale: ptBR });
   } catch (error) {
-    console.error('Error formatting date for display:', error);
+    console.error('Error formatting date:', error);
     return '';
   }
 };
 
-// Format date from display format (dd-MM-yyyy) to backend format (yyyy-MM-dd)
-export const formatDateForBackend = (dateString) => {
-  if (!dateString) return null;
-  try {
-    // If it's already in yyyy-MM-dd format, return it
-    if (/^\d{4}-\d{2}-\d{2}$/.test(dateString)) {
-      return dateString;
-    }
+// ENHANCED DATE FORMATTING FUNCTIONS
 
-    // Parse from dd-MM-yyyy to Date object
-    const parts = dateString.split('-');
-    if (parts.length === 3) {
-      // Convert to yyyy-MM-dd
-      return `${parts[2]}-${parts[1]}-${parts[0]}`;
+/**
+ * Safely formats a date value to display format (DD-MM-YYYY)
+ * Handles various input formats including ISO strings, Date objects, and existing formatted strings
+ * Enhanced version with better error handling and timezone management
+ */
+export const formatDateForDisplay = (dateValue) => {
+  if (!dateValue) return '';
+  
+  try {
+    // If it's already in DD-MM-YYYY format
+    if (typeof dateValue === 'string' && /^\d{2}-\d{2}-\d{4}$/.test(dateValue)) {
+      return dateValue;
     }
-    return dateString;
-  } catch (error) {
-    console.error('Error formatting date for backend:', error);
+    
+    // Handle ISO string or date object
+    let date;
+    if (dateValue instanceof Date) {
+      date = dateValue;
+    } else if (typeof dateValue === 'string') {
+      // For ISO strings, create a new date with fixed time to avoid timezone issues
+      date = new Date(dateValue.split('T')[0] + 'T12:00:00');
+    } else {
+      return '';
+    }
+    
+    // Format as DD-MM-YYYY
+    if (!isNaN(date.getTime())) {
+      const day = String(date.getDate()).padStart(2, '0');
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      const year = date.getFullYear();
+      return `${day}-${month}-${year}`;
+    }
+    
+    return '';
+  } catch (e) {
+    console.error("Error formatting date for display:", e, dateValue);
+    return '';
+  }
+};
+
+/**
+ * Safely formats a date value to HTML input format (YYYY-MM-DD)
+ * Handles various input formats including display format, ISO strings, and Date objects
+ * Enhanced version with better error handling and timezone management
+ */
+export const formatDateForDateInput = (dateValue) => {
+  if (!dateValue) return '';
+  
+  try {
+    // If it's already in YYYY-MM-DD format
+    if (typeof dateValue === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateValue)) {
+      return dateValue;
+    }
+    
+    // If it's in DD-MM-YYYY format
+    if (typeof dateValue === 'string' && /^\d{2}-\d{2}-\d{4}$/.test(dateValue)) {
+      const [day, month, year] = dateValue.split('-');
+      return `${year}-${month}-${day}`;
+    }
+    
+    // Handle ISO string or date object
+    let date;
+    if (dateValue instanceof Date) {
+      date = dateValue;
+    } else if (typeof dateValue === 'string') {
+      // For ISO strings, create a new date with fixed time
+      date = new Date(dateValue.split('T')[0] + 'T12:00:00');
+    } else {
+      return '';
+    }
+    
+    // Format as YYYY-MM-DD for input
+    if (!isNaN(date.getTime())) {
+      return date.toISOString().split('T')[0];
+    }
+    
+    return '';
+  } catch (e) {
+    console.error("Error formatting date for input:", e, dateValue);
+    return '';
+  }
+};
+
+/**
+ * Safely formats a date value to backend format (YYYY-MM-DD)
+ * Handles various input formats and ensures consistent output
+ * Enhanced version with better error handling and timezone management
+ */
+export const formatDateForBackend = (dateValue) => {
+  if (!dateValue) return null;
+  
+  try {
+    // If it's already in YYYY-MM-DD format
+    if (typeof dateValue === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateValue)) {
+      return dateValue;
+    }
+    
+    // If it's in DD-MM-YYYY format
+    if (typeof dateValue === 'string' && /^\d{2}-\d{2}-\d{4}$/.test(dateValue)) {
+      const [day, month, year] = dateValue.split('-');
+      return `${year}-${month}-${day}`;
+    }
+    
+    // Handle ISO string or date object
+    let date;
+    if (dateValue instanceof Date) {
+      date = dateValue;
+    } else if (typeof dateValue === 'string') {
+      // For ISO strings, create a new date with fixed time
+      date = new Date(dateValue.split('T')[0] + 'T12:00:00');
+    } else {
+      return null;
+    }
+    
+    // Format as YYYY-MM-DD for backend
+    if (!isNaN(date.getTime())) {
+      return date.toISOString().split('T')[0];
+    }
+    
+    return null;
+  } catch (e) {
+    console.error("Error formatting date for backend:", e, dateValue);
     return null;
   }
 };
 
-// Format currency for display (R$ 1.234,56)
-export const formatCurrencyForDisplay = (value, includeCurrencySymbol = true) => {
-  if (value === null || value === undefined || value === '') return '';
+// Additional safe date functions that can be used for specific cases
 
+/**
+ * Safely formats a date value to display format with slashes (DD/MM/YYYY)
+ * Useful for display in tables and reports
+ */
+export const formatDateWithSlashes = (dateValue) => {
+  if (!dateValue) return '';
+  
   try {
-    // Ensure value is a number
-    const numValue = typeof value === 'string' ? parseCurrencyForBackend(value) : value;
-
-    return new Intl.NumberFormat('pt-BR', {
-      style: includeCurrencySymbol ? 'currency' : 'decimal',
-      currency: includeCurrencySymbol ? 'BRL' : undefined,
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2
-    }).format(numValue);
-  } catch (error) {
-    console.error('Error formatting currency:', error);
+    // First get the standard format
+    const formattedDate = formatDateForDisplay(dateValue);
+    if (!formattedDate) return '';
+    
+    // Replace hyphens with slashes
+    return formattedDate.replace(/-/g, '/');
+  } catch (e) {
+    console.error("Error formatting date with slashes:", e, dateValue);
     return '';
   }
 };
 
-/* export const formatCurrencyForDisplay = (value) => {
-  if (value === null || value === undefined || value === '') return '';
-
+/**
+ * Parses a date string in any common format and returns a Date object
+ * Useful for date calculations and comparisons
+ */
+export const parseDateSafely = (dateValue) => {
+  if (!dateValue) return null;
+  
   try {
-    // Ensure value is a number
-    const numValue = typeof value === 'string' ? parseCurrencyForBackend(value) : value;
-
-    return new Intl.NumberFormat('pt-BR', {
-      style: 'currency',
-      currency: 'BRL',
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2
-    }).format(numValue);
-  } catch (error) {
-    console.error('Error formatting currency:', error);
-    return '';
-  }
-}; */
-
-// Parse currency string to number for backend
-export const parseCurrencyForBackend = (value) => {
-  if (!value) return 0;
-
-  try {
-    // Remove all non-numeric characters except comma and dot
-    const numericString = value.toString()
-      .replace(/[^\d,.]/g, '')     // Remove all non-numeric characters except comma and dot
-      .replace(/\./g, '')          // Remove dots (thousand separators)
-      .replace(',', '.');          // Replace comma with dot for decimal
-
-    return parseFloat(numericString) || 0;
-  } catch (error) {
-    console.error('Error parsing currency:', error);
-    return 0;
-  }
-};
-
-export const formatCurrency = (value) => {
-  // Check if value is already a string (pre-formatted)
-  if (typeof value === 'string') {
-    // If it's a string but doesn't include R$, add it
-    if (!value.includes('R$')) {
-      return `R$ ${value}`;
+    // If it's already a Date object
+    if (dateValue instanceof Date) {
+      return !isNaN(dateValue.getTime()) ? dateValue : null;
     }
-    return value; // Already has R$
+    
+    // If it's in DD-MM-YYYY format
+    if (typeof dateValue === 'string' && /^\d{2}-\d{2}-\d{4}$/.test(dateValue)) {
+      const [day, month, year] = dateValue.split('-');
+      const date = new Date(`${year}-${month}-${day}T12:00:00`);
+      return !isNaN(date.getTime()) ? date : null;
+    }
+    
+    // If it's in YYYY-MM-DD format
+    if (typeof dateValue === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateValue)) {
+      const date = new Date(`${dateValue}T12:00:00`);
+      return !isNaN(date.getTime()) ? date : null;
+    }
+    
+    // If it's an ISO string or other format
+    const date = new Date(dateValue);
+    return !isNaN(date.getTime()) ? date : null;
+  } catch (e) {
+    console.error("Error parsing date:", e, dateValue);
+    return null;
   }
-
-  // If it's a number, format it with Intl.NumberFormat
-  return new Intl.NumberFormat('pt-BR', {
-    style: 'currency',
-    currency: 'BRL'
-  }).format(value);
 };
 
-export const formatDate = (dateString) => {
-  if (!dateString) return '';
-  return format(new Date(dateString), 'dd/MM/yyyy', { locale: ptBR });
+/**
+ * Checks if a date is valid in any common format
+ * Useful for validation
+ */
+export const isValidDate = (dateValue) => {
+  return parseDateSafely(dateValue) !== null;
 };
 
-export const formatDateForDateInput = (dateString) => {
-  if (!dateString) return '';
+// Add these robust date handling functions to formattDateCurrency.js
 
-  // Check if the date is in dd-MM-yyyy format
-  const ddMMyyyyPattern = /^(\d{2})-(\d{2})-(\d{4})$/;
-  const match = dateString.match(ddMMyyyyPattern);
-
-  if (match) {
-    // Convert from dd-MM-yyyy to yyyy-MM-dd
-    return `${match[3]}-${match[2]}-${match[1]}`;
-  }
-
-  // If it's already in yyyy-MM-dd format or another format, try to parse it
+/**
+ * Safely formats a date value to display format (DD-MM-YYYY)
+ * Handles various input formats including ISO strings, Date objects, and existing formatted strings
+ */
+export const safeFormatDateForDisplay = (dateValue) => {
+  if (!dateValue) return '';
+  
   try {
-    const date = new Date(dateString);
+    // If it's already in DD-MM-YYYY format
+    if (typeof dateValue === 'string' && /^\d{2}-\d{2}-\d{4}$/.test(dateValue)) {
+      return dateValue;
+    }
+    
+    // Handle ISO string or date object
+    let date;
+    if (dateValue instanceof Date) {
+      date = dateValue;
+    } else if (typeof dateValue === 'string') {
+      // For ISO strings, create a new date with fixed time to avoid timezone issues
+      date = new Date(dateValue.split('T')[0] + 'T12:00:00');
+    } else {
+      return '';
+    }
+    
+    // Format as DD-MM-YYYY
+    if (!isNaN(date.getTime())) {
+      const day = String(date.getDate()).padStart(2, '0');
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      const year = date.getFullYear();
+      return `${day}-${month}-${year}`;
+    }
+    
+    return '';
+  } catch (e) {
+    console.error("Error formatting date for display:", e, dateValue);
+    return '';
+  }
+};
+
+/**
+ * Safely formats a date value to HTML input format (YYYY-MM-DD)
+ * Handles various input formats including display format, ISO strings, and Date objects
+ */
+export const safeFormatDateForInput = (dateValue) => {
+  if (!dateValue) return '';
+  
+  try {
+    // If it's already in YYYY-MM-DD format
+    if (typeof dateValue === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateValue)) {
+      return dateValue;
+    }
+    
+    // If it's in DD-MM-YYYY format
+    if (typeof dateValue === 'string' && /^\d{2}-\d{2}-\d{4}$/.test(dateValue)) {
+      const [day, month, year] = dateValue.split('-');
+      return `${year}-${month}-${day}`;
+    }
+    
+    // Handle ISO string or date object
+    let date;
+    if (dateValue instanceof Date) {
+      date = dateValue;
+    } else if (typeof dateValue === 'string') {
+      // For ISO strings, create a new date with fixed time
+      date = new Date(dateValue.split('T')[0] + 'T12:00:00');
+    } else {
+      return '';
+    }
+    
+    // Format as YYYY-MM-DD for input
     if (!isNaN(date.getTime())) {
       return date.toISOString().split('T')[0];
     }
-  } catch (error) {
-    console.error('Error parsing date:', error);
+    
+    return '';
+  } catch (e) {
+    console.error("Error formatting date for input:", e, dateValue);
+    return '';
   }
-
-  return '';
 };
 
-// Add to utils/formattDataCurrency.js
-export const handleCurrencyInput = (value) => {
-  if (value === '') return { displayValue: '', numericValue: 0 };
-
-  if (/^[0-9.,R$\s]*$/.test(value)) {
-    const numericValue = parseCurrencyForBackend(value);
-    const displayValue = formatCurrencyForDisplay(numericValue);
-    return { displayValue, numericValue };
+/**
+ * Safely formats a date value to backend format (YYYY-MM-DD)
+ * Handles various input formats and ensures consistent output
+ */
+export const safeFormatDateForBackend = (dateValue) => {
+  if (!dateValue) return null;
+  
+  try {
+    // If it's already in YYYY-MM-DD format
+    if (typeof dateValue === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateValue)) {
+      return dateValue;
+    }
+    
+    // If it's in DD-MM-YYYY format
+    if (typeof dateValue === 'string' && /^\d{2}-\d{2}-\d{4}$/.test(dateValue)) {
+      const [day, month, year] = dateValue.split('-');
+      return `${year}-${month}-${day}`;
+    }
+    
+    // Handle ISO string or date object
+    let date;
+    if (dateValue instanceof Date) {
+      date = dateValue;
+    } else if (typeof dateValue === 'string') {
+      // For ISO strings, create a new date with fixed time
+      date = new Date(dateValue.split('T')[0] + 'T12:00:00');
+    } else {
+      return null;
+    }
+    
+    // Format as YYYY-MM-DD for backend
+    if (!isNaN(date.getTime())) {
+      return date.toISOString().split('T')[0];
+    }
+    
+    return null;
+  } catch (e) {
+    console.error("Error formatting date for backend:", e, dateValue);
+    return null;
   }
-
-  return null; // Invalid input
 };
 
-// Format currency as the user types - Brazilian format with thousands separators
-export const formatCurrencyInput = (value) => {
-  // Remove all non-numeric characters
-  const numericValue = value.replace(/[^\d]/g, '');
-
-  if (!numericValue) {
-      return '';
-  }
-
-  // Convert to a number (in cents)
-  const cents = parseInt(numericValue, 10);
-
-  if (isNaN(cents) || cents === 0) {
-      return '';
-  }
-
-  // Format as BRL currency (with comma as decimal separator and dot as thousands separator)
-  const reais = cents / 100;
-  return reais.toLocaleString('pt-BR', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2
-  });
-};

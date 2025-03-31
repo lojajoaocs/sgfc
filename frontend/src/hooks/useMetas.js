@@ -1,37 +1,165 @@
-import { useState, useCallback, useEffect, useMemo } from 'react';
+import { useState, useMemo } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import { errorToastObject } from '../utils/toastObject';
 import { instance } from '../services/axios';
 
+// API functions
+const fetchMetas = async () => {
+  try {
+    const response = await instance.get('meta/all');
+    return response.data;
+  } catch (error) {
+    console.error('Error fetching metas:', error);
+    throw error;
+  }
+};
+
+const fetchMetaById = async (id) => {
+  try {
+    const response = await instance.post('meta/get-by-id/id', { id });
+    return response.data;
+  } catch (error) {
+    console.error(`Error fetching meta with id ${id}:`, error);
+    throw error;
+  }
+};
+
+const createMeta = async (data) => {
+  try {
+    const response = await instance.post('meta/create', data);
+    return response.data;
+  } catch (error) {
+    console.error('Error creating meta:', error);
+    throw error;
+  }
+};
+
+const updateMeta = async (data) => {
+  try {
+    const response = await instance.put('meta/update/id', data);
+    return response.data;
+  } catch (error) {
+    console.error('Error updating meta:', error);
+    throw error;
+  }
+};
+
+const updateMetaStatus = async ({ id, ativo }) => {
+  try {
+    const response = await instance.put('meta/update/id', { id, ativo });
+    return response.data;
+  } catch (error) {
+    console.error('Error updating meta status:', error);
+    throw error;
+  }
+};
+
+const deleteMeta = async (id) => {
+  try {
+    const response = await instance.delete('meta/delete/id', { data: { id } });
+    return response.data;
+  } catch (error) {
+    console.error('Error deleting meta:', error);
+    throw error;
+  }
+};
+
 export const useMetas = () => {
-  const [metas, setMetas] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const queryClient = useQueryClient();
   const [searchField, setSearchField] = useState('nome');
   const [searchQuery, setSearchQuery] = useState('');
   const [showActive, setShowActive] = useState(false);
   const [selectedLoja, setSelectedLoja] = useState('');
 
-  const fetchMetas = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      const response = await instance.get('meta/all');
-      setMetas(response.data);
-    } catch (error) {
+  // Query to fetch all metas
+  const {
+    data: metas = [],
+    isLoading,
+    error,
+    refetch: refetchMetas,
+  } = useQuery({
+    queryKey: ['metas'],
+    queryFn: fetchMetas,
+    staleTime: 5 * 60 * 1000, // 5 minutes
+    onError: (error) => {
       console.error('Failed to fetch metas:', error);
       toast.error('Falha ao carregar metas', errorToastObject);
-    } finally {
-      setIsLoading(false);
     }
-  }, []);
+  });
 
-  useEffect(() => {
-    fetchMetas();
-  }, [fetchMetas]);
+  // Custom hook for fetching a single meta
+  const useMetaById = (id) => {
+    return useQuery({
+      queryKey: ['meta', id],
+      queryFn: () => fetchMetaById(id),
+      enabled: !!id, // Only run if ID is provided
+      staleTime: 5 * 60 * 1000,
+      onError: (error) => {
+        console.error(`Failed to fetch meta with id ${id}:`, error);
+        toast.error('Falha ao carregar detalhes da meta', errorToastObject);
+      }
+    });
+  };
+
+  // Mutation to create a new meta
+  const createMutation = useMutation({
+    mutationFn: createMeta,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['metas'] });
+      toast.success('Meta criada com sucesso!');
+    },
+    onError: (error) => {
+      console.error('Error creating meta:', error);
+      toast.error(error.response?.data?.error || 'Erro ao criar meta', errorToastObject);
+    }
+  });
+
+  // Mutation to update an existing meta
+  const updateMutation = useMutation({
+    mutationFn: updateMeta,
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['metas'] });
+      queryClient.invalidateQueries({ queryKey: ['meta', data.id] });
+      toast.success('Meta atualizada com sucesso!');
+    },
+    onError: (error) => {
+      console.error('Error updating meta:', error);
+      toast.error(error.response?.data?.error || 'Erro ao atualizar meta', errorToastObject);
+    }
+  });
+
+  // Mutation to update meta status
+  const statusMutation = useMutation({
+    mutationFn: updateMetaStatus,
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['metas'] });
+      queryClient.invalidateQueries({ queryKey: ['meta', data.id] });
+      toast.success(`Meta ${data.ativo ? 'ativada' : 'desativada'} com sucesso!`);
+    },
+    onError: (error) => {
+      console.error('Error updating meta status:', error);
+      toast.error(error.response?.data?.error || 'Erro ao atualizar status da meta', errorToastObject);
+    }
+  });
+
+  // Mutation to delete a meta
+  const deleteMutation = useMutation({
+    mutationFn: deleteMeta,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['metas'] });
+      toast.success('Meta excluída com sucesso!');
+    },
+    onError: (error) => {
+      console.error('Error deleting meta:', error);
+      toast.error(error.response?.data?.error || 'Erro ao excluir meta', errorToastObject);
+    }
+  });
 
   // Use useMemo for filtering
   const filteredMetas = useMemo(() => {
     let filtered = metas;
-   
+    
     if (searchQuery) {
       filtered = metas.filter(meta => {
         if (searchField === 'valor') {
@@ -43,86 +171,63 @@ export const useMetas = () => {
         }
       });
     }
-   
+    
     if (showActive) {
       filtered = filtered.filter(meta => meta.ativo);
     }
-   
+    
     if (selectedLoja) {
       filtered = filtered.filter(meta => meta.loja_id === selectedLoja);
     }
-   
+    
     return filtered;
   }, [metas, searchQuery, searchField, showActive, selectedLoja]);
 
-  // Optimized to update local state directly
-  const updateMetaStatus = useCallback(async (id, currentActiveStatus, hasPermission) => {
-    if (!hasPermission) {
-      toast.warning('Você não tem permissão para alterar o status');
-      return false;
-    }
-   
-    try {
-      await instance.put('meta/update/id', {
-        id,
-        ativo: !currentActiveStatus
-      });
-      
-      // Update local state directly instead of refetching
-      setMetas(prevMetas => 
-        prevMetas.map(meta => 
-          meta.id === id ? { ...meta, ativo: !currentActiveStatus } : meta
-        )
-      );
-      
-      toast.success('Status atualizado com sucesso');
-      return true;
-    } catch (error) {
-      console.error('Failed to update status:', error);
-      toast.error('Falha ao atualizar status');
-      return false;
-    }
-  }, []); // No dependency on fetchMetas anymore
-
-  // Optimized to update local state directly
-  const deleteMeta = useCallback(async (id, hasPermission) => {
-    if (!hasPermission) {
-      toast.warning('Você não tem permissão para excluir metas');
-      return false;
-    }
-   
-    try {
-      await instance.delete('meta/delete/id', { data: { id } });
-      
-      // Update local state directly
-      setMetas(prevMetas => 
-        prevMetas.filter(meta => meta.id !== id)
-      );
-      
-      toast.success('Meta excluída com sucesso');
-      return true;
-    } catch (error) {
-      console.error('Failed to delete meta:', error);
-      toast.error('Falha ao excluir meta');
-      return false;
-    }
-  }, []); // No dependency on fetchMetas anymore
+  // Function to get a meta by ID from the cached metas
+  const getMetaById = (id) => {
+    return metas.find(meta => meta.id === id) || null;
+  };
 
   return {
+    // Data
     metas,
-    setMetas, // Expose setMetas for direct state updates if needed
     filteredMetas,
-    isLoading,
+    
+    // Filters
     searchField,
     searchQuery,
     showActive,
     selectedLoja,
-    fetchMetas,
-    updateMetaStatus,
-    deleteMeta,
     setSearchField,
     setSearchQuery,
     setShowActive,
-    setSelectedLoja
+    setSelectedLoja,
+    
+    // Status
+    isLoading,
+    error,
+    isCreating: createMutation.isPending,
+    isUpdating: updateMutation.isPending,
+    isUpdatingStatus: statusMutation.isPending,
+    isDeleting: deleteMutation.isPending,
+    
+    // Actions
+    refetchMetas,
+    getMetaById,
+    useMetaById,
+    createMeta: createMutation.mutateAsync,
+    updateMeta: updateMutation.mutateAsync,
+    updateMetaStatus: statusMutation.mutateAsync,
+    deleteMeta: deleteMutation.mutateAsync
   };
+};
+
+// Export standalone service for components that don't use hooks
+export const metaService = {
+  getAllMetas: fetchMetas,
+  getMetaById: fetchMetaById,
+  createMeta,
+  updateMeta,
+  updateMetaStatus,
+  deleteMeta
 };

@@ -23,13 +23,13 @@ export const getCategoriaDespesa = async (req, res, next) => {
 
 export const createCategoriaDespesa = async (req, res, next) => {
     try {
-        const {nome,tipoDespesa} = req.body;
+        const {nome,tipo_despesa_id} = req.body;
         const newRegister = await prisma.categoria_Despesa.create({
             data: {
                 nome: nome,
                 tipoDespesa: {
                     connect: {
-                        id: tipoDespesa
+                        id: tipo_despesa_id
                     }
                 }
             }
@@ -60,12 +60,12 @@ export const deleteCategoriaDespesa = async (req, res, next) => {
 };
 
 export const updateCategoriaDespesa = async (req, res, next) => {
-    const { nome, ativo, tipoDespesa } = req.body;
+    const { nome, ativo, tipo_despesa_id } = req.body;
     const { id } = req.body;
     let tipoDespesaUpdate ={}
 
-    if(tipoDespesa){
-        tipoDespesaUpdate.connect = {id: tipoDespesa}
+    if(tipo_despesa_id){
+        tipoDespesaUpdate.connect = {id: tipo_despesa_id}
     }
 
     try {

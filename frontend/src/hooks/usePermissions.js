@@ -7,27 +7,31 @@ export const usePermissions = () => {
   const [permissionState, setPermissionState] = useState({
     isAdmin: false,
     capacidadesArray: [],
-    isLoading: true
+    isLoading: true,
+    user: null
   });
 
   const checkAdminStatus = useCallback(async () => {
     try {
       const response = await userService.checkIsAdmin();
       const isAdmin = response.data?.isAdmin || false;
+      const user = response.data?.user || null;
       const userCapacidades = response.data?.user?.capacidades || [];
       const capacidadesArray = capacidades(userCapacidades);
       
       setPermissionState({
         isAdmin,
         capacidadesArray,
-        isLoading: false
+        isLoading: false,
+        user
       });
     } catch (error) {
       console.error('Failed to check admin status:', error);
       setPermissionState({
         isAdmin: false,
         capacidadesArray: [],
-        isLoading: false
+        isLoading: false,
+        user: null
       });
     }
   }, []);

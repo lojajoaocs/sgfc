@@ -1,27 +1,17 @@
-// Import statements are good, but could be grouped by type
-// UI components
-import React, { useState, useEffect } from 'react';
-import { FaTimes, FaSave } from 'react-icons/fa';
-import Loading from '../Loading';
-import ConfirmationModal from './ConfirmationModal';
-
-// Services and utilities
-import { instance } from '../../services/axios';
+import React, { useState, useEffect, useCallback } from 'react';
 import { toast } from 'react-toastify';
+import { FaTimes, FaSave } from 'react-icons/fa';
+import { instance } from '../../services/axios';
+import ConfirmationModal from './ConfirmationModal';
+import Loading from '../Loading';
+import { formatCurrencyInput, formatDateForBackend, formatDateForDisplay, formatDateForDateInput } from '../../utils/formattDateCurrency';
 import { errorToastObject } from '../../utils/toastObject';
-import { 
-  formatCurrencyInput, 
-  formatDateForBackend, 
-  formatDateForDateInput, 
-  formatDateForDisplay 
-} from '../../utils/formattDateCurrency';
-
 
 export default function MetaModal({ isOpen, onClose, metaId, onSave, lojas }) {
-   
     const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
 
-    const initialFormState = {
+    // Use a function to get initial state
+    const getInitialFormState = () => ({
         id: '',
         nome: '',
         descricao: '',
@@ -30,25 +20,16 @@ export default function MetaModal({ isOpen, onClose, metaId, onSave, lojas }) {
         data_final: formatDateForDisplay(new Date()),
         ativo: true,
         loja_id: ''
-    };
+    });
 
-    const [formData, setFormData] = useState(initialFormState);
+    const [formData, setFormData] = useState(getInitialFormState);
     const [isLoading, setIsLoading] = useState(false);
     const [errors, setErrors] = useState({});
     const [displayValue, setDisplayValue] = useState('');
     const [originalData, setOriginalData] = useState(null);
 
-    useEffect(() => {
-        if (isOpen && metaId) {
-            fetchMetaDetails();
-        } else if (isOpen) {
-            setFormData(initialFormState);
-            setOriginalData(initialFormState);
-            setDisplayValue('0,00');
-        }
-    }, [isOpen, metaId]);
-
-    const fetchMetaDetails = async () => {
+    // Fetch meta details with useCallback
+    const fetchMetaDetails = useCallback(async () => {
         setIsLoading(true);
         try {
             const response = await instance.post('meta/get-by-id/id', { id: metaId });
@@ -103,8 +84,20 @@ export default function MetaModal({ isOpen, onClose, metaId, onSave, lojas }) {
         } finally {
             setIsLoading(false);
         }
-    };
-    const hasDataChanged = () => {
+    }, [metaId]);
+
+    useEffect(() => {
+        if (isOpen && metaId) {
+            fetchMetaDetails();
+        } else if (isOpen) {
+            const initialState = getInitialFormState();
+            setFormData(initialState);
+            setOriginalData(initialState);
+            setDisplayValue('0,00');
+        }
+    }, [isOpen, metaId, fetchMetaDetails]);
+
+    const hasDataChanged = useCallback(() => {
         if (!originalData) return true;
 
         // Check each field for changes
@@ -120,7 +113,7 @@ export default function MetaModal({ isOpen, onClose, metaId, onSave, lojas }) {
         if (Math.abs(formData.valor - originalData.valor) > epsilon) return true;
 
         return false;
-    };
+    }, [formData, originalData]);
 
     const handleChange = (e) => {
         const { name, value, type, checked } = e.target;
@@ -286,161 +279,163 @@ export default function MetaModal({ isOpen, onClose, metaId, onSave, lojas }) {
     if (!isOpen) return null;
 
     return (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-            <div className="bg-base-100 rounded-lg shadow-xl w-full max-w-3xl max-h-[90vh] overflow-y-auto">
-                <div className="p-6">
-                    <div className="flex justify-between items-center mb-6">
-                        <h3 className="text-xl font-bold">
-                            {metaId ? 'Editar Meta' : 'Nova Meta'}
-                        </h3>
-                        <button
-                            onClick={handleClose}
-                            className="btn btn-sm btn-circle btn-ghost"
-                        >
-                            <FaTimes />
-                        </button>
+        <dialog open={isOpen} className="modal modal-bottom sm:modal-middle">
+            <div className="modal-box max-w-3xl">
+                <div className="flex justify-between items-center mb-6">
+                    <h3 className="text-xl font-bold">
+                        {metaId ? 'Editar Meta' : 'Nova Meta'}
+                    </h3>
+                    <button
+                        onClick={handleClose}
+                        className="btn btn-sm btn-circle btn-ghost"
+                    >
+                        <FaTimes />
+                    </button>
+                </div>
 
-                    </div>
-
-                    {isLoading ? (
-                        <Loading />
-                    ) : (
-                        <form onSubmit={handleSubmit} className="space-y-4">
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                {/* Nome */}
-                                <div className="form-control">
-                                    <label className="label">
-                                        <span className="label-text">Nome*</span>
-                                    </label>
-                                    <input
-                                        type="text"
-                                        name="nome"
-                                        value={formData.nome}
-                                        onChange={handleChange}
-                                        className={`input input-bordered w-full ${errors.nome ? 'input-error' : ''}`}
-                                        placeholder="Nome da meta"
-                                    />
-                                    {errors.nome && <span className="text-error text-sm mt-1">{errors.nome}</span>}
-                                </div>
-
-                                {/* Loja */}
-                                <div className="form-control">
-                                    <label className="label">
-                                        <span className="label-text">Loja*</span>
-                                    </label>
-                                    <select
-                                        name="loja_id"
-                                        value={formData.loja_id}
-                                        onChange={handleChange}
-                                        className={`select select-bordered w-full ${errors.loja_id ? 'select-error' : ''}`}
-                                    >
-                                        <option value="">Selecione uma loja</option>
-                                        {Array.isArray(lojas) && lojas.map(loja => (
-                                            <option key={loja.id} value={loja.id}>{loja.nome}</option>
-                                        ))}
-                                    </select>
-                                    {errors.loja_id && <span className="text-error text-sm mt-1">{errors.loja_id}</span>}
-                                </div>
-
-                                {/* Valor */}
-                                <div className="form-control">
-                                    <label className="label">
-                                        <span className="label-text">Valor*</span>
-                                    </label>
-                                    <div className="relative">
-                                        <span className="absolute left-3 top-1/2 transform -translate-y-1/2">R$</span>
-                                        <input
-                                            type="text"
-                                            name="valor"
-                                            value={displayValue}
-                                            onChange={handleChange}
-                                            onBlur={handleCurrencyBlur}
-                                            className={`input input-bordered w-full pl-8 ${errors.valor ? 'input-error' : ''}`}
-                                        />
-                                    </div>
-                                    {errors.valor && <span className="text-error text-sm mt-1">{errors.valor}</span>}
-                                </div>
-
-                                {/* Status */}
-                                <div className="form-control">
-                                    <label className="label cursor-pointer justify-start gap-2">
-                                        <span className="label-text">Ativo</span>
-                                        <input
-                                            type="checkbox"
-                                            name="ativo"
-                                            checked={formData.ativo}
-                                            onChange={handleChange}
-                                            className="toggle toggle-primary"
-                                        />
-                                    </label>
-                                </div>
-
-                                {/* Data Inicial */}
-                                <div className="form-control">
-                                    <label className="label">
-                                        <span className="label-text">Data Inicial*</span>
-                                    </label>
-                                    <input
-                                        type="date"
-                                        name="data_inicial"
-                                        value={formatDateForDateInput(formData.data_inicial)}
-                                        onChange={handleChange}
-                                        className={`input input-bordered w-full ${errors.data_inicial ? 'input-error' : ''}`}
-                                    />
-                                    {errors.data_inicial && <span className="text-error text-sm mt-1">{errors.data_inicial}</span>}
-                                </div>
-
-                                {/* Data Final */}
-                                <div className="form-control">
-                                    <label className="label">
-                                        <span className="label-text">Data Final*</span>
-                                    </label>
-                                    <input
-                                        type="date"
-                                        name="data_final"
-                                        value={formatDateForDateInput(formData.data_final)}
-                                        onChange={handleChange}
-                                        className={`input input-bordered w-full ${errors.data_final ? 'input-error' : ''}`}
-                                    />
-                                    {errors.data_final && <span className="text-error text-sm mt-1">{errors.data_final}</span>}
-                                </div>
-                            </div>
-
-                            {/* Descrição */}
+                {isLoading ? (
+                    <Loading />
+                ) : (
+                    <form onSubmit={handleSubmit} className="space-y-4">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            {/* Nome */}
                             <div className="form-control">
                                 <label className="label">
-                                    <span className="label-text">Descrição</span>
+                                    <span className="label-text">Nome*</span>
                                 </label>
-                                <textarea
-                                    name="descricao"
-                                    value={formData.descricao || ''}
+                                <input
+                                    type="text"
+                                    name="nome"
+                                    value={formData.nome}
                                     onChange={handleChange}
-                                    className="textarea textarea-bordered h-24 w-full"
-                                    placeholder="Descrição da meta"
+                                    className={`input input-bordered w-full ${errors.nome ? 'input-error' : ''}`}
+                                    placeholder="Nome da meta"
                                 />
+                                {errors.nome && <span className="text-error text-sm mt-1">{errors.nome}</span>}
                             </div>
 
-                            <div className="flex justify-end gap-2 mt-6">
-                                <button
-                                    type="button"
-                                    onClick={handleClose}
-                                    className="btn btn-outline"
+                            {/* Loja */}
+                            <div className="form-control">
+                                <label className="label">
+                                    <span className="label-text">Loja*</span>
+                                </label>
+                                <select
+                                    name="loja_id"
+                                    value={formData.loja_id}
+                                    onChange={handleChange}
+                                    className={`select select-bordered w-full ${errors.loja_id ? 'select-error' : ''}`}
                                 >
-                                    Cancelar
-                                </button>
-                                <button
-                                    type="submit"
-                                    className="btn btn-primary"
-                                    disabled={isLoading}
-                                >
-                                    <FaSave className="mr-2" />
-                                    {isLoading ? 'Salvando...' : 'Salvar'}
-                                </button>
+                                    <option value="">Selecione uma loja</option>
+                                    {Array.isArray(lojas) && lojas.map(loja => (
+                                        <option key={loja.id} value={loja.id}>{loja.nome}</option>
+                                    ))}
+                                </select>
+                                {errors.loja_id && <span className="text-error text-sm mt-1">{errors.loja_id}</span>}
                             </div>
-                        </form>
-                    )}
-                </div>
+
+                            {/* Valor */}
+                            <div className="form-control">
+                                <label className="label">
+                                    <span className="label-text">Valor*</span>
+                                </label>
+                                <div className="relative">
+                                    <span className="absolute left-3 top-1/2 transform -translate-y-1/2">R$</span>
+                                    <input
+                                        type="text"
+                                        name="valor"
+                                        value={displayValue}
+                                        onChange={handleChange}
+                                        onBlur={handleCurrencyBlur}
+                                        className={`input input-bordered w-full pl-8 ${errors.valor ? 'input-error' : ''}`}
+                                    />
+                                </div>
+                                {errors.valor && <span className="text-error text-sm mt-1">{errors.valor}</span>}
+                            </div>
+
+                            {/* Status */}
+                            <div className="form-control">
+                                <label className="label cursor-pointer justify-start gap-2">
+                                    <span className="label-text">Ativo</span>
+                                    <input
+                                        type="checkbox"
+                                        name="ativo"
+                                        checked={formData.ativo}
+                                        onChange={handleChange}
+                                        className="toggle toggle-primary"
+                                    />
+                                </label>
+                            </div>
+
+                            {/* Data Inicial */}
+                            <div className="form-control">
+                                <label className="label">
+                                    <span className="label-text">Data Inicial*</span>
+                                </label>
+                                <input
+                                    type="date"
+                                    name="data_inicial"
+                                    value={formatDateForDateInput(formData.data_inicial)}
+                                    onChange={handleChange}
+                                    className={`input input-bordered w-full ${errors.data_inicial ? 'input-error' : ''}`}
+                                />
+                                {errors.data_inicial && <span className="text-error text-sm mt-1">{errors.data_inicial}</span>}
+                            </div>
+
+                            {/* Data Final */}
+                            <div className="form-control">
+                                <label className="label">
+                                    <span className="label-text">Data Final*</span>
+                                </label>
+                                <input
+                                    type="date"
+                                    name="data_final"
+                                    value={formatDateForDateInput(formData.data_final)}
+                                    onChange={handleChange}
+                                    className={`input input-bordered w-full ${errors.data_final ? 'input-error' : ''}`}
+                                />
+                                {errors.data_final && <span className="text-error text-sm mt-1">{errors.data_final}</span>}
+                            </div>
+                        </div>
+
+                        {/* Descrição */}
+                        <div className="form-control">
+                            <label className="label">
+                                <span className="label-text">Descrição</span>
+                            </label>
+                            <textarea
+                                name="descricao"
+                                value={formData.descricao || ''}
+                                onChange={handleChange}
+                                className="textarea textarea-bordered h-24 w-full"
+                                placeholder="Descrição da meta"
+                            />
+                        </div>
+
+                        <div className="flex justify-end gap-2 mt-6">
+                            <button
+                                type="button"
+                                onClick={handleClose}
+                                className="btn btn-outline"
+                            >
+                                Cancelar
+                            </button>
+                            <button
+                                type="submit"
+                                className="btn btn-primary"
+                                disabled={isLoading}
+                            >
+                                <FaSave className="mr-2" />
+                                {isLoading ? 'Salvando...' : 'Salvar'}
+                            </button>
+                        </div>
+                    </form>
+                )}
             </div>
+
+            <form method="dialog" className="modal-backdrop">
+                <button onClick={handleClose}>close</button>
+            </form>
+
             <ConfirmationModal
                 isOpen={isConfirmModalOpen}
                 onClose={handleCancelClose}
@@ -451,8 +446,7 @@ export default function MetaModal({ isOpen, onClose, metaId, onSave, lojas }) {
                 confirmText="Sair sem salvar"
                 confirmButtonClass="btn-warning"
             />
-
-        </div>
+        </dialog>
     );
 }
 

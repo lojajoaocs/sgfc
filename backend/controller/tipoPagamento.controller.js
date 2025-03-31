@@ -24,12 +24,12 @@ export const getTipoPagamento = async (req, res, next) => {
 
 export const createTipoPagamento = async (req, res, next) => {
     try {
-    const {descricao,tipoPagamento} = req.body;
+    const {descricao,tipo} = req.body;
    
     const newRegister = await prisma.tipo_Pagamento.create({
         data: {
             descricao: descricao,
-            tipo: tipoPagamento,
+            tipo: tipo,
         }
     });
     
@@ -58,8 +58,8 @@ export const deleteTipoPagamento = async (req, res, next) => {
 };
 
 export const updateTipoPagamento = async (req, res, next) => {
-    const { descricao, ativo, tipo} = req.body;
-    const {id} = req.body;
+    const { descricao, ativo, tipo, id} = req.body;
+    
     try {
         let tipoPagamento = await prisma.tipo_Pagamento.findUnique({
             where: {
@@ -79,7 +79,7 @@ export const updateTipoPagamento = async (req, res, next) => {
             data: {
                 descricao: descricao || tipoPagamento.descricao,
                 tipo: tipo || tipoPagamento.tipo,
-                ativo: ativo === undefined ? ativo : tipoPagamento.ativo,
+                ativo: ativo === undefined ? tipoPagamento.ativo : ativo,
             }
         });
         

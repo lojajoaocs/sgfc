@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo, useEffect } from 'react';
+import React, { useState, useCallback, useMemo } from 'react';
 import { FaPlus } from 'react-icons/fa';
 import DataTable from '../../components/common/DataTable';
 import Loading from '../../components/Loading';
@@ -9,17 +9,23 @@ import { useLojas } from '../../hooks/useLojas';
 import { usePermissions } from '../../hooks/usePermissions';
 import { buildCurrencyColumn, buildDateColumn } from '../../utils/columnBuilder.jsx';
 import { useDebounce } from '../../hooks/useDebounce';
-import { instance } from '../../services/axios';
 import { toast } from 'react-toastify';
 
 export default function MetaPage() {
     // Custom hooks for data and state management
     const {
         metas,
-        setMetas,
+        filteredMetas,
         isLoading,
-        fetchMetas
-        // Removed the unused deleteMeta import
+        searchQuery,
+        setSearchQuery,
+        showActive,
+        setShowActive,
+        selectedLoja,
+        setSelectedLoja,
+        updateMetaStatus,
+        deleteMeta,
+        refetchMetas
     } = useMetas();
 
     const { lojas } = useLojas();
@@ -32,47 +38,15 @@ export default function MetaPage() {
     const [metaToDelete, setMetaToDelete] = useState(null);
     const [metaNameToDelete, setMetaNameToDelete] = useState("");
 
-    // Filter states
-    const [filteredData, setFilteredData] = useState([]);
-    const [searchQuery, setSearchQuery] = useState('');
-    const [showOnlyActive, setShowOnlyActive] = useState(false);
-    const [selectedLoja, setSelectedLoja] = useState('');
-
     // Debounced search
     const debouncedSearch = useDebounce((query) => {
         setSearchQuery(query);
     }, 300);
 
-    // Apply filters when dependencies change
-    useEffect(() => {
-        if (!metas) return;
-
-        let result = [...metas];
-
-        // Filter by active status if checkbox is checked
-        if (showOnlyActive) {
-            result = result.filter(meta => meta.ativo);
-        }
-
-        // Filter by loja
-        if (selectedLoja) {
-            result = result.filter(meta => meta.loja_id === selectedLoja);
-        }
-
-        // Filter by name search query
-        if (searchQuery) {
-            result = result.filter(meta =>
-                meta.nome && meta.nome.toLowerCase().includes(searchQuery.toLowerCase())
-            );
-        }
-
-        setFilteredData(result);
-    }, [metas, searchQuery, showOnlyActive, selectedLoja]);
-
     // Enhanced checkPermission function that accepts specific capabilities
     const checkSpecificPermission = useCallback((requiredCapabilities = ['COD2']) => {
         if (isAdmin) return true; // Admin always has all permissions
-        
+
         // Check if user has any of the required capabilities
         return requiredCapabilities.some(cap => capacidadesArray.includes(cap));
     }, [isAdmin, capacidadesArray]);
@@ -86,24 +60,11 @@ export default function MetaPage() {
         }
 
         try {
-            await instance.put('meta/update/id', {
-                id,
-                ativo: !ativo
-            });
-
-            // Update local state directly instead of refetching
-            setMetas(prevMetas =>
-                prevMetas.map(meta =>
-                    meta.id === id ? { ...meta, ativo: !ativo } : meta
-                )
-            );
-
-            toast.success('Status atualizado com sucesso');
+            await updateMetaStatus({ id, ativo: !ativo });
         } catch (error) {
             console.error('Failed to update status:', error);
-            toast.error('Falha ao atualizar status');
         }
-    }, [checkSpecificPermission, setMetas]);
+    }, [checkSpecificPermission, updateMetaStatus]);
 
     // Optimized openDeleteModal with specific permission check
     const openDeleteModal = useCallback((id, nome) => {
@@ -127,22 +88,14 @@ export default function MetaPage() {
         }
 
         try {
-            await instance.delete('meta/delete/id', { data: { id: metaToDelete } });
-
-            // Update local state directly
-            setMetas(prevMetas =>
-                prevMetas.filter(meta => meta.id !== metaToDelete)
-            );
-
-            toast.success('Meta excluída com sucesso');
+            await deleteMeta(metaToDelete);
             setIsDeleteModalOpen(false);
             return true;
         } catch (error) {
             console.error('Failed to delete meta:', error);
-            toast.error('Falha ao excluir meta');
             return false;
         }
-    }, [metaToDelete, checkSpecificPermission, setMetas]);
+    }, [metaToDelete, checkSpecificPermission, deleteMeta]);
 
     // Row click handler with specific permission check
     const handleRowClick = useCallback((row) => {
@@ -151,7 +104,7 @@ export default function MetaPage() {
             toast.warning('Você não tem permissão para visualizar detalhes de metas');
             return;
         }
-        
+
         setSelectedMetaId(row.id);
         setIsModalOpen(true);
     }, [checkSpecificPermission]);
@@ -163,7 +116,7 @@ export default function MetaPage() {
             toast.warning('Você não tem permissão para criar metas');
             return;
         }
-        
+
         setSelectedMetaId(null);
         setIsModalOpen(true);
     }, [checkSpecificPermission]);
@@ -175,7 +128,7 @@ export default function MetaPage() {
             toast.warning('Você não tem permissão para editar metas');
             return;
         }
-        
+
         setSelectedMetaId(id);
         setIsModalOpen(true);
     }, [checkSpecificPermission]);
@@ -186,9 +139,9 @@ export default function MetaPage() {
     }, []);
 
     const handleSaveMeta = useCallback(() => {
-        fetchMetas(); // For creates/updates, we still fetch all data to get the new/updated item
+        refetchMetas(); // Use the refetch function from the hook
         setIsModalOpen(false);
-    }, [fetchMetas]);
+    }, [refetchMetas]);
 
     const handleSearchChange = (e) => {
         debouncedSearch(e.target.value);
@@ -203,7 +156,7 @@ export default function MetaPage() {
             {
                 header: 'Nome',
                 accessor: 'nome',
-                className: 'min-w-[150px]',
+                className: 'min-w-[100px]',
                 render: (row) => row.nome
             }
         ];
@@ -262,6 +215,7 @@ export default function MetaPage() {
                             type="text"
                             placeholder="Pesquisar por nome..."
                             className="input input-bordered min-w-[200px] w-auto"
+                            value={searchQuery} // Add this line to make it a controlled component
                             onChange={handleSearchChange}
                         />
                     </div>
@@ -289,8 +243,8 @@ export default function MetaPage() {
                             <input
                                 type="checkbox"
                                 className="checkbox checkbox-success"
-                                checked={showOnlyActive}
-                                onChange={() => setShowOnlyActive(!showOnlyActive)}
+                                checked={showActive}
+                                onChange={() => setShowActive(!showActive)}
                             />
                         </label>
                     </div>
@@ -303,7 +257,7 @@ export default function MetaPage() {
                 <div className="flex justify-center"> {/* Center the table */}
                     <div className="overflow-x-auto"> {/* Remove w-full */}
                         <DataTable
-                            data={filteredData}
+                            data={filteredMetas}
                             columns={columns}
                             searchable={false} // We're handling search manually
                             onRowClick={handleRowClick}

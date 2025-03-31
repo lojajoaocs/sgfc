@@ -23,12 +23,12 @@ export const getCategoriaPagamento = async (req, res, next) => {
 
 export const createCategoriaPagamento = async (req,res,next) => {
     try {
-     const {nome, tipoPagamento} = req.body;
+     const {nome, tipo_pagamento_id} = req.body;
          
      let categoriaUpdate ={}
 
-    if(tipoPagamento){
-        categoriaUpdate.connect = {id: tipoPagamento}
+    if(tipo_pagamento_id){
+        categoriaUpdate.connect = {id: tipo_pagamento_id}
     }
 
     const newRegister = await prisma.categoria_Pagamento.create({
@@ -64,13 +64,13 @@ export const deleteCategoriaPagamento = async (req, res, next) => {
 };
 
 export const updateCategoriaPagamento = async (req, res, next) => {
-    const { nome, ativo, tipoPagamento} = req.body;
-    const {id} = req.body;
+    const { nome, ativo, tipo_pagamento_id, id } = req.body;
+    
     try {
         let categoriaUpdate ={}
 
-        if(tipoPagamento){
-            categoriaUpdate.connect = {id: tipoPagamento}
+        if(tipo_pagamento_id){
+            categoriaUpdate.connect = {id: tipo_pagamento_id}
         }
 
         let categoriaPagamento = await prisma.categoria_Pagamento.findUnique({

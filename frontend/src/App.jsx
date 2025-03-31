@@ -1,5 +1,5 @@
 import { Route, Routes } from "react-router-dom"
-import LoginPage from "./pages/loginPage/LoginPage"
+import {LoginPage} from "./pages/loginPage/LoginPage"
 import HomePageAdmin from "./pages/homePageAdmin/HomePageAdmin"
 import HomePage from "./pages/homePage/HomePage"
 import LayoutAppComponent from "./components/LayoutApp"
@@ -11,6 +11,12 @@ import LojaPage from "./pages/lojas/LojaPage"
 import FuncaoPage from "./pages/funcoes/FuncaoPage"
 import MetaPage from "./pages/metas/MetaPage"
 import MetaIndividualPage from "./pages/metasIndividuais/MetaIndividualPage"
+import TipoDespesaPage from "./pages/tiposDespesas/TipoDespesaPage"
+import CategoriaDespesaPage from "./pages/categoriasDespesas/CategoriaDespesaPage"
+import TipoPagamentoPage from "./pages/tiposPagamentos/TipoPagamentoPage"
+import CategoriaPagamentoPage from "./pages/categoriasPagamentos/CategoriaPagamentoPage"
+import RegistroDespesaPage from "./pages/registrosDespesa/RegistroDespesaPage"
+import RegistroCaixaPage from "./pages/registrosCaixa/RegistroCaixaPage"
 
 function App() {
   
@@ -28,6 +34,12 @@ function App() {
             <Route path="/home/funcoes" element={<FuncaoPage/>} />
             <Route path="/home/metas" element={<MetaPage/>} />
             <Route path="/home/metas-individuais" element={<MetaIndividualPage/>} />
+            <Route path="/home/tipos-despesas" element={<TipoDespesaPage/>} />
+            <Route path="/home/categorias-despesas" element={<CategoriaDespesaPage/>} />
+            <Route path="/home/tipos-pagamentos" element={<TipoPagamentoPage/>} />
+            <Route path="/home/categorias-pagamentos" element={<CategoriaPagamentoPage/>} />
+            <Route path="/home/registros-despesas" element={<RegistroDespesaPage/>} />
+            <Route path="/home/registros-caixas" element={<RegistroCaixaPage/>} />
           </Route>
           <Route path='/admin' element={<LayoutAppComponent/>}>
             <Route index element={<HomePageAdmin />} />
