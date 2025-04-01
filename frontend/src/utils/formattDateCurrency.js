@@ -411,3 +411,134 @@ export const safeFormatDateForBackend = (dateValue) => {
   }
 };
 
+/**
+ * Get today's date in YYYY-MM-DD format
+ * @returns {string} Today's date in YYYY-MM-DD format
+ */
+export const getTodayFormatted = () => {
+  return new Date().toISOString().split('T')[0];
+};
+
+/**
+* Normalize date to local timezone without time component
+* @param {string|Date} dateString Date to normalize
+* @returns {Date} Normalized date
+*/
+export const normalizeDate = (dateString) => {
+  if (!dateString) return null;
+  
+  try {
+      const date = new Date(dateString);
+      if (isNaN(date.getTime())) return null;
+      return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  } catch (e) {
+      console.error("Error normalizing date:", e, dateString);
+      return null;
+  }
+};
+
+/**
+ * Get date range for a specific filter
+ * @param {string} filter Filter type ('today', 'yesterday', 'thisWeek', 'thisMonth', 'all')
+ * @returns {Object} Object with startDate and endDate properties
+ */
+export const getDateRangeForFilter = (filter) => {
+  const now = new Date();
+  const today = getTodayFormatted();
+  
+  switch (filter) {
+      case 'all':
+          return { startDate: '', endDate: '' };
+          
+      case 'today':
+          return { startDate: today, endDate: today };
+          
+      case 'yesterday': {
+          // Wrap in curly braces to create a block scope
+          const yesterday = new Date(now);
+          yesterday.setDate(now.getDate() - 1);
+          const formattedYesterday = yesterday.toISOString().split('T')[0];
+          return { startDate: formattedYesterday, endDate: formattedYesterday };
+      }
+          
+      case 'thisWeek': {
+          // Wrap in curly braces to create a block scope
+          const firstDayOfWeek = new Date(now);
+          firstDayOfWeek.setDate(now.getDate() - now.getDay());
+          return { 
+              startDate: firstDayOfWeek.toISOString().split('T')[0], 
+              endDate: today 
+          };
+      }
+          
+      case 'thisMonth': {
+          // Wrap in curly braces to create a block scope
+          const firstDayOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+          return { 
+              startDate: firstDayOfMonth.toISOString().split('T')[0], 
+              endDate: today 
+          };
+      }
+          
+      default:
+          return { startDate: '', endDate: '' };
+  }
+};
+
+/**
+* Calculate date-based summaries from a list of records
+* @param {Array} records Array of records with date and valor properties
+* @returns {Object} Object with today, week, and month totals
+*/
+export const calculateDateSummaries = (records) => {
+  if (!records || !Array.isArray(records) || records.length === 0) {
+      return { today: 0, week: 0, month: 0 };
+  }
+
+  // Get today's date in local timezone, without time component
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  
+  // Helper function to calculate total from records
+  const calculateTotal = (filteredRecords) => {
+      return filteredRecords.reduce((total, record) => {
+          // Use the existing parseCurrencyForBackend function for consistency
+          let valorNumerico = 0;
+          if (typeof record.valor === 'string') {
+              valorNumerico = parseCurrencyForBackend(record.valor);
+          } else {
+              valorNumerico = record.valor || 0;
+          }
+          return total + valorNumerico;
+      }, 0);
+  };
+
+  // Today's records - using normalized dates for comparison
+  const todayRecords = records.filter(record => {
+      const recordDate = normalizeDate(record.data);
+      return recordDate && recordDate.getTime() === today.getTime();
+  });
+
+  // This week's records
+  const weekStart = new Date(today);
+  weekStart.setDate(today.getDate() - today.getDay()); // Start of week (Sunday)
+  
+  const weekRecords = records.filter(record => {
+      const recordDate = normalizeDate(record.data);
+      return recordDate && recordDate >= weekStart && recordDate <= today;
+  });
+
+  // This month's records
+  const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
+  
+  const monthRecords = records.filter(record => {
+      const recordDate = normalizeDate(record.data);
+      return recordDate && recordDate >= monthStart && recordDate <= today;
+  });
+
+  return {
+      today: calculateTotal(todayRecords),
+      week: calculateTotal(weekRecords),
+      month: calculateTotal(monthRecords)
+  };
+};

@@ -1,5 +1,5 @@
-import React, { useState, useCallback, useMemo, useEffect } from 'react';
-import { FaPlus, FaChevronDown, FaChevronRight, FaEdit, FaTrash, FaFilter, FaTimes } from 'react-icons/fa';
+import React, { useState, useCallback, useMemo } from 'react';
+import { FaPlus, FaFilter } from 'react-icons/fa';
 import Loading from '../../components/Loading';
 import RegistroDespesaModal from '../../components/modal/RegistroDespesaModal';
 import DeleteModal from '../../components/modal/DeleteModal';
@@ -8,9 +8,18 @@ import { useLojas } from '../../hooks/useLojas';
 import { useCategoriaDespesa } from '../../hooks/useCategoriaDespesa';
 import { useTipoDespesa } from '../../hooks/useTipoDespesa';
 import { usePermissions } from '../../hooks/usePermissions';
-import { formatCurrency, formatCurrencyForDisplay, formatDateForDisplay, parseCurrencyForBackend } from '../../utils/formattDateCurrency';
+import { calculateDateSummaries, formatCurrency, getDateRangeForFilter } from '../../utils/formattDateCurrency';
 import { useDebounce } from '../../hooks/useDebounce';
 import { toast } from 'react-toastify';
+
+// Import the new components
+import DateFilterButtons from '../../components/filters/DateFilterButtons';
+import SummaryCards from '../../components/summary/SummaryCards';
+import FiltersPanel from '../../components/filters/FiltersPanel';
+import DespesaGroupItem from '../../components/despesa/DespesaGroupItem';
+
+// Import utility functions
+
 
 export default function RegistroDespesaPage() {
     // Custom hooks
@@ -29,12 +38,16 @@ export default function RegistroDespesaPage() {
     // Filters state
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedLoja, setSelectedLoja] = useState('');
+    const [selectedTipo, setSelectedTipo] = useState('');
+    const [selectedCategoria, setSelectedCategoria] = useState('');
     const [startDate, setStartDate] = useState('');
     const [endDate, setEndDate] = useState('');
     const [showFilters, setShowFilters] = useState(false);
+    const [dateFilter, setDateFilter] = useState('');
 
     // UI state
     const [expandedGroups, setExpandedGroups] = useState({});
+    const [expandAll, setExpandAll] = useState(false);
 
     // Modal states
     const [modalOpen, setModalOpen] = useState(false);
@@ -46,19 +59,15 @@ export default function RegistroDespesaPage() {
     const [multiDeleteModalOpen, setMultiDeleteModalOpen] = useState(false);
     const [multiDeleteData, setMultiDeleteData] = useState([]);
 
-    // Set default date range to current month
-    /*  const today = new Date().toISOString().split('T')[0];
-     useEffect(() => {
-         const now = new Date();
-         const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
-         setStartDate(firstDay.toISOString().split('T')[0]);
-         setEndDate(today);
-     }, [today]); */
-    const today = new Date().toISOString().split('T')[0];
-    useEffect(() => {
-        // Don't set default dates - leave them empty to show all records
-        setStartDate('');
-        setEndDate('');
+    // Get today's date
+    //const today = getTodayFormatted();
+
+    // Handle date filter changes
+    const handleDateFilterChange = useCallback((filter) => {
+        setDateFilter(filter);
+        const { startDate: newStartDate, endDate: newEndDate } = getDateRangeForFilter(filter);
+        setStartDate(newStartDate);
+        setEndDate(newEndDate);
     }, []);
 
     // Debounced search - properly implemented
@@ -66,7 +75,6 @@ export default function RegistroDespesaPage() {
         setSearchQuery(value);
     }, 300);
 
-    // Group registros by date and loja
     // Group registros by date and loja
     const groupedData = useMemo(() => {
         if (!registrosDespesa) return [];
@@ -101,11 +109,27 @@ export default function RegistroDespesaPage() {
             );
         }
 
+        // Apply tipo filter if selected
+        if (selectedTipo) {
+            filtered = filtered.filter(registro =>
+                registro.tipo_despesa_id === selectedTipo ||
+                registro.tipoDespesa?.id === selectedTipo
+            );
+        }
+
+        // Apply categoria filter if selected
+        if (selectedCategoria) {
+            filtered = filtered.filter(registro =>
+                registro.categoria_despesa_id === selectedCategoria ||
+                registro.categoriaDespesa?.id === selectedCategoria
+            );
+        }
+
         // Group by date and loja
         const grouped = filtered.reduce((acc, registro) => {
             // Format date for display and grouping
             const dateObj = new Date(registro.data);
-            const date = formatDateForDisplay(dateObj);
+            const date = new Intl.DateTimeFormat('pt-BR').format(dateObj);
 
             const lojaId = registro.lojaId || registro.loja?.id;
             const lojaNome = registro.loja?.nome || 'Loja Desconhecida';
@@ -133,8 +157,7 @@ export default function RegistroDespesaPage() {
             const dateB = new Date(b.registros[0].data);
             return dateB - dateA;
         });
-    }, [registrosDespesa, searchQuery, startDate, endDate, selectedLoja, filterRegistrosDespesa]);
-
+    }, [registrosDespesa, searchQuery, startDate, endDate, selectedLoja, selectedTipo, selectedCategoria, filterRegistrosDespesa]);
 
     // Calculate totals for each group
     const groupTotals = useMemo(() => {
@@ -142,12 +165,15 @@ export default function RegistroDespesaPage() {
             // Calculate total with proper decimal handling
             const total = group.registros.reduce((sum, registro) => {
                 // Handle both string and number values
-                const valorAsNumber = typeof registro.valor === 'string'
-                    ? parseCurrencyForBackend(registro.valor)
-                    : registro.valor;
+                let valorAsNumber = 0;
+                if (typeof registro.valor === 'string') {
+                    valorAsNumber = parseFloat(registro.valor.replace(/\./g, '').replace(',', '.')) || 0;
+                } else {
+                    valorAsNumber = registro.valor || 0;
+                }
 
                 // Convert to cents to avoid floating point issues
-                const valorInCents = Math.round((valorAsNumber || 0) * 100);
+                const valorInCents = Math.round((valorAsNumber) * 100);
                 return sum + valorInCents;
             }, 0) / 100; // Convert back from cents
 
@@ -163,20 +189,33 @@ export default function RegistroDespesaPage() {
         setExpandedGroups(prev => ({ ...prev, [groupId]: !prev[groupId] }));
     }, []);
 
-    // Reset filters - properly implemented
+    // Toggle expand all groups
+    const toggleExpandAll = useCallback(() => {
+        const newExpandAll = !expandAll;
+        setExpandAll(newExpandAll);
+
+        const newExpandedGroups = {};
+        groupTotals.forEach(group => {
+            newExpandedGroups[group.id] = newExpandAll;
+        });
+
+        setExpandedGroups(newExpandedGroups);
+    }, [expandAll, groupTotals]);
+
+    // Reset filters
     const resetFilters = useCallback(() => {
         setSearchQuery('');
         setSelectedLoja('');
-
-        const now = new Date();
-        const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
-        setStartDate(firstDay.toISOString().split('T')[0]);
-        setEndDate(today);
+        setSelectedTipo('');
+        setSelectedCategoria('');
+        setStartDate('');
+        setEndDate('');
+        setDateFilter('all'); // Set to 'all' instead of empty string
 
         // Reset search input if it's a controlled component
         const searchInput = document.querySelector('input[placeholder="Buscar..."]');
         if (searchInput) searchInput.value = '';
-    }, [today]);
+    }, []);
 
     // HANDLERS FOR MODALS
 
@@ -191,7 +230,6 @@ export default function RegistroDespesaPage() {
         setModalOpen(true);
     }, [checkPermission]);
 
-    // Open modal for editing a registro
     // Open modal for editing a registro
     const handleEditRegistro = useCallback((registro) => {
         if (!checkPermission(['EDIT_DESPESA', 'ADMIN', 'GERENCIAR_DESPESAS'])) {
@@ -217,7 +255,7 @@ export default function RegistroDespesaPage() {
         setModalOpen(true);
     }, [checkPermission]);
 
-    // Open modal for batch editing - FIXED
+    // Open modal for batch editing
     const handleBatchEdit = useCallback((group) => {
         if (!checkPermission(['EDIT_DESPESA', 'ADMIN', 'GERENCIAR_DESPESAS'])) {
             toast.warning('Você não tem permissão para editar despesas');
@@ -236,32 +274,31 @@ export default function RegistroDespesaPage() {
                 categoria_despesa_id: registro.categoriaDespesa?.id || registro.categoria_despesa_id,
                 loja_id: registro.loja?.id || registro.loja_id,
                 // Format the display value for the modal
-                displayValue: registro.valor.toLocaleString('pt-BR', {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2
-                })
+                displayValue: typeof registro.valor === 'number'
+                    ? registro.valor.toLocaleString('pt-BR', {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2
+                    })
+                    : registro.valor
             })),
             // Include metadata about the group
-            date: group.date,
             lojaId: group.lojaId,
-            lojaNome: group.lojaNome
+            date: group.date
         });
         setModalOpen(true);
     }, [checkPermission]);
 
-    // Close modal
-    const handleCloseModal = useCallback((refresh = false) => {
+    // Close modal handler
+    const handleCloseModal = useCallback((shouldRefresh = false) => {
         setModalOpen(false);
         setModalData(null);
 
-        if (refresh) {
+        if (shouldRefresh) {
             refetchRegistrosDespesa();
         }
     }, [refetchRegistrosDespesa]);
 
-    // HANDLERS FOR DELETE
-
-    // Open delete modal for single registro
+    // Delete handlers
     const handleDeleteClick = useCallback((registro) => {
         if (!checkPermission(['DELETE_DESPESA', 'ADMIN', 'GERENCIAR_DESPESAS'])) {
             toast.warning('Você não tem permissão para excluir despesas');
@@ -272,7 +309,6 @@ export default function RegistroDespesaPage() {
         setDeleteModalOpen(true);
     }, [checkPermission]);
 
-    // Open delete modal for multiple registros
     const handleMultiDeleteClick = useCallback((group) => {
         if (!checkPermission(['DELETE_DESPESA', 'ADMIN', 'GERENCIAR_DESPESAS'])) {
             toast.warning('Você não tem permissão para excluir despesas');
@@ -283,7 +319,7 @@ export default function RegistroDespesaPage() {
         setMultiDeleteModalOpen(true);
     }, [checkPermission]);
 
-    // Confirm single delete
+    // Confirm delete handler
     const confirmDelete = async () => {
         if (!deleteModalData) return;
 
@@ -291,7 +327,6 @@ export default function RegistroDespesaPage() {
             await deleteRegistroDespesa(deleteModalData.id);
             toast.success('Registro de despesa excluído com sucesso');
             setDeleteModalOpen(false);
-            setDeleteModalData(null);
             refetchRegistrosDespesa();
         } catch (error) {
             console.error('Error deleting registro despesa:', error);
@@ -299,7 +334,7 @@ export default function RegistroDespesaPage() {
         }
     };
 
-    // Confirm multiple delete
+    // Confirm multi-delete handler
     const confirmMultiDelete = async () => {
         if (!multiDeleteData.length) return;
 
@@ -307,11 +342,9 @@ export default function RegistroDespesaPage() {
             // Show loading toast
             const loadingToast = toast.loading(`Excluindo ${multiDeleteData.length} registros...`);
 
-            // Process deletions in batches to avoid overwhelming the server
-            const batchSize = 5;
-            for (let i = 0; i < multiDeleteData.length; i += batchSize) {
-                const batch = multiDeleteData.slice(i, i + batchSize);
-                await Promise.all(batch.map(registro => deleteRegistroDespesa(registro.id)));
+            // Process deletions sequentially to avoid overwhelming the server
+            for (const registro of multiDeleteData) {
+                await deleteRegistroDespesa(registro.id);
             }
 
             // Update toast to success
@@ -323,7 +356,6 @@ export default function RegistroDespesaPage() {
             });
 
             setMultiDeleteModalOpen(false);
-            setMultiDeleteData([]);
             refetchRegistrosDespesa();
         } catch (error) {
             console.error('Error deleting multiple registros despesa:', error);
@@ -331,125 +363,102 @@ export default function RegistroDespesaPage() {
         }
     };
 
+    // Calculate summary data for cards
+    const summaryData = useMemo(() => {
+        return calculateDateSummaries(registrosDespesa);
+    }, [registrosDespesa]);
+
+    // Calculate grand total
+    const grandTotal = useMemo(() => {
+        return groupTotals.reduce((sum, group) => sum + group.total, 0);
+    }, [groupTotals]);
+
     // Permission checks
     const canCreate = checkPermission(['CREATE_DESPESA', 'ADMIN', 'GERENCIAR_DESPESAS']);
     const canEdit = checkPermission(['EDIT_DESPESA', 'ADMIN', 'GERENCIAR_DESPESAS']);
     const canDelete = checkPermission(['DELETE_DESPESA', 'ADMIN', 'GERENCIAR_DESPESAS']);
 
-    // Calculate grand total for all filtered records
-    const grandTotal = useMemo(() => {
-        // Use cents-based calculation for precision
-        const totalInCents = groupTotals.reduce((sum, group) => {
-            return sum + Math.round(group.total * 100);
-        }, 0);
-
-        return totalInCents / 100;
-    }, [groupTotals]);
-
     return (
         <div className="p-2 md:p-4 max-w-screen-lg mx-auto">
             <h2 className="text-xl md:text-2xl font-bold my-3 text-center">Registros de Despesas</h2>
+
+            {/* Summary Cards */}
+            <SummaryCards summaryData={summaryData} />
 
             {/* Action Buttons */}
             <div className="w-full max-w-6xl mb-4">
                 <div className="flex flex-wrap gap-2 justify-center">
                     <button
                         onClick={handleNewRegistro}
-                        className={`btn btn-sm ${canCreate ? 'btn-outline' : 'btn-disabled'}`}
+                        className={`btn btn-sm ${canCreate
+                            ? 'btn-outline'
+                            : 'btn-disabled'}`}
                         disabled={!canCreate}
                     >
-                        <FaPlus className="mr-1" /> Nova
+                        <FaPlus className="mr-1" /> Nova Despesa
                     </button>
 
                     <button
                         onClick={() => setShowFilters(!showFilters)}
-                        className={`btn btn-sm ${showFilters ? 'btn-active' : 'btn-outline'}`}
+                        className={`btn btn-sm ${showFilters
+                            ? 'bg-white border-white text-base-200'
+                            : 'btn-outline'}`}
                     >
-                        <FaFilter className="mr-1" /> {showFilters ? 'Ocultar' : 'Filtros'}
+                        <FaFilter className="mr-1" /> {showFilters ? 'Ocultar Filtros' : 'Filtros'}
+                    </button>
+
+                    <button
+                        onClick={toggleExpandAll}
+                        className={`btn btn-sm ${expandAll
+                            ? 'bg-white border-white text-base-200'
+                            : 'btn-outline'}`}
+                    >
+                        {expandAll ? 'Recolher Todos' : 'Expandir Todos'}
                     </button>
                 </div>
             </div>
 
-            {/* Filters */}
+            {/* Date Filter Buttons */}
+            <DateFilterButtons
+                activeFilter={dateFilter}
+                onChange={handleDateFilterChange}
+            />
+
+            {/* Filters Panel */}
             {showFilters && (
-                <div className="bg-base-200 p-2 rounded-lg mb-3">
-                    <div className="flex justify-between items-center mb-1">
-                        <h3 className="text-sm font-medium">Filtros</h3>
-                        <button
-                            className="btn btn-xs btn-ghost"
-                            onClick={resetFilters}
-                        >
-                            <FaTimes className="mr-1" /> Limpar
-                        </button>
-                    </div>
-
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-                        <div className="form-control">
-                            <label className="label py-0">
-                                <span className="label-text text-xs">Data Inicial</span>
-                            </label>
-                            <input
-                                type="date"
-                                className="input input-bordered input-xs md:input-sm w-full"
-                                value={startDate}
-                                onChange={(e) => setStartDate(e.target.value)}
-                            />
-                        </div>
-
-                        <div className="form-control">
-                            <label className="label py-0">
-                                <span className="label-text text-xs">Data Final</span>
-                            </label>
-                            <input
-                                type="date"
-                                className="input input-bordered input-xs md:input-sm w-full"
-                                value={endDate}
-                                onChange={(e) => setEndDate(e.target.value)}
-                            />
-                        </div>
-
-                        <div className="form-control">
-                            <label className="label py-0">
-                                <span className="label-text text-xs">Loja</span>
-                            </label>
-                            <select
-                                className="select select-bordered select-xs md:select-sm w-full"
-                                value={selectedLoja}
-                                onChange={(e) => setSelectedLoja(e.target.value)}
-                            >
-                                <option value="">Todas</option>
-                                {lojas.map(loja => (
-                                    <option key={loja.id} value={loja.id}>{loja.nome}</option>
-
-                                ))}
-                            </select>
-                        </div>
-
-                        <div className="form-control">
-                            <label className="label py-0">
-                                <span className="label-text text-xs">Busca</span>
-                            </label>
-                            <input
-                                type="text"
-                                placeholder="Buscar..."
-                                className="input input-bordered input-xs md:input-sm w-full"
-                                onChange={(e) => debouncedSearch(e.target.value)}
-                            />
-                        </div>
-                    </div>
-                </div>
+                <FiltersPanel
+                    dateFilter={dateFilter}
+                    startDate={startDate}
+                    endDate={endDate}
+                    selectedLoja={selectedLoja}
+                    selectedTipo={selectedTipo}
+                    selectedCategoria={selectedCategoria}
+                    lojas={lojas}
+                    tiposDespesa={tiposDespesa}
+                    categoriasDespesa={categoriasDespesa}
+                    onStartDateChange={setStartDate}
+                    onEndDateChange={setEndDate}
+                    onLojaChange={setSelectedLoja}
+                    onTipoChange={(value) => {
+                        setSelectedTipo(value);
+                        setSelectedCategoria(''); // Reset categoria when tipo changes
+                    }}
+                    onCategoriaChange={setSelectedCategoria}
+                    onSearchChange={debouncedSearch}
+                    onResetFilters={resetFilters}
+                />
             )}
 
-            {/* Results Summary - Enhanced with card */}
-            <div className="card bg-base-100 shadow-sm p-2 mb-3">
-                <div className="flex justify-between items-center">
-                    <div>
-                        <span className="text-xs text-gray-500">Grupos: </span>
-                        <span className="text-xs font-medium">{groupTotals.length}</span>
-                    </div>
-                    <div>
-                        <span className="text-xs text-gray-500">Total: </span>
-                        <span className="text-sm font-bold text-primary">{formatCurrencyForDisplay(grandTotal)}</span>
+            {/* Results Summary */}
+            <div className="card bg-base-200 shadow-sm mb-4">
+                <div className="card-body p-3">
+                    <div className="flex justify-between items-center">
+                        <h3 className="text-sm font-medium">Resultados</h3>
+                        <div className="text-sm">
+                            <span className="font-bold">{groupTotals.length}</span> grupos |
+                            <span className="font-bold ml-1">{groupTotals.reduce((sum, group) => sum + group.registros.length, 0)}</span> registros |
+                            <span className="font-bold ml-1 text-error">{formatCurrency(grandTotal)}</span>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -461,118 +470,18 @@ export default function RegistroDespesaPage() {
                 <div className="space-y-2">
                     {groupTotals.length > 0 ? (
                         groupTotals.map(group => (
-                            <div key={group.id} className="card bg-base-100 shadow-sm">
-                                <div className="p-2">
-                                    {/* Group Header */}
-                                    <div className="flex justify-between items-center">
-                                        <div
-                                            className="flex items-center gap-1 cursor-pointer flex-grow hover:bg-base-200 p-1 rounded-md transition-colors duration-200"
-                                            onClick={() => toggleGroup(group.id)}
-                                        >
-                                            {expandedGroups[group.id] ?
-                                                <FaChevronDown className="text-primary" /> :
-                                                <FaChevronRight className="text-primary" />
-                                            }
-                                            <div>
-                                                <h3 className="text-sm font-medium">{group.date}</h3>
-                                                <p className="text-xs text-gray-500">{group.lojaNome}</p>
-                                            </div>
-                                        </div>
-
-                                        <div className="flex items-center gap-2">
-                                            <span className="font-bold text-sm md:text-base">
-                                                {formatCurrencyForDisplay(group.total)}
-                                            </span>
-
-                                            <div className="flex gap-1">
-                                                {/* Batch Edit button */}
-                                                {canEdit && (
-                                                    <button
-                                                        className="btn btn-xs btn-ghost text-primary"
-                                                        onClick={() => handleBatchEdit(group)}
-                                                        title="Editar todos"
-                                                    >
-                                                        <FaEdit />
-                                                    </button>
-                                                )}
-
-                                                {/* Batch Delete button */}
-                                                {canDelete && (
-                                                    <button
-                                                        className="btn btn-xs btn-ghost text-error"
-                                                        onClick={() => handleMultiDeleteClick(group)}
-                                                        title="Excluir todos"
-                                                    >
-                                                        <FaTrash />
-                                                    </button>
-                                                )}
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    {/* Expanded Content - Individual Registros */}
-                                    {expandedGroups[group.id] && (
-                                        <div className="mt-2">
-                                            <div className="divider my-1"></div>
-                                            {/* Added more left padding with ml-6 to the table container */}
-                                            <div className="overflow-x-auto w-full ml-8">
-                                                <table className="table table-xs w-full">
-                                                    <thead>
-                                                        <tr>
-                                                            <th className="text-xs">Descrição</th>
-                                                            <th className="text-xs">Valor</th>
-                                                            <th className="text-xs hidden md:table-cell">Categoria</th>
-                                                            <th className="text-xs hidden md:table-cell">Tipo</th>
-                                                            <th className="text-xs">Ações</th>
-                                                        </tr>
-                                                    </thead>
-                                                    <tbody>
-                                                        {group.registros.map(registro => (
-                                                            <tr
-                                                                key={registro.id}
-                                                                className="hover:bg-base-200 transition-colors duration-200"
-                                                                onDoubleClick={() => canEdit && handleEditRegistro(registro)}
-                                                            >
-                                                                <td className="max-w-[120px] md:max-w-[200px] truncate">
-                                                                    <div className="font-medium">{registro.descricao}</div>
-                                                                    <div className="text-xs text-gray-500 md:hidden">
-                                                                        {registro.categoriaDespesa?.nome || '-'} / {registro.tipoDespesa?.nome || '-'}
-                                                                    </div>
-                                                                </td>
-                                                                <td>{formatCurrency(registro.valor)}</td>
-                                                                <td className="hidden md:table-cell">{registro.categoriaDespesa?.nome || '-'}</td>
-                                                                <td className="hidden md:table-cell">{registro.tipoDespesa?.nome || '-'}</td>
-                                                                <td>
-                                                                    <div className="flex gap-1">
-                                                                        {canEdit && (
-                                                                            <button
-                                                                                className="btn btn-xs btn-ghost"
-                                                                                onClick={() => handleEditRegistro(registro)}
-                                                                                title="Editar"
-                                                                            >
-                                                                                <FaEdit />
-                                                                            </button>
-                                                                        )}
-                                                                        {canDelete && (
-                                                                            <button
-                                                                                className="btn btn-xs btn-ghost text-error"
-                                                                                onClick={() => handleDeleteClick(registro)}
-                                                                                title="Excluir"
-                                                                            >
-                                                                                <FaTrash />
-                                                                            </button>
-                                                                        )}
-                                                                    </div>
-                                                                </td>
-                                                            </tr>
-                                                        ))}
-                                                    </tbody>
-                                                </table>
-                                            </div>
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
+                            <DespesaGroupItem
+                                key={group.id}
+                                group={group}
+                                isExpanded={expandedGroups[group.id] || false}
+                                onToggle={() => toggleGroup(group.id)}
+                                onEdit={() => handleBatchEdit(group)}
+                                onDelete={() => handleMultiDeleteClick(group)}
+                                onEditItem={handleEditRegistro}
+                                onDeleteItem={handleDeleteClick}
+                                canEdit={canEdit}
+                                canDelete={canDelete}
+                            />
                         ))
                     ) : (
                         <div className="text-center py-6">
@@ -582,20 +491,20 @@ export default function RegistroDespesaPage() {
                 </div>
             )}
 
-            {/* Edit Modal - Updated to handle both single and batch editing */}
+            {/* Edit Modal */}
             {modalOpen && (
-                 <RegistroDespesaModal
-                 isOpen={modalOpen}
-                 onClose={() => handleCloseModal(false)}
-                 registroDespesa={modalData && !modalData.batchEdit ? modalData : null}
-                 multipleEntries={modalData?.batchEdit || false}
-                 initialRegistros={modalData?.batchEdit ? modalData.initialRegistros : []}
-                 onSave={() => handleCloseModal(true)}
-                 categoriasDespesa={categoriasDespesa}
-                 tiposDespesa={tiposDespesa}
-                 lojas={lojas}
-                 userId={user?.id}
-               />
+                <RegistroDespesaModal
+                    isOpen={modalOpen}
+                    onClose={() => handleCloseModal(false)}
+                    registroDespesa={modalData && !modalData.batchEdit ? modalData : null}
+                    multipleEntries={modalData?.batchEdit || false}
+                    initialRegistros={modalData?.batchEdit ? modalData.initialRegistros : []}
+                    onSave={() => handleCloseModal(true)}
+                    categoriasDespesa={categoriasDespesa}
+                    tiposDespesa={tiposDespesa}
+                    lojas={lojas}
+                    userId={user?.id}
+                />
             )}
 
             {/* Single Delete Modal */}
@@ -618,3 +527,4 @@ export default function RegistroDespesaPage() {
         </div>
     );
 }
+
