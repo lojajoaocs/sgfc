@@ -29,7 +29,7 @@ export const getRegistroDespesa = async (req, res, next) => {
 
 export const createRegistroDespesa = async (req, res, next) => {
     try {
-           const {loja_id,categoria_despesa_id,tipo_despesa_id, data, descricao, usuario_id} = req.body;
+           const {loja_id,categoria_despesa_id,tipo_despesa_id, data, descricao, userId:usuario_id} = req.body;
            let {valor } = req.body;
            let dataRegistro = new Date(`${data}T00:00:00-03:00`);
    

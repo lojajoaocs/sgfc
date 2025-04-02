@@ -5,21 +5,21 @@ import { ptBR } from 'date-fns/locale';
 export const formatCurrency = (value) => {
   // Handle null, undefined, NaN, and non-numeric strings
   if (value === null || value === undefined) return 'R$ 0,00';
-  
+
   // If it's a string, try to parse it
   if (typeof value === 'string') {
     // Remove currency symbols and non-numeric characters except for comma and dot
     const cleanValue = value.replace(/[^\d,.]/g, '')
-                            .replace(/\./g, '')  // Remove dots (thousand separators)
-                            .replace(',', '.');  // Replace comma with dot for decimal
-    
+      .replace(/\./g, '')  // Remove dots (thousand separators)
+      .replace(',', '.');  // Replace comma with dot for decimal
+
     // Parse the cleaned string
     value = parseFloat(cleanValue);
   }
-  
+
   // If parsing failed or value is not a number, return zero
   if (isNaN(value)) return 'R$ 0,00';
-  
+
   // Format the valid number
   return new Intl.NumberFormat('pt-BR', {
     style: 'currency',
@@ -31,20 +31,20 @@ export const formatCurrency = (value) => {
 
 export const parseCurrencyForBackend = (currencyString) => {
   if (!currencyString) return 0;
-  
+
   try {
     // If it's already a number, return it
     if (typeof currencyString === 'number') return currencyString;
-    
+
     // Remove currency symbol, thousands separators, and convert decimal comma to dot
     const numericString = currencyString
       .replace(/[^\d,.-]/g, '') // Remove all non-numeric characters except comma, dot, and minus
       .replace(/\./g, '')       // Remove thousands separators (dots)
       .replace(',', '.');       // Convert decimal comma to dot
-    
+
     // Parse as float
     const value = parseFloat(numericString);
-    
+
     // Return 0 if parsing failed
     return isNaN(value) ? 0 : value;
   } catch (e) {
@@ -63,16 +63,16 @@ export const formatCurrencyForDisplay = (value) => {
 
 export const formatCurrencyInput = (value) => {
   if (!value) return '';
-  
+
   // Convert to string if it's a number
   const stringValue = typeof value === 'number' ? value.toString() : value;
-  
+
   // Remove non-numeric characters
   const numericValue = stringValue.replace(/\D/g, '');
-  
+
   // Convert to cents (divide by 100)
   const cents = parseInt(numericValue, 10) / 100;
-  
+
   // Format with thousands separators and decimal comma
   return cents.toLocaleString('pt-BR', {
     minimumFractionDigits: 2,
@@ -83,7 +83,7 @@ export const formatCurrencyInput = (value) => {
 // Original date formatting functions - KEEPING FOR BACKWARD COMPATIBILITY
 export const formatDate = (dateString) => {
   if (!dateString) return '';
-  
+
   try {
     const date = new Date(dateString);
     return format(date, 'dd/MM/yyyy', { locale: ptBR });
@@ -102,13 +102,13 @@ export const formatDate = (dateString) => {
  */
 export const formatDateForDisplay = (dateValue) => {
   if (!dateValue) return '';
-  
+
   try {
     // If it's already in DD-MM-YYYY format
     if (typeof dateValue === 'string' && /^\d{2}-\d{2}-\d{4}$/.test(dateValue)) {
       return dateValue;
     }
-    
+
     // Handle ISO string or date object
     let date;
     if (dateValue instanceof Date) {
@@ -119,7 +119,7 @@ export const formatDateForDisplay = (dateValue) => {
     } else {
       return '';
     }
-    
+
     // Format as DD-MM-YYYY
     if (!isNaN(date.getTime())) {
       const day = String(date.getDate()).padStart(2, '0');
@@ -127,7 +127,7 @@ export const formatDateForDisplay = (dateValue) => {
       const year = date.getFullYear();
       return `${day}-${month}-${year}`;
     }
-    
+
     return '';
   } catch (e) {
     console.error("Error formatting date for display:", e, dateValue);
@@ -142,19 +142,19 @@ export const formatDateForDisplay = (dateValue) => {
  */
 export const formatDateForDateInput = (dateValue) => {
   if (!dateValue) return '';
-  
+
   try {
     // If it's already in YYYY-MM-DD format
     if (typeof dateValue === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateValue)) {
       return dateValue;
     }
-    
+
     // If it's in DD-MM-YYYY format
     if (typeof dateValue === 'string' && /^\d{2}-\d{2}-\d{4}$/.test(dateValue)) {
       const [day, month, year] = dateValue.split('-');
       return `${year}-${month}-${day}`;
     }
-    
+
     // Handle ISO string or date object
     let date;
     if (dateValue instanceof Date) {
@@ -165,12 +165,12 @@ export const formatDateForDateInput = (dateValue) => {
     } else {
       return '';
     }
-    
+
     // Format as YYYY-MM-DD for input
     if (!isNaN(date.getTime())) {
       return date.toISOString().split('T')[0];
     }
-    
+
     return '';
   } catch (e) {
     console.error("Error formatting date for input:", e, dateValue);
@@ -185,19 +185,19 @@ export const formatDateForDateInput = (dateValue) => {
  */
 export const formatDateForBackend = (dateValue) => {
   if (!dateValue) return null;
-  
+
   try {
     // If it's already in YYYY-MM-DD format
     if (typeof dateValue === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateValue)) {
       return dateValue;
     }
-    
+
     // If it's in DD-MM-YYYY format
     if (typeof dateValue === 'string' && /^\d{2}-\d{2}-\d{4}$/.test(dateValue)) {
       const [day, month, year] = dateValue.split('-');
       return `${year}-${month}-${day}`;
     }
-    
+
     // Handle ISO string or date object
     let date;
     if (dateValue instanceof Date) {
@@ -208,12 +208,12 @@ export const formatDateForBackend = (dateValue) => {
     } else {
       return null;
     }
-    
+
     // Format as YYYY-MM-DD for backend
     if (!isNaN(date.getTime())) {
       return date.toISOString().split('T')[0];
     }
-    
+
     return null;
   } catch (e) {
     console.error("Error formatting date for backend:", e, dateValue);
@@ -229,12 +229,12 @@ export const formatDateForBackend = (dateValue) => {
  */
 export const formatDateWithSlashes = (dateValue) => {
   if (!dateValue) return '';
-  
+
   try {
     // First get the standard format
     const formattedDate = formatDateForDisplay(dateValue);
     if (!formattedDate) return '';
-    
+
     // Replace hyphens with slashes
     return formattedDate.replace(/-/g, '/');
   } catch (e) {
@@ -249,26 +249,26 @@ export const formatDateWithSlashes = (dateValue) => {
  */
 export const parseDateSafely = (dateValue) => {
   if (!dateValue) return null;
-  
+
   try {
     // If it's already a Date object
     if (dateValue instanceof Date) {
       return !isNaN(dateValue.getTime()) ? dateValue : null;
     }
-    
+
     // If it's in DD-MM-YYYY format
     if (typeof dateValue === 'string' && /^\d{2}-\d{2}-\d{4}$/.test(dateValue)) {
       const [day, month, year] = dateValue.split('-');
       const date = new Date(`${year}-${month}-${day}T12:00:00`);
       return !isNaN(date.getTime()) ? date : null;
     }
-    
+
     // If it's in YYYY-MM-DD format
     if (typeof dateValue === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateValue)) {
       const date = new Date(`${dateValue}T12:00:00`);
       return !isNaN(date.getTime()) ? date : null;
     }
-    
+
     // If it's an ISO string or other format
     const date = new Date(dateValue);
     return !isNaN(date.getTime()) ? date : null;
@@ -294,13 +294,13 @@ export const isValidDate = (dateValue) => {
  */
 export const safeFormatDateForDisplay = (dateValue) => {
   if (!dateValue) return '';
-  
+
   try {
     // If it's already in DD-MM-YYYY format
     if (typeof dateValue === 'string' && /^\d{2}-\d{2}-\d{4}$/.test(dateValue)) {
       return dateValue;
     }
-    
+
     // Handle ISO string or date object
     let date;
     if (dateValue instanceof Date) {
@@ -311,7 +311,7 @@ export const safeFormatDateForDisplay = (dateValue) => {
     } else {
       return '';
     }
-    
+
     // Format as DD-MM-YYYY
     if (!isNaN(date.getTime())) {
       const day = String(date.getDate()).padStart(2, '0');
@@ -319,7 +319,7 @@ export const safeFormatDateForDisplay = (dateValue) => {
       const year = date.getFullYear();
       return `${day}-${month}-${year}`;
     }
-    
+
     return '';
   } catch (e) {
     console.error("Error formatting date for display:", e, dateValue);
@@ -333,19 +333,19 @@ export const safeFormatDateForDisplay = (dateValue) => {
  */
 export const safeFormatDateForInput = (dateValue) => {
   if (!dateValue) return '';
-  
+
   try {
     // If it's already in YYYY-MM-DD format
     if (typeof dateValue === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateValue)) {
       return dateValue;
     }
-    
+
     // If it's in DD-MM-YYYY format
     if (typeof dateValue === 'string' && /^\d{2}-\d{2}-\d{4}$/.test(dateValue)) {
       const [day, month, year] = dateValue.split('-');
       return `${year}-${month}-${day}`;
     }
-    
+
     // Handle ISO string or date object
     let date;
     if (dateValue instanceof Date) {
@@ -356,12 +356,12 @@ export const safeFormatDateForInput = (dateValue) => {
     } else {
       return '';
     }
-    
+
     // Format as YYYY-MM-DD for input
     if (!isNaN(date.getTime())) {
       return date.toISOString().split('T')[0];
     }
-    
+
     return '';
   } catch (e) {
     console.error("Error formatting date for input:", e, dateValue);
@@ -375,19 +375,19 @@ export const safeFormatDateForInput = (dateValue) => {
  */
 export const safeFormatDateForBackend = (dateValue) => {
   if (!dateValue) return null;
-  
+
   try {
     // If it's already in YYYY-MM-DD format
     if (typeof dateValue === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateValue)) {
       return dateValue;
     }
-    
+
     // If it's in DD-MM-YYYY format
     if (typeof dateValue === 'string' && /^\d{2}-\d{2}-\d{4}$/.test(dateValue)) {
       const [day, month, year] = dateValue.split('-');
       return `${year}-${month}-${day}`;
     }
-    
+
     // Handle ISO string or date object
     let date;
     if (dateValue instanceof Date) {
@@ -398,12 +398,12 @@ export const safeFormatDateForBackend = (dateValue) => {
     } else {
       return null;
     }
-    
+
     // Format as YYYY-MM-DD for backend
     if (!isNaN(date.getTime())) {
       return date.toISOString().split('T')[0];
     }
-    
+
     return null;
   } catch (e) {
     console.error("Error formatting date for backend:", e, dateValue);
@@ -426,14 +426,14 @@ export const getTodayFormatted = () => {
 */
 export const normalizeDate = (dateString) => {
   if (!dateString) return null;
-  
+
   try {
-      const date = new Date(dateString);
-      if (isNaN(date.getTime())) return null;
-      return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    const date = new Date(dateString);
+    if (isNaN(date.getTime())) return null;
+    return new Date(date.getFullYear(), date.getMonth(), date.getDate());
   } catch (e) {
-      console.error("Error normalizing date:", e, dateString);
-      return null;
+    console.error("Error normalizing date:", e, dateString);
+    return null;
   }
 };
 
@@ -443,45 +443,84 @@ export const normalizeDate = (dateString) => {
  * @returns {Object} Object with startDate and endDate properties
  */
 export const getDateRangeForFilter = (filter) => {
+  // Get current date in local timezone
   const now = new Date();
-  const today = getTodayFormatted();
-  
+
+  // Format a date as YYYY-MM-DD, ensuring we use local timezone
+  const formatDateYMD = (date) => {
+    // Get year, month, day in local timezone
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  };
+
+  const today = formatDateYMD(now);
+
+  // For debugging
+  console.log(`Current date: ${today}, Filter: ${filter}`);
+  console.log(`Local timezone offset: ${-now.getTimezoneOffset() / 60} hours from UTC`);
+
   switch (filter) {
-      case 'all':
-          return { startDate: '', endDate: '' };
-          
-      case 'today':
-          return { startDate: today, endDate: today };
-          
-      case 'yesterday': {
-          // Wrap in curly braces to create a block scope
-          const yesterday = new Date(now);
-          yesterday.setDate(now.getDate() - 1);
-          const formattedYesterday = yesterday.toISOString().split('T')[0];
-          return { startDate: formattedYesterday, endDate: formattedYesterday };
+    case 'all':
+      return { startDate: '', endDate: '' };
+
+    case 'today':
+      return { startDate: today, endDate: today };
+
+    case 'yesterday': {
+      // Create a new date object for yesterday (current date - 1 day)
+      const yesterday = new Date(now);
+      yesterday.setDate(now.getDate() - 1);
+      const formattedYesterday = formatDateYMD(yesterday);
+
+      console.log(`Yesterday date: ${formattedYesterday}`);
+
+      return {
+        startDate: formattedYesterday,
+        endDate: formattedYesterday
+      };
+    }
+
+    case 'thisWeek': {
+      // Get the first day of the current week (Sunday)
+      const firstDayOfWeek = new Date(now);
+      const dayOfWeek = now.getDay(); // 0 for Sunday, 1 for Monday, etc.
+
+      // If today is Sunday (0), we don't need to go back
+      // Otherwise, go back to the previous Sunday
+      if (dayOfWeek > 0) {
+        firstDayOfWeek.setDate(now.getDate() - dayOfWeek);
       }
-          
-      case 'thisWeek': {
-          // Wrap in curly braces to create a block scope
-          const firstDayOfWeek = new Date(now);
-          firstDayOfWeek.setDate(now.getDate() - now.getDay());
-          return { 
-              startDate: firstDayOfWeek.toISOString().split('T')[0], 
-              endDate: today 
-          };
-      }
-          
-      case 'thisMonth': {
-          // Wrap in curly braces to create a block scope
-          const firstDayOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-          return { 
-              startDate: firstDayOfMonth.toISOString().split('T')[0], 
-              endDate: today 
-          };
-      }
-          
-      default:
-          return { startDate: '', endDate: '' };
+
+      const formattedFirstDay = formatDateYMD(firstDayOfWeek);
+      console.log(`Week start: ${formattedFirstDay}, Week end: ${today}`);
+
+      return {
+        startDate: formattedFirstDay,
+        endDate: today
+      };
+    }
+
+    case 'thisMonth': {
+      // Get the first day of the current month
+      const firstDayOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+      const formattedFirstDay = formatDateYMD(firstDayOfMonth);
+
+      console.log(`Month start: ${formattedFirstDay}, Month end: ${today}`);
+
+      return {
+        startDate: formattedFirstDay,
+        endDate: today
+      };
+    }
+
+    case 'custom':
+      // For custom date range, return the current values
+      return { startDate: '', endDate: '' };
+
+    default:
+      return { startDate: '', endDate: '' };
   }
 };
 
@@ -495,7 +534,7 @@ export const calculateDateSummaries = (records) => {
       return { today: 0, week: 0, month: 0 };
   }
 
-  // Get today's date in local timezone, without time component
+  // Get current date in local timezone, without time component
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   
@@ -505,12 +544,26 @@ export const calculateDateSummaries = (records) => {
           // Use the existing parseCurrencyForBackend function for consistency
           let valorNumerico = 0;
           if (typeof record.valor === 'string') {
-              valorNumerico = parseCurrencyForBackend(record.valor);
+              valorNumerico = parseFloat(record.valor.replace(/\./g, '').replace(',', '.')) || 0;
           } else {
               valorNumerico = record.valor || 0;
           }
           return total + valorNumerico;
       }, 0);
+  };
+
+  // Helper function to normalize date for comparison
+  const normalizeDate = (dateString) => {
+      if (!dateString) return null;
+      
+      // Extract just the date part from the ISO string
+      const datePart = dateString.split('T')[0];
+      
+      // Create a date object with noon time to avoid timezone issues
+      const date = new Date(`${datePart}T12:00:00`);
+      
+      // Return a new date with just the year, month, and day components
+      return new Date(date.getFullYear(), date.getMonth(), date.getDate());
   };
 
   // Today's records - using normalized dates for comparison
@@ -542,3 +595,5 @@ export const calculateDateSummaries = (records) => {
       month: calculateTotal(monthRecords)
   };
 };
+
+

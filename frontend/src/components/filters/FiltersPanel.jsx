@@ -6,7 +6,7 @@ import { FaTimes } from 'react-icons/fa';
  * @param {Object} props Component props
  * @returns {JSX.Element} FiltersPanel component
  */
-const FiltersPanel = ({
+export default function FiltersPanel({
     dateFilter,
     startDate,
     endDate,
@@ -14,16 +14,37 @@ const FiltersPanel = ({
     selectedTipo,
     selectedCategoria,
     lojas = [],
+    tiposPagamento = [],
     tiposDespesa = [],
+    categoriasPagamento = [],
     categoriasDespesa = [],
+    searchValue = '',
     onStartDateChange,
     onEndDateChange,
     onLojaChange,
     onTipoChange,
     onCategoriaChange,
     onSearchChange,
-    onResetFilters
-}) => {
+    onResetFilters,
+    pageName = 'despesa' // Default to despesa
+}) {
+
+    // Determine which types to use based on pageName
+    const tipos = pageName === 'caixa' ? tiposPagamento : tiposDespesa;
+
+    // Determine if we should show the categoria field
+    const showCategoria = pageName === 'despesa' || (pageName === 'caixa' && categoriasPagamento?.length > 0);
+
+    // Get the appropriate categorias based on page type
+    const categorias = pageName === 'caixa' ? categoriasPagamento : categoriasDespesa;
+
+    // Determine the relationship field name based on pageName
+    const tipoRelationField = pageName === 'caixa' ? 'tipo_pagamento_id' : 'tipo_despesa_id';
+
+    // Labels based on page type
+    const tipoLabel = pageName === 'caixa' ? 'Tipo de Pagamento' : 'Tipo';
+    const categoriaLabel = pageName === 'caixa' ? 'Categoria de Pagamento' : 'Categoria';
+
     return (
         <div className="bg-base-200 p-2 rounded-lg mb-3">
             <div className="flex justify-between items-center mb-1">
@@ -83,7 +104,7 @@ const FiltersPanel = ({
 
                 <div className="form-control">
                     <label className="label py-0">
-                        <span className="label-text text-xs">Tipo</span>
+                        <span className="label-text text-xs">{tipoLabel}</span>
                     </label>
                     <select
                         className="select select-bordered select-xs md:select-sm w-full"
@@ -91,32 +112,38 @@ const FiltersPanel = ({
                         onChange={(e) => onTipoChange(e.target.value)}
                     >
                         <option value="">Todos</option>
-                        {tiposDespesa.map(tipo => (
-                            <option key={tipo.id} value={tipo.id}>{tipo.nome}</option>
+                        {tipos.map(tipo => (
+                            <option key={tipo.id} value={tipo.id}>
+                                {tipo.descricao || tipo.nome || '(Sem descrição)'}
+                            </option>
                         ))}
                     </select>
                 </div>
 
-                <div className="form-control">
-                    <label className="label py-0">
-                        <span className="label-text text-xs">Categoria</span>
-                    </label>
-                    <select
-                        className="select select-bordered select-xs md:select-sm w-full"
-                        value={selectedCategoria}
-                        onChange={(e) => onCategoriaChange(e.target.value)}
-                        disabled={!selectedTipo}
-                    >
-                        <option value="">Todas</option>
-                        {categoriasDespesa
-                            .filter(cat => !selectedTipo || cat.tipo_despesa_id === selectedTipo)
-                            .map(categoria => (
-                                <option key={categoria.id} value={categoria.id}>{categoria.nome}</option>
-                            ))
-                        }
-                    </select>
-                </div>
-
+                {/* Only show categoria if needed */}
+                {showCategoria && onCategoriaChange && (
+                    <div className="form-control">
+                        <label className="label py-0">
+                            <span className="label-text text-xs">{categoriaLabel}</span>
+                        </label>
+                        <select
+                            className="select select-bordered select-xs md:select-sm w-full"
+                            value={selectedCategoria || ''}
+                            onChange={(e) => onCategoriaChange(e.target.value)}
+                            disabled={!selectedTipo}
+                        >
+                            <option value="">Todas</option>
+                            {categorias
+                                .filter(cat => !selectedTipo || cat[tipoRelationField] === selectedTipo)
+                                .map(categoria => (
+                                    <option key={categoria.id} value={categoria.id}>
+                                        {categoria.descricao || categoria.nome || '(Sem descrição)'}
+                                    </option>
+                                ))
+                            }
+                        </select>
+                    </div>
+                )}
                 <div className="form-control">
                     <label className="label py-0">
                         <span className="label-text text-xs">Busca</span>
@@ -125,6 +152,7 @@ const FiltersPanel = ({
                         type="text"
                         placeholder="Buscar..."
                         className="input input-bordered input-xs md:input-sm w-full"
+                        value={searchValue}
                         onChange={(e) => onSearchChange(e.target.value)}
                     />
                 </div>
@@ -133,4 +161,3 @@ const FiltersPanel = ({
     );
 };
 
-export default FiltersPanel;

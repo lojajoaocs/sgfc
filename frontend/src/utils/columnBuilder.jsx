@@ -60,13 +60,13 @@ export function buildDateColumn(accessor, header, className = 'min-w-[120px]') {
 }
 
 /**
- * Builds a progress column with percentage and visual indicator
- * @param {string} realizadoField - Field name for the realized value
- * @param {string} metaField - Field name for the target value
- * @param {string} header - Column header text
- * @param {object} options - Additional options for the column
- * @returns {object} Column configuration
- */
+* Builds a progress column with percentage and visual indicator
+  * @param { string } realizadoField - Field name for the realized value
+    * @param { string } metaField - Field name for the target value
+      * @param { string } header - Column header text
+        * @param { object } options - Additional options for the column
+          * @returns { object } Column configuration
+            */
 export const buildProgressColumn = (realizadoField, metaField, header = 'Progresso', options = {}) => {
   return {
     header,
@@ -103,7 +103,7 @@ export const buildProgressColumn = (realizadoField, metaField, header = 'Progres
           <div className="w-full bg-gray-200 rounded-full h-2.5">
             <div
               className={`h-2.5 rounded-full ${percentage < 30 ? 'bg-red-500' :
-                  percentage < 70 ? 'bg-yellow-500' : 'bg-green-500'
+                percentage < 70 ? 'bg-yellow-500' : 'bg-green-500'
                 }`}
               style={{ width: `${percentage}%` }}
             ></div>
@@ -113,6 +113,7 @@ export const buildProgressColumn = (realizadoField, metaField, header = 'Progres
     }
   };
 };
+
 
 /**
  * Builds a status column with toggle functionality
@@ -441,5 +442,79 @@ export function buildFunctionColumn(header = 'Funções', options = {}) {
         </div>
       );
     }
+  };
+}
+
+/**
+ * Builds a summary card component for displaying totals
+ * @param {Object} options - Configuration options
+ * @param {Function} options.calculateTotals - Function to calculate totals from data
+ * @param {Array} options.summaryFields - Fields to display in summary
+ * @param {String} options.className - Additional CSS classes
+ * @returns {Function} - Render function for summary component
+ */
+export function buildSummaryCard(options = {}) {
+  const {
+    // This is actually used when calling calculateTotals(data) below
+    // eslint-disable-next-line no-unused-vars
+    calculateTotals = (data) => ({}),
+    summaryFields = [],
+    className = '',
+    icon = null
+  } = options;
+
+  return function SummaryCard({ data }) {
+    // Here calculateTotals is used with the data parameter
+    const totals = calculateTotals(data);
+
+    return (
+      <div className={`card bg-base-200 shadow-sm p-2 ${className}`}>
+        <div className="flex justify-between items-center">
+          <div className="flex items-center gap-1">
+            {icon || <FaCalculator size={12} className="text-primary" />}
+            <span className="text-xs font-medium">Resumo</span>
+          </div>
+          <div className="flex flex-col items-end">
+            {summaryFields.map((field, index) => (
+              <div key={index} className="flex items-center gap-1">
+                <span className="text-xs">{field.label}:</span>
+                <span className={`${field.valueClassName || 'text-sm font-bold'}`}>
+                  {field.format ? field.format(totals[field.key]) : totals[field.key]}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  };
+}
+
+/**
+ * Builds an expandable/editable row configuration
+ * @param {Object} options - Configuration options
+ * @param {Function} options.onEdit - Function to call when edit is requested
+ * @param {Function} options.onDelete - Function to call when delete is requested (unused but kept for API consistency)
+ * @param {Boolean} options.doubleClickToEdit - Whether double-click triggers edit
+ * @returns {Object} - Row configuration object
+ */
+export function buildExpandableRowConfig(options = {}) {
+  const {
+    onEdit,
+    // onDelete is declared but not used in this function
+    // keeping it in the parameters for API consistency
+    doubleClickToEdit = true,
+    expandedContentRender = null
+  } = options;
+
+  return {
+    onRowClick: doubleClickToEdit ? (row) => onEdit(row.id) : null,
+    // Fix: Use the row parameter or remove it if not needed
+    rowClassName: () => `hover:bg-base-200 cursor-pointer transition-colors duration-150`,
+    rowProps: () => ({
+      title: doubleClickToEdit ? "Duplo clique para editar" : "",
+      "data-expandable": expandedContentRender ? "true" : "false"
+    }),
+    expandedContentRender
   };
 }

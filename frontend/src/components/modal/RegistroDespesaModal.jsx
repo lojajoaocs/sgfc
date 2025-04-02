@@ -6,6 +6,7 @@ import Loading from '../Loading';
 import { formatCurrencyInput, formatDateForBackend, formatDateForDisplay, formatDateForDateInput, formatCurrency } from '../../utils/formattDateCurrency';
 import { errorToastObject } from '../../utils/toastObject';
 import { useRegistroDespesa } from '../../hooks/useRegistroDespesa';
+import { haveDespesaRecordsChanged } from '../../utils/recordComparison';
 
 export default function RegistroDespesaModal({
   isOpen,
@@ -152,7 +153,7 @@ export default function RegistroDespesaModal({
     }
   }, [isOpen, registroDespesa, initialMultipleEntries, initialRegistros, getInitialFormState]);
 
-  const hasDataChanged = useCallback(() => {
+  /* const hasDataChanged = useCallback(() => {
     if (!originalData) return true;
 
     // Check each field for changes
@@ -167,7 +168,7 @@ export default function RegistroDespesaModal({
     if (Math.abs(formData.valor - originalData.valor) > epsilon) return true;
 
     return false;
-  }, [formData, originalData]);
+  }, [formData, originalData]); */
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -327,6 +328,13 @@ export default function RegistroDespesaModal({
     setRegistros(prev => prev.filter((_, i) => i !== index));
   };
 
+  const hasDataChanged = useCallback(() => {
+    if (!originalData) return true;
+    return haveDespesaRecordsChanged(formData, originalData);
+  }, [formData, originalData]);
+
+  // Then update the handleSubmit function:
+
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -345,31 +353,20 @@ export default function RegistroDespesaModal({
             const originalRecord = initialRegistros.find(r => r.id === registro.id);
 
             // If original record exists and has changed, add to update list
-            if (originalRecord) {
-              // Check if any important fields have changed
-              const hasChanged =
-                registro.descricao !== originalRecord.descricao ||
-                registro.valor !== originalRecord.valor ||
-                registro.data !== originalRecord.data ||
-                registro.loja_id !== originalRecord.loja_id ||
-                registro.tipo_despesa_id !== originalRecord.tipo_despesa_id ||
-                registro.categoria_despesa_id !== originalRecord.categoria_despesa_id;
+            if (originalRecord && haveDespesaRecordsChanged(registro, originalRecord)) {
+              // Create a clean copy without displayValue
+              const cleanRegistro = { ...registro };
+              delete cleanRegistro.displayValue;
 
-              if (hasChanged) {
-                // Create a clean copy without displayValue
-                const cleanRegistro = { ...registro };
-                delete cleanRegistro.displayValue;
-
-                recordsToUpdate.push({
-                  ...cleanRegistro,
-                  data: formatDateForBackend(registro.data),
-                  valor: registro.valor,
-                  userId: userId || registro.userId,
-                  loja_id: registro.loja_id,
-                  categoria_despesa_id: registro.categoria_despesa_id,
-                  tipo_despesa_id: registro.tipo_despesa_id
-                });
-              }
+              recordsToUpdate.push({
+                ...cleanRegistro,
+                data: formatDateForBackend(registro.data),
+                valor: registro.valor,
+                userId: userId || registro.userId,
+                loja_id: registro.loja_id,
+                categoria_despesa_id: registro.categoria_despesa_id,
+                tipo_despesa_id: registro.tipo_despesa_id
+              });
             }
           } else {
             // This is a new record - add to create list
@@ -403,6 +400,11 @@ export default function RegistroDespesaModal({
           toast.success(`${recordsToCreate.length} novos registros criados com sucesso!`);
         }
 
+        // If no records were updated or created, show a message
+        if (recordsToUpdate.length === 0 && recordsToCreate.length === 0) {
+          toast.info('Nenhuma alteração detectada nos registros');
+        }
+
         if (onSave) onSave();
         onClose();
       } catch (error) {
@@ -419,8 +421,8 @@ export default function RegistroDespesaModal({
       return;
     }
 
-    // Check if data has changed
-    if (registroDespesa && !hasDataChanged()) {
+    // Check if data has changed using the utility function
+    if (registroDespesa && !haveDespesaRecordsChanged(formData, originalData)) {
       toast.info('Nenhuma alteração detectada');
       onClose();
       return;
@@ -460,6 +462,7 @@ export default function RegistroDespesaModal({
     }
   };
 
+  
   const handleClose = () => {
     if (hasDataChanged() || registros.length > 0) {
       setIsConfirmModalOpen(true);

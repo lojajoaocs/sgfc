@@ -16,7 +16,10 @@ export default function DataTable({
   includeStatusColumn = false,
   statusColumnOptions = {},
   includeActionsColumn = false,
-  actionsColumnOptions = {}
+  actionsColumnOptions = {},
+  hideFilters = false, // New prop to hide filters
+  expandableRowConfig = null, // New prop for expandable row configuration
+  compact = false // New prop for compact table style
 }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchField, setSearchField] = useState(defaultSearchField || (searchFields.length > 0 ? searchFields[0].value : ''));
@@ -97,10 +100,59 @@ export default function DataTable({
     return row[column.accessor] || '';
   };
 
+  // Handle row click with expandable row support
+  const handleRowClick = (row) => {
+    // If expandableRowConfig is provided and has onRowClick, call it
+    if (expandableRowConfig && expandableRowConfig.onRowClick) {
+      expandableRowConfig.onRowClick(row);
+    } 
+    // Otherwise, use the default onRowClick if provided
+    else if (onRowClick) {
+      onRowClick(row);
+    }
+  };
+
+  // Get row class name with expandable row support
+  const getRowClassName = (row) => {
+    let className = onRowClick || expandableRowConfig ? 'cursor-pointer hover:bg-base-200' : '';
+    
+    // Add compact class if compact prop is true
+    if (compact) {
+      className += ' h-8';
+    }
+    
+    // If expandableRowConfig is provided and has rowClassName, call it
+    if (expandableRowConfig && expandableRowConfig.rowClassName) {
+      const customClassName = expandableRowConfig.rowClassName(row);
+      className = `${className} ${customClassName}`;
+    }
+    
+    return className;
+  };
+
+  // Get row props with expandable row support
+  const getRowProps = (row) => {
+    const props = {};
+    
+    // If expandableRowConfig is provided and has rowProps, call it
+    if (expandableRowConfig && expandableRowConfig.rowProps) {
+      Object.assign(props, expandableRowConfig.rowProps(row));
+    }
+    
+    return props;
+  };
+
+  // Check if a row is expanded
+  const isRowExpanded = (row) => {
+    return expandableRowConfig && 
+           expandableRowConfig.isRowExpanded && 
+           expandableRowConfig.isRowExpanded(row);
+  };
+
   return (
     <div className="w-full">
-      {/* Search and Filter Controls */}
-      {(searchable || filterOptions.length > 0) && (
+      {/* Search and Filter Controls - Only show if hideFilters is false */}
+      {!hideFilters && (searchable || filterOptions.length > 0) && (
         <div className="flex flex-wrap gap-2 mb-4">
           {searchable && (
             <div className="flex flex-1 gap-2">
@@ -145,7 +197,7 @@ export default function DataTable({
 
       {/* Table */}
       <div className="overflow-x-auto">
-        <table className={`table w-full ${className}`}>
+        <table className={`table w-full ${compact ? 'table-compact' : ''} ${className}`}>
           <thead>
             <tr>
               {allColumns.map((column, index) => (
@@ -161,20 +213,30 @@ export default function DataTable({
           <tbody>
             {filteredData.length > 0 ? (
               filteredData.map((row, rowIndex) => (
-                <tr
-                  key={row.id || rowIndex}
-                  className={onRowClick ? 'cursor-pointer hover:bg-base-200' : ''}
-                  onClick={onRowClick ? () => onRowClick(row) : undefined}
-                >
-                  {allColumns.map((column, colIndex) => (
-                    <td
-                      key={colIndex}
-                      className={column.cellClassName || ''}
-                    >
-                      {renderCell(row, column)}
-                    </td>
-                  ))}
-                </tr>
+                <React.Fragment key={row.id || rowIndex}>
+                  <tr
+                    className={getRowClassName(row)}
+                    onClick={() => handleRowClick(row)}
+                    {...getRowProps(row)}
+                  >
+                    {allColumns.map((column, colIndex) => (
+                      <td
+                        key={colIndex}
+                        className={column.cellClassName || ''}
+                      >
+                        {renderCell(row, column)}
+                      </td>
+                    ))}
+                  </tr>
+                  {/* Expandable content row */}
+                  {isRowExpanded(row) && expandableRowConfig.expandedContentRender && (
+                    <tr className="expanded-content">
+                      <td colSpan={allColumns.length} className="p-0 border-t-0">
+                        {expandableRowConfig.expandedContentRender(row)}
+                      </td>
+                    </tr>
+                  )}
+                </React.Fragment>
               ))
             ) : (
               <tr>
@@ -189,3 +251,4 @@ export default function DataTable({
     </div>
   );
 }
+

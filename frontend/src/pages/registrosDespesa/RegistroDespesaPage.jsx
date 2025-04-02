@@ -44,6 +44,7 @@ export default function RegistroDespesaPage() {
     const [endDate, setEndDate] = useState('');
     const [showFilters, setShowFilters] = useState(false);
     const [dateFilter, setDateFilter] = useState('');
+    const [searchInputValue, setSearchInputValue] = useState('');
 
     // UI state
     const [expandedGroups, setExpandedGroups] = useState({});
@@ -68,6 +69,15 @@ export default function RegistroDespesaPage() {
         const { startDate: newStartDate, endDate: newEndDate } = getDateRangeForFilter(filter);
         setStartDate(newStartDate);
         setEndDate(newEndDate);
+
+        // Add debug logging
+        console.log(`Date filter changed to: ${filter}`);
+        console.log(`New date range: ${newStartDate} to ${newEndDate}`);
+
+        // If it's a custom filter but no dates are set, don't apply filtering
+        if (filter === 'custom' && (!newStartDate || !newEndDate)) {
+            console.log('Custom filter with empty dates - not filtering');
+        }
     }, []);
 
     // Debounced search - properly implemented
@@ -75,9 +85,26 @@ export default function RegistroDespesaPage() {
         setSearchQuery(value);
     }, 300);
 
+    const handleSearchChange = (value) => {
+        setSearchInputValue(value);
+        debouncedSearch(value);
+    };
+
+    // Group registros by date and loja
+    // Remove this first implementation completely
+    // const groupedData = useMemo(() => {
+    //   if (!registrosDespesa) return [];
+    //   console.log('Total records before filtering:', registrosDespesa.length);
+    //   // ... rest of the first implementation
+    // }, [registrosDespesa, searchQuery, startDate, endDate, selectedLoja, selectedTipo, selectedCategoria, filterRegistrosDespesa]);
+
+    // Keep only the second implementation, but enhance it with the debug logging from the first one
+
     // Group registros by date and loja
     const groupedData = useMemo(() => {
         if (!registrosDespesa) return [];
+
+        //console.log('Total records before filtering:', registrosDespesa.length);
 
         // Start with all records
         let filtered = [...registrosDespesa];
@@ -85,21 +112,27 @@ export default function RegistroDespesaPage() {
         // Apply search filter if provided
         if (searchQuery.trim()) {
             filtered = filterRegistrosDespesa(searchQuery);
+            console.log('After search filter:', filtered.length);
         }
 
         // Apply date filter ONLY if both dates are provided
         if (startDate && endDate) {
-            const start = new Date(startDate);
-            start.setHours(0, 0, 0, 0); // Start of day
+            console.log(`Filtering by date range: ${startDate} to ${endDate}`);
 
-            const end = new Date(endDate);
-            end.setHours(23, 59, 59, 999); // End of day
+            // Create date objects with fixed time to avoid timezone issues
+            const start = new Date(`${startDate}T00:00:00`);
+            const end = new Date(`${endDate}T23:59:59`);
 
             filtered = filtered.filter(registro => {
-                // Ensure we're working with a Date object
-                const registroDate = new Date(registro.data);
-                return registroDate >= start && registroDate <= end;
+                // Parse the date from the registro, handling timezone issues
+                const dateStr = registro.data.split('T')[0];
+                const registroDate = new Date(`${dateStr}T12:00:00`);
+
+                const isInRange = registroDate >= start && registroDate <= end;
+                return isInRange;
             });
+
+            console.log('After date filter:', filtered.length);
         }
 
         // Apply loja filter if selected
@@ -107,6 +140,7 @@ export default function RegistroDespesaPage() {
             filtered = filtered.filter(registro =>
                 registro.lojaId === selectedLoja || registro.loja?.id === selectedLoja
             );
+            console.log('After loja filter:', filtered.length);
         }
 
         // Apply tipo filter if selected
@@ -115,6 +149,7 @@ export default function RegistroDespesaPage() {
                 registro.tipo_despesa_id === selectedTipo ||
                 registro.tipoDespesa?.id === selectedTipo
             );
+            console.log('After tipo filter:', filtered.length);
         }
 
         // Apply categoria filter if selected
@@ -123,13 +158,22 @@ export default function RegistroDespesaPage() {
                 registro.categoria_despesa_id === selectedCategoria ||
                 registro.categoriaDespesa?.id === selectedCategoria
             );
+            console.log('After categoria filter:', filtered.length);
         }
 
-        // Group by date and loja
+        // Group by date and loja - FIXED VERSION
         const grouped = filtered.reduce((acc, registro) => {
-            // Format date for display and grouping
-            const dateObj = new Date(registro.data);
-            const date = new Intl.DateTimeFormat('pt-BR').format(dateObj);
+            // Extract just the date part from the ISO string
+            const datePart = registro.data.split('T')[0];
+
+            // Create a date object with noon time to avoid timezone issues
+            const dateObj = new Date(`${datePart}T12:00:00`);
+
+            // Format the date for display using the browser's locale
+            const date = dateObj.toLocaleDateString('pt-BR');
+
+            // For debugging
+            //console.log(`Record ID: ${registro.id}, Original date: ${registro.data}, Formatted date: ${date}`);
 
             const lojaId = registro.lojaId || registro.loja?.id;
             const lojaNome = registro.loja?.nome || 'Loja Desconhecida';
@@ -152,12 +196,13 @@ export default function RegistroDespesaPage() {
 
         // Sort by date (newest first)
         return Object.values(grouped).sort((a, b) => {
-            // Parse dates for comparison
-            const dateA = new Date(a.registros[0].data);
-            const dateB = new Date(b.registros[0].data);
+            // Parse dates for comparison - use the first registro's data
+            const dateA = new Date(a.registros[0].data.split('T')[0] + 'T12:00:00');
+            const dateB = new Date(b.registros[0].data.split('T')[0] + 'T12:00:00');
             return dateB - dateA;
         });
     }, [registrosDespesa, searchQuery, startDate, endDate, selectedLoja, selectedTipo, selectedCategoria, filterRegistrosDespesa]);
+
 
     // Calculate totals for each group
     const groupTotals = useMemo(() => {
@@ -205,13 +250,13 @@ export default function RegistroDespesaPage() {
     // Reset filters
     const resetFilters = useCallback(() => {
         setSearchQuery('');
+        setSearchInputValue('');
         setSelectedLoja('');
         setSelectedTipo('');
         setSelectedCategoria('');
         setStartDate('');
         setEndDate('');
-        setDateFilter('all'); // Set to 'all' instead of empty string
-
+        setDateFilter('all');
         // Reset search input if it's a controlled component
         const searchInput = document.querySelector('input[placeholder="Buscar..."]');
         if (searchInput) searchInput.value = '';
@@ -436,6 +481,7 @@ export default function RegistroDespesaPage() {
                     lojas={lojas}
                     tiposDespesa={tiposDespesa}
                     categoriasDespesa={categoriasDespesa}
+                    searchValue={searchInputValue}
                     onStartDateChange={setStartDate}
                     onEndDateChange={setEndDate}
                     onLojaChange={setSelectedLoja}
@@ -444,8 +490,9 @@ export default function RegistroDespesaPage() {
                         setSelectedCategoria(''); // Reset categoria when tipo changes
                     }}
                     onCategoriaChange={setSelectedCategoria}
-                    onSearchChange={debouncedSearch}
+                    onSearchChange={handleSearchChange}
                     onResetFilters={resetFilters}
+                    pageName="despesa"
                 />
             )}
 
@@ -527,4 +574,3 @@ export default function RegistroDespesaPage() {
         </div>
     );
 }
-

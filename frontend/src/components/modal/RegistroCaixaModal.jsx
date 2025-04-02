@@ -1,40 +1,39 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { toast } from 'react-toastify';
-import {
-    FaTimes,
-    FaSave,
-    FaMoneyBill,
-    FaCreditCard,
-    FaWallet,
-    FaCalculator,
-    FaTrash,
-    FaEdit,
-    FaPlus,
-    FaCheck
-} from 'react-icons/fa';
-import { instance } from '../../services/axios';
+import { FaTimes, FaSave, FaPlus, FaTrash, FaCalculator, FaEdit, FaMoneyBill, FaCreditCard, FaWallet, FaCheck } from 'react-icons/fa';
 import ConfirmationModal from './ConfirmationModal';
 import Loading from '../Loading';
 import { formatCurrencyInput, formatDateForBackend, formatDateForDisplay, formatDateForDateInput, formatCurrency } from '../../utils/formattDateCurrency';
 import { errorToastObject } from '../../utils/toastObject';
-import { useCategoriaPagamento } from '../../hooks/useCategoriaPagamento';
+import { useRegistroCaixa } from '../../hooks/useRegistroCaixa';
+import { haveCaixaRecordsChanged } from '../../utils/recordComparison';
 
 export default function RegistroCaixaModal({
     isOpen,
     onClose,
     registroCaixa,
+    multipleEntries: initialMultipleEntries = false,
+    initialRegistros = [],
     onSave,
+    tiposPagamento,
+    categoriasPagamento,
     lojas,
-    tiposPagamento = [],
     userId
 }) {
+    // Get functions from the hook
+    const {
+        createRegistroCaixa,
+        createManyRegistrosCaixa,
+        updateRegistroCaixa,
+        updateManyRegistrosCaixa,
+    } = useRegistroCaixa();
+
     const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     const [errors, setErrors] = useState({});
     const [originalData, setOriginalData] = useState(null);
-
-    // Get categories from hook
-    const { categoriasPagamento } = useCategoriaPagamento();
+    const [multipleEntries, setMultipleEntries] = useState(initialMultipleEntries);
+    const [registros, setRegistros] = useState([]);
 
     // Base form data
     const [baseFormData, setBaseFormData] = useState({
@@ -44,103 +43,199 @@ export default function RegistroCaixaModal({
         userId: userId || ''
     });
 
-    // Payment entries list
-    const [paymentEntries, setPaymentEntries] = useState([]);
+    // Payment entry for single record mode
+    const [paymentForm, setPaymentForm] = useState({
+        tipo_pagamento_id: '',
+        categoria_pagamento_id: '',
+        valor: 0,
+        displayValue: ''
+    });
 
-    // Track which entry is being edited
-    const [editingIndex, setEditingIndex] = useState(-1);
+    /* // Calculate total value
+    const totalValue = useMemo(() => {
+        return parseFloat(paymentForm.valor) || 0;
+    }, [paymentForm.valor]); */
 
-    // Debug tiposPagamento
-    useEffect(() => {
-        console.log('tiposPagamento:', tiposPagamento);
-    }, [tiposPagamento]);
+    // Calculate total from all registros in batch mode
+    const totalBatch = useMemo(() => {
+        if (!multipleEntries || registros.length === 0) return 0;
 
-    // Helper function to format tipo pagamento enum
-    const formatTipoPagamento = (tipo) => {
-        if (!tipo) return '';
-
-        // Convert SNAKE_CASE to Title Case
-        return tipo
-            .split('_')
-            .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
-            .join(' ');
-    };
+        return registros.reduce((sum, registro) => {
+            return sum + (parseFloat(registro.valor) || 0);
+        }, 0);
+    }, [multipleEntries, registros]);
 
     // Get payment type icon based on name
     const getPaymentIcon = (nome) => {
-        const lowerName = (nome || '').toLowerCase();
-        if (lowerName.includes('dinheiro')) return <FaMoneyBill className="text-success" title="Dinheiro" />;
-        if (lowerName.includes('crédito') || lowerName.includes('credito')) return <FaCreditCard className="text-primary" title="Cartão de Crédito" />;
-        if (lowerName.includes('débito') || lowerName.includes('debito')) return <FaCreditCard className="text-info" title="Cartão de Débito" />;
-        if (lowerName.includes('pix')) return <FaWallet className="text-warning" title="PIX" />;
-        return <FaWallet title="Outro Método de Pagamento" />;
+        if (!nome) return <FaWallet />;
+
+        const lowerName = nome.toLowerCase();
+        if (lowerName.includes('dinheiro')) return <FaMoneyBill className="text-success" />;
+        if (lowerName.includes('crédito')) return <FaCreditCard className="text-primary" />;
+        if (lowerName.includes('débito')) return <FaCreditCard className="text-info" />;
+        if (lowerName.includes('pix')) return <FaWallet className="text-warning" />;
+        return <FaWallet />;
     };
 
-    // Calculate total from all payment entries
-    const totalCaixa = paymentEntries.reduce((sum, entry) => sum + (parseFloat(entry.valor) || 0), 0);
-
-    // Load registro data when editing
+    // Initialize form data when modal opens
     useEffect(() => {
-        if (isOpen && registroCaixa) {
-            // Set base data
-            setBaseFormData({
-                id: registroCaixa.id,
-                data: formatDateForDisplay(new Date(registroCaixa.data || new Date())),
-                loja_id: registroCaixa.loja_id || '',
-                descricao: registroCaixa.descricao || '',
-                userId: userId || ''
-            });
+        if (isOpen) {
+            // Handle batch edit mode
+            if (initialMultipleEntries && initialRegistros.length > 0) {
+                // Enable multiple entries mode
+                setMultipleEntries(true);
 
-            // If we have payment records in the registroCaixa
-            if (registroCaixa.pagamentos && Array.isArray(registroCaixa.pagamentos)) {
-                // Map existing payment records to our format
-                const existingPayments = registroCaixa.pagamentos.map(pag => {
-                    const tipoPagamento = pag.tipo_pagamento || {};
-                    const categoriaPagamento = pag.categoria_pagamento || {};
-
-                    return {
-                        id: pag.id,
-                        tipo_pagamento_id: pag.tipo_pagamento_id,
-                        tipo_pagamento_nome: tipoPagamento.descricao || formatTipoPagamento(tipoPagamento.tipo) || 'Pagamento',
-                        categoria_pagamento_id: pag.categoria_pagamento_id || '',
-                        categoria_pagamento_nome: categoriaPagamento.nome || '',
-                        valor: pag.valor || 0,
-                        displayValue: (pag.valor || 0).toLocaleString('pt-BR', {
+                // Use the provided initialRegistros
+                setRegistros(initialRegistros.map(registro => {
+                    // Format the display value for currency
+                    const displayValue = typeof registro.valor === 'number'
+                        ? registro.valor.toLocaleString('pt-BR', {
                             minimumFractionDigits: 2,
                             maximumFractionDigits: 2
                         })
+                        : registro.valor || '0,00';
+
+                    // Handle date with timezone awareness
+                    const datePart = registro.data.split('T')[0];
+                    const formattedDate = formatDateForDisplay(new Date(`${datePart}T12:00:00`));
+
+                    return {
+                        ...registro,
+                        data: formattedDate,
+                        displayValue: displayValue,
+                        // Also ensure we have the tipo and categoria objects for display
+                        tipoPagamento: tiposPagamento?.find(t => t.id === registro.tipo_pagamento_id),
+                        categoriaPagamento: categoriasPagamento?.find(c => c.id === registro.categoria_pagamento_id)
                     };
+                }));
+
+                // Set form data to default or first item values for convenience
+                if (initialRegistros.length > 0) {
+                    const firstItem = initialRegistros[0];
+                    setBaseFormData({
+                        id: '',
+                        data: formatDateForDisplay(new Date()),
+                        loja_id: firstItem.loja_id || '',
+                        descricao: '',
+                        userId: userId || firstItem.userId || firstItem.user_id || ''
+                    });
+                } else {
+                    setBaseFormData({
+                        id: '',
+                        data: formatDateForDisplay(new Date()),
+                        loja_id: '',
+                        descricao: '',
+                        userId: userId || ''
+                    });
+                }
+
+                // Reset payment form
+                setPaymentForm({
+                    tipo_pagamento_id: '',
+                    categoria_pagamento_id: '',
+                    valor: 0,
+                    displayValue: ''
                 });
 
-                setPaymentEntries(existingPayments);
+                setOriginalData(null);
+            }
+            // Handle single record edit
+            else if (registroCaixa) {
+                // Extract date part and create a date with noon time to avoid timezone issues
+                const datePart = registroCaixa.data.split('T')[0];
+                const dateWithNoon = new Date(`${datePart}T12:00:00`);
+
+                // Format dates for display
+                const formattedData = {
+                    ...registroCaixa,
+                    data: formatDateForDisplay(dateWithNoon)
+                };
+
+                setBaseFormData({
+                    id: formattedData.id || '',
+                    data: formattedData.data,
+                    loja_id: formattedData.loja_id || '',
+                    descricao: formattedData.descricao || '',
+                    userId: userId || formattedData.user_id || ''
+                });
+
+                setOriginalData(formattedData);
+
+                // Set payment form with the registro's payment data
+                setPaymentForm({
+                    tipo_pagamento_id: registroCaixa.tipo_pagamento_id || '',
+                    categoria_pagamento_id: registroCaixa.categoria_pagamento_id || '',
+                    valor: typeof registroCaixa.valor === 'number' ? registroCaixa.valor :
+                        parseFloat(String(registroCaixa.valor).replace(/\./g, '').replace(',', '.')) || 0,
+                    displayValue: typeof registroCaixa.valor === 'number'
+                        ? registroCaixa.valor.toLocaleString('pt-BR', {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2
+                        })
+                        : registroCaixa.valor || '0,00'
+                });
+
+                // Single record edit
+                setMultipleEntries(false);
+                setRegistros([]);
+            }
+            // New record
+            else {
+                setBaseFormData({
+                    id: '',
+                    data: formatDateForDisplay(new Date()),
+                    loja_id: '',
+                    descricao: '',
+                    userId: userId || ''
+                });
+
+                setOriginalData(null);
+
+                // Reset payment form
+                setPaymentForm({
+                    tipo_pagamento_id: '',
+                    categoria_pagamento_id: '',
+                    valor: 0,
+                    displayValue: ''
+                });
+
+                setRegistros([]);
+
+                // Use the provided multipleEntries flag
+                setMultipleEntries(initialMultipleEntries);
             }
 
-            setOriginalData({
-                ...registroCaixa,
-                pagamentos: registroCaixa.pagamentos || []
-            });
-        } else if (isOpen) {
-            // Reset for new record
-            setBaseFormData({
-                data: formatDateForDisplay(new Date()),
-                loja_id: '',
-                descricao: '',
-                userId: userId || ''
-            });
-
-            // Reset payment entries
-            setPaymentEntries([]);
-            setEditingIndex(-1);
-
-            setOriginalData(null);
+            // Reset errors
+            setErrors({});
         }
-    }, [isOpen, registroCaixa, userId]);
+    }, [isOpen, registroCaixa, initialMultipleEntries, initialRegistros, userId, tiposPagamento, categoriasPagamento]);
 
-    // Handle base form data changes
-    const handleBaseChange = (e) => {
-        const { name, value, type } = e.target;
 
-        if (name === 'data' && type === 'date') {
+    // Check if data has changed
+    /* const hasDataChanged = useCallback(() => {
+        if (!originalData) return true;
+
+        // Check base form data changes
+        if (baseFormData.descricao !== originalData.descricao) return true;
+        if (baseFormData.loja_id !== originalData.loja_id) return true;
+        if (baseFormData.data !== originalData.data) return true;
+
+        // Check payment data changes
+        if (paymentForm.tipo_pagamento_id !== originalData.tipo_pagamento_id) return true;
+        if (paymentForm.categoria_pagamento_id !== originalData.categoria_pagamento_id) return true;
+
+        // For numeric values, use a small epsilon to account for floating point precision
+        const epsilon = 0.001;
+        if (Math.abs(paymentForm.valor - originalData.valor) > epsilon) return true;
+
+        return false;
+    }, [baseFormData, originalData, paymentForm]); */
+
+    // Handle form input changes
+    const handleChange = (e) => {
+        const { name, value } = e.target;
+
+        if (name === 'data' && e.target.type === 'date') {
             // Date handling
             if (value) {
                 const [year, month, day] = value.split('-');
@@ -159,163 +254,74 @@ export default function RegistroCaixaModal({
         }
     };
 
-    // Add a new payment entry with validation
-    const addPaymentEntry = () => {
-        // If we're currently editing an entry, finish editing first
-        if (editingIndex >= 0) {
-            const currentEntry = paymentEntries[editingIndex];
+    // Handle payment form changes
+    const handlePaymentChange = (e) => {
+        const { name, value } = e.target;
 
-            // Validate the current entry before finishing edit
-            if (!currentEntry.tipo_pagamento_id || !currentEntry.categoria_pagamento_id || currentEntry.valor <= 0) {
-                toast.warning('Preencha o tipo, categoria e valor do pagamento atual antes de adicionar um novo');
-                return;
-            }
-
-            // Exit edit mode
-            setEditingIndex(-1);
-        } else {
-            // Add a new entry and start editing it
-            setPaymentEntries(prev => [
-                ...prev,
-                {
-                    tipo_pagamento_id: '',
-                    tipo_pagamento_nome: '',
-                    categoria_pagamento_id: '',
-                    categoria_pagamento_nome: '',
-                    valor: 0,
-                    displayValue: '0,00'
-                }
-            ]);
-
-            // Set the new entry as the one being edited
-            setEditingIndex(paymentEntries.length);
-        }
-    };
-
-    // Start editing an existing entry
-    const startEditingEntry = (index) => {
-        setEditingIndex(index);
-    };
-
-    // Finish editing an entry
-    const finishEditingEntry = (index) => {
-        const entry = paymentEntries[index];
-
-        // Validate the entry before finishing edit
-        if (!entry.tipo_pagamento_id || !entry.categoria_pagamento_id || entry.valor <= 0) {
-            toast.warning('Preencha o tipo, categoria e valor do pagamento antes de finalizar a edição');
-            return;
-        }
-
-        setEditingIndex(-1);
-    };
-
-    // Remove a payment entry
-    const removePaymentEntry = (index) => {
-        setPaymentEntries(prev => prev.filter((_, i) => i !== index));
-
-        // If we were editing this entry, reset editing state
-        if (editingIndex === index) {
-            setEditingIndex(-1);
-        } else if (editingIndex > index) {
-            // Adjust editing index if we remove an entry before the one being edited
-            setEditingIndex(editingIndex - 1);
-        }
-    };
-
-    // Handle payment entry changes
-    const handlePaymentEntryChange = (index, field, value) => {
-        setPaymentEntries(prev => {
-            const updated = [...prev];
-
-            if (field === 'tipo_pagamento_id') {
-                const selectedType = tiposPagamento.find(t => t.id === value);
-                updated[index] = {
-                    ...updated[index],
-                    [field]: value,
-                    tipo_pagamento_nome: selectedType ?
-                        (selectedType.descricao || formatTipoPagamento(selectedType.tipo)) : '',
-                    // Reset category when payment type changes
-                    categoria_pagamento_id: '',
-                    categoria_pagamento_nome: ''
-                };
-            } else if (field === 'categoria_pagamento_id') {
-                const selectedCategory = categoriasPagamento.find(c => c.id === value);
-                updated[index] = {
-                    ...updated[index],
-                    [field]: value,
-                    categoria_pagamento_nome: selectedCategory?.nome || ''
-                };
-            } else if (field === 'valor') {
-                // Handle currency formatting
-                if (value === '') {
-                    value = '0';
-                }
-
-                // Allow only numeric input, comma, and dot
-                if (!/^[0-9.,]*$/.test(value)) return updated;
-
-                // Remove existing formatting to get clean input
-                const cleanValue = value.replace(/\./g, '').replace(',', '');
-
-                // Format with thousands separators
-                const formattedValue = formatCurrencyInput(cleanValue);
-
-                // Convert to number for form data
-                const numericValue = parseFloat(formattedValue.replace(/\./g, '').replace(',', '.')) || 0;
-
-                updated[index] = {
-                    ...updated[index],
-                    valor: numericValue,
-                    displayValue: formattedValue
-                };
+        if (name === 'valor') {
+            // For currency field - use the formatCurrencyInput function
+            if (value === '') {
+                setPaymentForm(prev => ({
+                    ...prev,
+                    displayValue: '',
+                    valor: 0
+                }));
             } else {
-                updated[index] = {
-                    ...updated[index],
-                    [field]: value
-                };
+                // Allow numeric input, comma, and dot
+                if (/^[0-9.,]*$/.test(value)) {
+                    // Remove existing formatting to get clean input
+                    const cleanValue = value.replace(/\./g, '').replace(',', '');
+
+                    // Format with thousands separators
+                    const formattedValue = formatCurrencyInput(cleanValue);
+
+                    // Convert to number for form data (replace formatting for parsing)
+                    const numericValue = parseFloat(formattedValue.replace(/\./g, '').replace(',', '.')) || 0;
+
+                    setPaymentForm(prev => ({
+                        ...prev,
+                        displayValue: formattedValue,
+                        valor: numericValue
+                    }));
+                }
             }
+        } else {
+            setPaymentForm(prev => ({ ...prev, [name]: value }));
+        }
 
-            return updated;
-        });
-
-        // Clear errors
-        if (errors.paymentEntries) {
-            setErrors(prev => ({ ...prev, paymentEntries: null }));
+        // Clear payment errors
+        if (errors.payment) {
+            setErrors(prev => ({ ...prev, payment: null }));
         }
     };
 
-    // Format currency on blur
-    const handleValueBlur = (index) => {
-        setPaymentEntries(prev => {
-            const updated = [...prev];
-            const entry = updated[index];
+    // Handle currency blur to format properly
+    const handleCurrencyBlur = () => {
+        if (paymentForm.displayValue) {
+            // Convert the display value to a number
+            const numericValue = parseFloat(paymentForm.displayValue.replace(/\./g, '').replace(',', '.')) || 0;
 
             // Format with thousands separators and decimal comma
-            const formatted = entry.valor.toLocaleString('pt-BR', {
+            const formatted = numericValue.toLocaleString('pt-BR', {
                 minimumFractionDigits: 2,
                 maximumFractionDigits: 2
             });
 
-            updated[index] = {
-                ...entry,
-                displayValue: formatted
-            };
-
-            return updated;
-        });
+            setPaymentForm(prev => ({
+                ...prev,
+                displayValue: formatted,
+                valor: numericValue
+            }));
+        } else {
+            setPaymentForm(prev => ({
+                ...prev,
+                displayValue: '0,00',
+                valor: 0
+            }));
+        }
     };
 
-    // Get filtered categories for a payment type
-    const getFilteredCategories = (tipoId) => {
-        if (!categoriasPagamento || !tipoId) return [];
-
-        // Filter categories that match this payment type
-        return categoriasPagamento.filter(cat =>
-            cat.tipo_pagamento_id === tipoId && cat.ativo
-        );
-    };
-
+    // Validate the form
     const validateForm = () => {
         const newErrors = {};
 
@@ -327,20 +333,14 @@ export default function RegistroCaixaModal({
             newErrors.data = 'Data é obrigatória';
         }
 
-        // Check if there are any payment entries with values
-        const entriesWithValues = paymentEntries.filter(entry => entry.valor > 0);
+        // In single entry mode, require payment type and value
+        if (!multipleEntries) {
+            if (!paymentForm.tipo_pagamento_id) {
+                newErrors.tipo_pagamento_id = 'Tipo de pagamento é obrigatório';
+            }
 
-        if (entriesWithValues.length === 0) {
-            newErrors.paymentEntries = 'Adicione pelo menos um pagamento com valor';
-        } else {
-            // Only validate entries that have a value
-            const invalidEntries = entriesWithValues.some(entry =>
-                !entry.tipo_pagamento_id ||
-                !entry.categoria_pagamento_id
-            );
-
-            if (invalidEntries) {
-                newErrors.paymentEntries = 'Pagamentos com valor devem ter tipo e categoria selecionados';
+            if (paymentForm.valor <= 0) {
+                newErrors.valor = 'Valor deve ser maior que zero';
             }
         }
 
@@ -348,44 +348,185 @@ export default function RegistroCaixaModal({
         return Object.keys(newErrors).length === 0;
     };
 
-    const hasDataChanged = useCallback(() => {
-        if (!originalData) return true;
-
-        // Check base data changes
-        if (baseFormData.loja_id !== originalData.loja_id) return true;
-        if (baseFormData.data !== formatDateForDisplay(new Date(originalData.data))) return true;
-        if (baseFormData.descricao !== originalData.descricao) return true;
-
-        // Check payment changes - simplified comparison
-        if (paymentEntries.length !== originalData.pagamentos.length) return true;
-
-        // Compare each payment entry
-        for (const entry of paymentEntries) {
-            if (entry.id) {
-                // Existing entry - find and compare
-                const original = originalData.pagamentos.find(p => p.id === entry.id);
-                if (!original) return true;
-                if (entry.tipo_pagamento_id !== original.tipo_pagamento_id) return true;
-                if (entry.categoria_pagamento_id !== original.categoria_pagamento_id) return true;
-                if (Math.abs(entry.valor - original.valor) > 0.001) return true;
-            } else {
-                // New entry
-                return true;
-            }
-        }
-
-        return false;
-    }, [baseFormData, originalData, paymentEntries]);
-
-    const handleSubmit = async (e) => {
-        e.preventDefault();
-
+    // Add current form to batch registros
+    const addToBatch = () => {
         if (!validateForm()) {
             return;
         }
 
-        // Check if data has changed
-        if (registroCaixa && !hasDataChanged()) {
+        // Create a new registro with current form data and payment
+        const newRegistro = {
+            ...baseFormData,
+            valor: paymentForm.valor,
+            displayValue: paymentForm.displayValue,
+            tipo_pagamento_id: paymentForm.tipo_pagamento_id,
+            categoria_pagamento_id: paymentForm.categoria_pagamento_id,
+            // Include the tipo pagamento and categoria pagamento objects for display
+            tipoPagamento: tiposPagamento?.find(t => t.id === paymentForm.tipo_pagamento_id),
+            categoriaPagamento: categoriasPagamento?.find(c => c.id === paymentForm.categoria_pagamento_id)
+        };
+
+        setRegistros(prev => [...prev, newRegistro]);
+
+        // Reset payment form but keep the same loja and date for convenience
+        setPaymentForm({
+            tipo_pagamento_id: '',
+            categoria_pagamento_id: '',
+            valor: 0,
+            displayValue: ''
+        });
+
+        toast.success('Registro adicionado à lista');
+    };
+
+    // Edit a registro in the batch
+    const handleEditBatchItem = (index) => {
+        const registro = registros[index];
+
+        // Set the base form data
+        setBaseFormData({
+            id: registro.id || '',
+            data: registro.data,
+            loja_id: registro.loja_id,
+            descricao: registro.descricao || '',
+            userId: userId || registro.userId || registro.user_id || ''
+        });
+
+        // Set the payment form
+        setPaymentForm({
+            tipo_pagamento_id: registro.tipo_pagamento_id || '',
+            categoria_pagamento_id: registro.categoria_pagamento_id || '',
+            valor: registro.valor || 0,
+            displayValue: registro.displayValue || (typeof registro.valor === 'number'
+                ? registro.valor.toLocaleString('pt-BR', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2
+                })
+                : registro.valor || '0,00')
+        });
+
+        // Remove this item from the registros array
+        removeFromBatch(index);
+
+        // Scroll to the form
+        setTimeout(() => {
+            document.querySelector('form').scrollIntoView({ behavior: 'smooth' });
+        }, 100);
+    };
+
+    // Remove a registro from the batch
+    const removeFromBatch = (index) => {
+        setRegistros(prev => prev.filter((_, i) => i !== index));
+    };
+
+    /* const hasDataChanged = useCallback(() => {
+        if (!originalData) return true;
+
+        // For single record mode, we need to combine baseFormData and paymentForm
+        const combinedRecord = {
+            ...baseFormData,
+            ...paymentForm
+        };
+
+        return haveCaixaRecordsChanged(combinedRecord, originalData);
+    }, [baseFormData, paymentForm, originalData]); */
+
+    // Then update the handleSubmit function:
+
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+
+        // If multiple entries mode is on and we have registros, submit those
+        if (multipleEntries && registros.length > 0) {
+            setIsLoading(true);
+            try {
+                // Prepare data for submission
+                const registrosToSubmit = registros.map(registro => ({
+                    id: registro.id || undefined,
+                    data: formatDateForBackend(registro.data),
+                    loja_id: registro.loja_id,
+                    descricao: registro.descricao || '',
+                    userId: userId || registro.userId || registro.user_id,
+                    valor: registro.valor,
+                    tipo_pagamento_id: registro.tipo_pagamento_id,
+                    categoria_pagamento_id: registro.categoria_pagamento_id
+                }));
+
+                // Find original records to compare with current registros
+                const recordsToUpdate = [];
+                const recordsToCreate = [];
+
+                // Process each registro with improved change detection
+                for (const registro of registrosToSubmit) {
+                    if (registro.id) {
+                        // This is an existing record - check if it has changed
+                        const originalRecord = initialRegistros.find(r => r.id === registro.id);
+
+                        // If original record exists and has changed, add to update list
+                        if (originalRecord && haveCaixaRecordsChanged(registro, originalRecord)) {
+                            recordsToUpdate.push(registro);
+                        }
+                    } else {
+                        // This is a new record
+                        recordsToCreate.push(registro);
+                    }
+                }
+
+                // Handle updates - use single or batch endpoint based on count
+                if (recordsToUpdate.length > 0) {
+                    if (recordsToUpdate.length === 1) {
+                        // Use single update for just one record
+                        await updateRegistroCaixa(recordsToUpdate[0]);
+                        toast.success('Registro atualizado com sucesso!');
+                    } else {
+                        // Use batch update for multiple records
+                        await updateManyRegistrosCaixa({ registros: recordsToUpdate });
+                        toast.success(`${recordsToUpdate.length} registros atualizados com sucesso!`);
+                    }
+                }
+
+                // Handle creates - use single or batch endpoint based on count
+                if (recordsToCreate.length > 0) {
+                    if (recordsToCreate.length === 1) {
+                        // Use single create for just one record
+                        await createRegistroCaixa(recordsToCreate[0]);
+                        toast.success('Novo registro criado com sucesso!');
+                    } else {
+                        // Use batch create for multiple records
+                        await createManyRegistrosCaixa({ registros: recordsToCreate });
+                        toast.success(`${recordsToCreate.length} novos registros criados com sucesso!`);
+                    }
+                }
+
+                // If nothing changed, show a message
+                if (recordsToUpdate.length === 0 && recordsToCreate.length === 0) {
+                    toast.info('Nenhuma alteração detectada');
+                }
+
+                if (onSave) onSave();
+                onClose();
+            } catch (error) {
+                console.error('Failed to save batch registro caixa:', error);
+                toast.error(error.response?.data?.message || 'Falha ao salvar registros de caixa', errorToastObject);
+            } finally {
+                setIsLoading(false);
+            }
+            return;
+        }
+
+        // Otherwise, handle single registro submission
+        if (!validateForm()) {
+            return;
+        }
+
+        // For single record mode, we need to combine baseFormData and paymentForm
+        const combinedRecord = {
+            ...baseFormData,
+            ...paymentForm
+        };
+
+        // Check if data has changed using the utility function
+        if (registroCaixa && !haveCaixaRecordsChanged(combinedRecord, originalData)) {
             toast.info('Nenhuma alteração detectada');
             onClose();
             return;
@@ -394,27 +535,26 @@ export default function RegistroCaixaModal({
         setIsLoading(true);
 
         try {
-            // Prepare data for submission
+            // Prepare data for submission - use the flat structure expected by the backend
             const dataToSubmit = {
-                ...baseFormData,
+                id: baseFormData.id || undefined,
                 data: formatDateForBackend(baseFormData.data),
-                pagamentos: paymentEntries
-                    .filter(entry => entry.valor > 0) // Only include entries with values
-                    .map(entry => ({
-                        id: entry.id, // Include ID if editing
-                        tipo_pagamento_id: entry.tipo_pagamento_id,
-                        categoria_pagamento_id: entry.categoria_pagamento_id,
-                        valor: entry.valor
-                    }))
+                loja_id: baseFormData.loja_id,
+                descricao: baseFormData.descricao || '',
+                userId: userId || baseFormData.userId || baseFormData.user_id,
+                // Add payment data directly to the main object
+                valor: paymentForm.valor,
+                tipo_pagamento_id: paymentForm.tipo_pagamento_id,
+                categoria_pagamento_id: paymentForm.categoria_pagamento_id
             };
 
             if (registroCaixa) {
                 // Update existing registro
-                await instance.put('registro-caixa/update-batch', dataToSubmit);
+                await updateRegistroCaixa(dataToSubmit);
                 toast.success('Registro de caixa atualizado com sucesso!');
             } else {
                 // Create new registro
-                await instance.post('registro-caixa/create-batch', dataToSubmit);
+                await createRegistroCaixa(dataToSubmit);
                 toast.success('Registro de caixa criado com sucesso!');
             }
 
@@ -428,8 +568,23 @@ export default function RegistroCaixaModal({
         }
     };
 
+    // Also update the hasDataChanged function for consistency:
+    const hasDataChanged = useCallback(() => {
+        if (!originalData) return true;
+
+        // For single record mode, we need to combine baseFormData and paymentForm
+        const combinedRecord = {
+            ...baseFormData,
+            ...paymentForm
+        };
+
+        return haveCaixaRecordsChanged(combinedRecord, originalData);
+    }, [baseFormData, paymentForm, originalData]);
+
+
+    // Handle modal close
     const handleClose = () => {
-        if (hasDataChanged()) {
+        if (hasDataChanged() || registros.length > 0) {
             setIsConfirmModalOpen(true);
         } else {
             onClose();
@@ -445,15 +600,26 @@ export default function RegistroCaixaModal({
         setIsConfirmModalOpen(false);
     };
 
+    // Filter categorias based on selected tipo
+    const filteredCategorias = useMemo(() => {
+        if (!paymentForm.tipo_pagamento_id || !categoriasPagamento) return [];
+
+        return categoriasPagamento.filter(
+            categoria => categoria.tipo_pagamento_id === paymentForm.tipo_pagamento_id
+        );
+    }, [paymentForm.tipo_pagamento_id, categoriasPagamento]);
+
     if (!isOpen) return null;
 
     return (
         <dialog open={isOpen} className="modal modal-bottom sm:modal-middle">
-            <div className="modal-box max-w-3xl p-3">
+            <div className="modal-box max-w-3xl p-3 border-1 border-white">
                 {/* Header */}
                 <div className="flex justify-between items-center mb-2">
                     <h3 className="text-base font-medium">
-                        {registroCaixa ? 'Editar Registro de Caixa' : 'Novo Registro de Caixa'}
+                        {registroCaixa ? 'Editar Registro de Caixa' :
+                            initialMultipleEntries && initialRegistros.length > 0 ? 'Editar Registros em Lote' :
+                                'Novo Registro de Caixa'}
                     </h3>
                     <button
                         onClick={handleClose}
@@ -466,320 +632,259 @@ export default function RegistroCaixaModal({
                 {isLoading ? (
                     <Loading />
                 ) : (
-                    <form onSubmit={handleSubmit} className="space-y-2">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                            {/* Data */}
-                            <div className="form-control">
-                                <label className="label py-0">
-                                    <span className="label-text text-xs">Data*</span>
+                    <>
+                        {/* Multiple entries toggle - only for new registros */}
+                        {!registroCaixa && !initialRegistros.length && (
+                            <div className="form-control mb-2">
+                                <label className="label py-0 cursor-pointer justify-start gap-1">
+                                    <input
+                                        type="checkbox"
+                                        checked={multipleEntries}
+                                        onChange={() => setMultipleEntries(!multipleEntries)}
+                                        className="checkbox checkbox-primary checkbox-xs"
+                                    />
+                                    <span className="label-text text-xs">Adicionar múltiplos registros</span>
                                 </label>
-                                <input
-                                    type="date"
-                                    name="data"
-                                    value={formatDateForDateInput(baseFormData.data)}
-                                    onChange={handleBaseChange}
-                                    className={`input input-bordered input-sm w-full text-base-content ${errors.data ? 'input-error' : ''}`}
-                                />
-                                {errors.data && <span className="text-error text-xs mt-0.5">{errors.data}</span>}
                             </div>
+                        )}
 
-                            {/* Loja */}
-                            <div className="form-control">
-                                <label className="label py-0">
-                                    <span className="label-text text-xs">Loja*</span>
-                                </label>
-                                <select
-                                    name="loja_id"
-                                    value={baseFormData.loja_id}
-                                    onChange={handleBaseChange}
-                                    className={`select select-bordered select-sm w-full text-base-content ${errors.loja_id ? 'select-error' : ''}`}
-                                    style={{ color: 'white' }}
-                                >
-                                    <option value="" style={{ color: 'white' }}>Selecione uma loja</option>
-                                    {Array.isArray(lojas) && lojas.map(loja => (
-                                        <option key={loja.id} value={loja.id} style={{ color: 'white' }}>{loja.nome}</option>
-                                    ))}
-                                </select>
-                                {errors.loja_id && <span className="text-error text-xs mt-0.5">{errors.loja_id}</span>}
-                            </div>
-
-                            {/* Descrição - Full width */}
-                            <div className="form-control md:col-span-2">
-                                <label className="label py-0">
-                                    <span className="label-text text-xs">Descrição (opcional)</span>
-                                </label>
-                                <textarea
-                                    name="descricao"
-                                    value={baseFormData.descricao}
-                                    onChange={handleBaseChange}
-                                    className="textarea textarea-bordered textarea-sm w-full h-16 text-base-content"
-                                    placeholder="Observações sobre o registro de caixa"
-                                ></textarea>
-                            </div>
-                        </div>
-
-                        {/* Payment Types Section - More Compact */}
-                        <div className="mt-2">
-                            <div className="flex justify-between items-center mb-1">
-                                <h4 className="text-sm font-medium">Valores por Tipo de Pagamento</h4>
-                                {/* Only show check icon when editing an entry */}
-                                {editingIndex >= 0 && (
-                                    <button
-                                        type="button"
-                                        className="btn btn-xs btn-success"
-                                        onClick={() => finishEditingEntry(editingIndex)}
-                                        title="Concluir edição"
-                                    >
-                                        <FaCheck size={12} />
-                                    </button>
-                                )}
-                            </div>
-
-                            {errors.paymentEntries && (
-                                <div className="alert alert-error py-1 mb-1">
-                                    <span className="text-xs">{errors.paymentEntries}</span>
+                        {/* List of registros when in multiple mode */}
+                        {multipleEntries && registros.length > 0 && (
+                            <div className="mb-2">
+                                <h4 className="text-xs font-medium mb-1">Registros a serem salvos ({registros.length})</h4>
+                                <div className="overflow-x-auto">
+                                    <table className="table table-xs w-full">
+                                        <thead>
+                                            <tr>
+                                                <th className="text-xs">Descrição</th>
+                                                <th className="text-xs">Valor</th>
+                                                <th className="text-xs">Tipo</th>
+                                                <th className="text-xs">Data</th>
+                                                <th className="text-xs">Ações</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {registros.map((registro, index) => (
+                                                <tr
+                                                    key={index}
+                                                    className="text-xs hover:bg-base-200 cursor-pointer transition-colors duration-150"
+                                                    onDoubleClick={() => handleEditBatchItem(index)}
+                                                    title="Duplo clique para editar"
+                                                >
+                                                    <td>{registro.descricao || '-'}</td>
+                                                    <td>R$ {registro.displayValue}</td>
+                                                    <td className="flex items-center gap-1">
+                                                        {registro.tipoPagamento && (
+                                                            <>
+                                                                {getPaymentIcon(registro.tipoPagamento.descricao)}
+                                                                <span>{registro.tipoPagamento.descricao}</span>
+                                                            </>
+                                                        )}
+                                                    </td>
+                                                    <td>{formatDateForDisplay(registro.data)}</td>
+                                                    <td>
+                                                        <div className="flex gap-1">
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => handleEditBatchItem(index)}
+                                                                className="btn btn-xs btn-ghost p-1 h-6 min-h-0"
+                                                                title="Editar"
+                                                            >
+                                                                <FaEdit size={10} />
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => removeFromBatch(index)}
+                                                                className="btn btn-xs btn-error btn-outline p-1 h-6 min-h-0"
+                                                                title="Remover"
+                                                            >
+                                                                <FaTrash size={10} />
+                                                            </button>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
                                 </div>
-                            )}
 
-                            {paymentEntries.length === 0 ? (
-                                <div className="text-center py-2 bg-base-200 rounded-lg mb-2">
-                                    <p className="text-xs text-gray-500">Nenhum pagamento adicionado</p>
-                                </div>
-                            ) : (
-                                <div className="space-y-2 mb-2">
-                                    {paymentEntries.map((pagamento, index) => (
-                                        <div key={index} className="card bg-base-100 shadow-sm">
-                                            <div className="card-body p-2">
-                                                {editingIndex === index ? (
-                                                    // Edit mode - show form inputs
-                                                    <>
-                                                        <div className="flex justify-between items-center mb-1">
-                                                            <span className="text-xs font-medium">Editando pagamento</span>
-                                                            <div className="flex gap-1">
-                                                                <button
-                                                                    type="button"
-                                                                    className="btn btn-xs btn-success"
-                                                                    onClick={() => finishEditingEntry(index)}
-                                                                    title="Concluir edição"
-                                                                >
-                                                                    <FaCheck size={10} />
-                                                                </button>
-                                                                <button
-                                                                    type="button"
-                                                                    className="btn btn-xs btn-ghost text-error"
-                                                                    onClick={() => removePaymentEntry(index)}
-                                                                    title="Remover pagamento"
-                                                                >
-                                                                    <FaTrash size={10} />
-                                                                </button>
-                                                            </div>
-                                                        </div>
-
-                                                        <div className="grid grid-cols-1 md:grid-cols-3 gap-1">
-                                                            {/* Payment Type Selection */}
-                                                            <div className="form-control">
-                                                                <select
-                                                                    value={pagamento.tipo_pagamento_id}
-                                                                    onChange={(e) => handlePaymentEntryChange(index, 'tipo_pagamento_id', e.target.value)}
-                                                                    className={`select select-bordered select-xs w-full ${!pagamento.tipo_pagamento_id ? 'select-error' : ''}`}
-                                                                    style={{ color: 'white' }}
-                                                                >
-                                                                    <option value="" style={{ color: 'white' }}>Tipo de Pagamento* ({tiposPagamento?.length || 0})</option>
-                                                                    {Array.isArray(tiposPagamento) && tiposPagamento.length > 0 ? (
-                                                                        tiposPagamento.map(tipo => (
-                                                                            <option key={tipo.id} value={tipo.id} style={{ color: 'white' }}>
-                                                                                {tipo.descricao || formatTipoPagamento(tipo.tipo) || `Tipo ${tipo.id}`}
-                                                                            </option>
-                                                                        ))
-                                                                    ) : (
-                                                                        <option value="" disabled style={{ color: 'white' }}>Nenhum tipo disponível</option>
-                                                                    )}
-                                                                </select>
-                                                            </div>
-
-                                                            {/* Payment Category Selection */}
-                                                            <div className="form-control">
-                                                                <select
-                                                                    value={pagamento.categoria_pagamento_id}
-                                                                    onChange={(e) => handlePaymentEntryChange(index, 'categoria_pagamento_id', e.target.value)}
-                                                                    className={`select select-bordered select-xs w-full ${pagamento.tipo_pagamento_id && !pagamento.categoria_pagamento_id ? 'select-error' : ''}`}
-                                                                    disabled={!pagamento.tipo_pagamento_id}
-                                                                    style={{ color: 'white' }}
-                                                                >
-                                                                    <option value="" style={{ color: 'white' }}>Categoria*</option>
-                                                                    {getFilteredCategories(pagamento.tipo_pagamento_id).map(cat => (
-                                                                        <option key={cat.id} value={cat.id} style={{ color: 'white' }}>
-                                                                            {cat.nome}
-                                                                        </option>
-                                                                    ))}
-                                                                </select>
-                                                            </div>
-
-                                                            {/* Payment Value */}
-                                                            <div className="form-control">
-                                                                <div className="relative">
-                                                                    <span className="absolute left-2 top-1/2 transform -translate-y-1/2 text-xs">R$</span>
-                                                                    <input
-                                                                        type="text"
-                                                                        inputMode="decimal"
-                                                                        value={pagamento.displayValue}
-                                                                        onChange={(e) => handlePaymentEntryChange(index, 'valor', e.target.value)}
-                                                                        onBlur={() => handleValueBlur(index)}
-                                                                        className={`input input-bordered input-xs w-full pl-6 text-base-content ${pagamento.valor <= 0 ? 'input-error' : ''}`}
-                                                                        placeholder="0,00*"
-                                                                    />
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                    </>
-                                                ) : (
-                                                    // View mode - show labels only
-                                                    <div className="flex items-center justify-between">
-                                                        <div className="flex items-center gap-2">
-                                                            {getPaymentIcon(pagamento.tipo_pagamento_nome)}
-                                                            <div>
-                                                                <div className="text-xs font-medium">
-                                                                    {pagamento.tipo_pagamento_nome || 'Tipo não selecionado'}
-                                                                </div>
-                                                                <div className="text-xs text-gray-500">
-                                                                    {pagamento.categoria_pagamento_nome || 'Categoria não selecionada'}
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                        <div className="flex items-center gap-2">
-                                                            <span className="text-sm font-bold">
-                                                                {formatCurrency(pagamento.valor)}
-                                                            </span>
-                                                            <div className="flex gap-1">
-                                                                <button
-                                                                    type="button"
-                                                                    className="btn btn-xs btn-ghost text-primary"
-                                                                    onClick={() => startEditingEntry(index)}
-                                                                    title="Editar pagamento"
-                                                                >
-                                                                    <FaEdit size={10} />
-                                                                </button>
-                                                                <button
-                                                                    type="button"
-                                                                    className="btn btn-xs btn-ghost text-error"
-                                                                    onClick={() => removePaymentEntry(index)}
-                                                                    title="Remover pagamento"
-                                                                >
-                                                                    <FaTrash size={10} />
-                                                                </button>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                )}
+                                {/* Total Card */}
+                                <div className="card bg-base-200 shadow-sm mt-2 p-2">
+                                    <div className="flex justify-between items-center">
+                                        <div className="flex items-center gap-1">
+                                            <FaCalculator size={12} className="text-primary" />
+                                            <span className="text-xs font-medium">Resumo</span>
+                                        </div>
+                                        <div className="flex flex-col items-end">
+                                            <div className="flex items-center gap-1">
+                                                <span className="text-xs">Registros:</span>
+                                                <span className="text-xs font-bold">{registros.length}</span>
+                                            </div>
+                                            <div className="flex items-center gap-1">
+                                                <span className="text-xs">Total:</span>
+                                                <span className="text-sm font-bold text-primary">{formatCurrency(totalBatch)}</span>
                                             </div>
                                         </div>
-                                    ))}
-                                </div>
-                            )}
-
-                            {/* New Payment Entry Form - Only show when no entry is being edited */}
-                            {editingIndex === -1 && (
-                                <div className="card bg-base-200 shadow-sm p-2 mb-2">
-                                    <div className="flex justify-between items-center mb-1">
-                                        <span className="text-xs font-medium">Novo registro</span>
-                                        <button
-                                            type="button"
-                                            className="btn btn-xs btn-primary"
-                                            onClick={addPaymentEntry}
-                                            title="Adicionar pagamento"
-                                        >
-                                            <FaPlus size={10} />
-                                        </button>
                                     </div>
+                                </div>
+                            </div>
+                        )}
 
-                                    <div className="grid grid-cols-1 md:grid-cols-3 gap-1">
-                                        {/* Payment Type Selection */}
+                        <form onSubmit={handleSubmit} className="space-y-2">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                                {/* Loja */}
+                                <div className="form-control">
+                                    <label className="label py-0">
+                                        <span className="label-text text-xs">Loja*</span>
+                                    </label>
+                                    <select
+                                        name="loja_id"
+                                        value={baseFormData.loja_id}
+                                        onChange={handleChange}
+                                        className={`select select-bordered select-sm w-full ${errors.loja_id ? 'select-error' : ''}`}
+                                    >
+                                        <option value="">Selecione</option>
+                                        {Array.isArray(lojas) && lojas.map(loja => (
+                                            <option key={loja.id} value={loja.id}>{loja.nome}</option>
+                                        ))}
+                                    </select>
+                                    {errors.loja_id && <span className="text-error text-xs mt-0.5">{errors.loja_id}</span>}
+                                </div>
+
+                                {/* Data */}
+                                <div className="form-control">
+                                    <label className="label py-0">
+                                        <span className="label-text text-xs">Data*</span>
+                                    </label>
+                                    <input
+                                        type="date"
+                                        name="data"
+                                        value={formatDateForDateInput(baseFormData.data)}
+                                        onChange={handleChange}
+                                        className={`input input-bordered input-sm w-full ${errors.data ? 'input-error' : ''}`}
+                                    />
+                                    {errors.data && <span className="text-error text-xs mt-0.5">{errors.data}</span>}
+                                </div>
+
+                                {/* Descrição */}
+                                <div className="form-control md:col-span-2">
+                                    <label className="label py-0">
+                                        <span className="label-text text-xs">Descrição</span>
+                                    </label>
+                                    <input
+                                        type="text"
+                                        name="descricao"
+                                        value={baseFormData.descricao}
+                                        onChange={handleChange}
+                                        className="input input-bordered input-sm w-full"
+                                        placeholder="Descrição opcional"
+                                    />
+                                </div>
+
+                                {/* Payment Section */}
+                                <div className="md:col-span-2 bg-base-200 p-2 rounded-lg">
+                                    <h4 className="text-xs font-medium mb-2">Informações de Pagamento</h4>
+
+                                    <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+                                        {/* Tipo de Pagamento */}
                                         <div className="form-control">
+                                            <label className="label py-0">
+                                                <span className="label-text text-xs">Tipo de Pagamento*</span>
+                                            </label>
                                             <select
-                                                className="select select-bordered select-xs w-full"
-                                                style={{ color: 'white' }}
-                                                onChange={(e) => {
-                                                    const selectedType = tiposPagamento.find(t => t.id === e.target.value);
-                                                    setPaymentEntries(prev => [
-                                                        ...prev,
-                                                        {
-                                                            tipo_pagamento_id: e.target.value,
-                                                            tipo_pagamento_nome: selectedType ?
-                                                                (selectedType.descricao || formatTipoPagamento(selectedType.tipo)) : '',
-                                                            categoria_pagamento_id: '',
-                                                            categoria_pagamento_nome: '',
-                                                            valor: 0,
-                                                            displayValue: '0,00'
-                                                        }
-                                                    ]);
-                                                    setEditingIndex(paymentEntries.length);
-                                                }}
+                                                name="tipo_pagamento_id"
+                                                value={paymentForm.tipo_pagamento_id}
+                                                onChange={handlePaymentChange}
+                                                className={`select select-bordered select-sm w-full ${errors.tipo_pagamento_id ? 'select-error' : ''}`}
                                             >
-                                                <option value="" style={{ color: 'white' }}>Tipo de Pagamento*</option>
-                                                {Array.isArray(tiposPagamento) && tiposPagamento.length > 0 ? (
-                                                    tiposPagamento.map(tipo => (
-                                                        <option key={tipo.id} value={tipo.id} style={{ color: 'white' }}>
-                                                            {tipo.descricao || formatTipoPagamento(tipo.tipo) || `Tipo ${tipo.id}`}
-                                                        </option>
-                                                    ))
-                                                ) : (
-                                                    <option value="" disabled style={{ color: 'white' }}>Nenhum tipo disponível</option>
-                                                )}
+                                                <option value="">Selecione</option>
+                                                {Array.isArray(tiposPagamento) && tiposPagamento.map(tipo => (
+                                                    <option key={tipo.id} value={tipo.id}>
+                                                        {tipo.descricao}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                            {errors.tipo_pagamento_id && <span className="text-error text-xs mt-0.5">{errors.tipo_pagamento_id}</span>}
+                                        </div>
+
+                                        {/* Categoria de Pagamento */}
+                                        <div className="form-control">
+                                            <label className="label py-0">
+                                                <span className="label-text text-xs">Categoria de Pagamento</span>
+                                            </label>
+                                            <select
+                                                name="categoria_pagamento_id"
+                                                value={paymentForm.categoria_pagamento_id}
+                                                onChange={handlePaymentChange}
+                                                disabled={!paymentForm.tipo_pagamento_id}
+                                                className="select select-bordered select-sm w-full"
+                                            >
+                                                <option value="">Selecione</option>
+                                                {filteredCategorias.map(categoria => (
+                                                    <option key={categoria.id} value={categoria.id}>
+                                                        {categoria.nome}
+                                                    </option>
+                                                ))}
                                             </select>
                                         </div>
-                                    </div>
-                                </div>
-                            )}
 
-                            {/* Total Summary Card - More Compact */}
-                            <div className="card bg-base-200 shadow-sm p-2 mb-2">
-                                <div className="flex justify-between items-center">
-                                    <div className="flex items-center gap-1">
-                                        <FaCalculator size={12} className="text-primary" />
-                                        <span className="text-xs font-medium">Total do Caixa</span>
-                                    </div>
-                                    <div className="text-sm font-bold text-primary">
-                                        {formatCurrency(totalCaixa)}
-                                    </div>
-                                </div>
-                                {paymentEntries.length > 0 && paymentEntries.some(p => p.valor > 0) && (
-                                    <>
-                                        <div className="divider my-1"></div>
-                                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-1 text-xs">
-                                            {paymentEntries.filter(p => p.valor > 0).map((entry, index) => (
-                                                <div key={index} className="flex justify-between">
-                                                    <span>{entry.tipo_pagamento_nome || `Pagamento ${index + 1}`}:</span>
-                                                    <span className="font-medium">{formatCurrency(entry.valor)}</span>
-                                                </div>
-                                            ))}
+                                        {/* Valor */}
+                                        <div className="form-control">
+                                            <label className="label py-0">
+                                                <span className="label-text text-xs">Valor*</span>
+                                            </label>
+                                            <div className="relative">
+                                                <span className="absolute left-2 top-1/2 transform -translate-y-1/2 text-xs">R$</span>
+                                                <input
+                                                    type="text"
+                                                    name="valor"
+                                                    value={paymentForm.displayValue}
+                                                    onChange={handlePaymentChange}
+                                                    onBlur={handleCurrencyBlur}
+                                                    className={`input input-bordered input-sm w-full pl-6 ${errors.valor ? 'input-error' : ''}`}
+                                                />
+                                            </div>
+                                            {errors.valor && <span className="text-error text-xs mt-0.5">{errors.valor}</span>}
                                         </div>
-                                    </>
-                                )}
+                                    </div>
+                                </div>
                             </div>
-                        </div>
 
-                        <div className="modal-action mt-2 flex-wrap gap-1">
-                            <button
-                                type="button"
-                                className="btn btn-outline btn-xs"
-                                onClick={handleClose}
-                                disabled={isLoading}
-                            >
-                                <span className="text-xs">Cancelar</span>
-                            </button>
+                            <div className="modal-action mt-3 flex-wrap gap-1">
+                                {multipleEntries && (
+                                    <button
+                                        type="button"
+                                        className="btn btn-secondary btn-sm"
+                                        onClick={addToBatch}
+                                        disabled={isLoading}
+                                    >
+                                        <FaPlus size={12} className="mr-1" />
+                                        <span className="text-xs">Adicionar à Lista</span>
+                                    </button>
+                                )}
 
-                            <button
-                                type="submit"
-                                className="btn btn-primary btn-xs"
-                                disabled={isLoading || editingIndex >= 0}
-                            >
-                                <FaSave size={10} className="mr-1" />
-                                <span className="text-xs">
-                                    {isLoading ? 'Salvando...' : 'Salvar'}
-                                </span>
-                            </button>
-                        </div>
-                    </form>
+                                <button
+                                    type="button"
+                                    className="btn btn-outline btn-sm"
+                                    onClick={handleClose}
+                                    disabled={isLoading}
+                                >
+                                    <span className="text-xs">Cancelar</span>
+                                </button>
+
+                                <button
+                                    type="submit"
+                                    className="btn btn-primary btn-sm"
+                                    disabled={isLoading || (multipleEntries && registros.length === 0)}
+                                >
+                                    <FaSave size={12} className="mr-1" />
+                                    <span className="text-xs">
+                                        {isLoading ? 'Salvando...' : multipleEntries ? `Salvar (${registros.length})` : 'Salvar'}
+                                    </span>
+                                </button>
+                            </div>
+                        </form>
+                    </>
                 )}
             </div>
 
@@ -795,5 +900,3 @@ export default function RegistroCaixaModal({
         </dialog>
     );
 }
-
-

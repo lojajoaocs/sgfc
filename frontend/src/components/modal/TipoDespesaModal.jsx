@@ -4,7 +4,7 @@ import { FaTimes, FaSave } from 'react-icons/fa';
 import { useTipoDespesa } from '../../hooks/useTipoDespesa';
 import ConfirmationModal from './ConfirmationModal';
 
-export const TipoDespesaModal = ({ isOpen, onClose, tipoDespesa }) => {
+export default function TipoDespesaModal ({ isOpen, onClose, tipoDespesa }) {
   // Use the hook directly
   const { 
     createTipoDespesa, 
@@ -205,5 +205,3 @@ export const TipoDespesaModal = ({ isOpen, onClose, tipoDespesa }) => {
     </div>
   );
 };
-
-export default TipoDespesaModal;
