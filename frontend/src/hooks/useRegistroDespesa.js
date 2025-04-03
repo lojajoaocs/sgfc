@@ -26,18 +26,23 @@ const fetchRegistroDespesaById = async (id) => {
   }
 };
 
-const createRegistroDespesa = async (data) => {
+const fetchComprovanteUrl = async (publicId) => {
   try {
-    const response = await instance.post('registro-despesa/create', data);
-    return response.data;
+    const response = await instance.post('registro-despesa/comprovante/publicId',  {publicId} );
+    return response.data.url;
   } catch (error) {
-    console.error('Error creating registro despesa:', error);
+    console.error('Error fetching comprovante URL:', error);
     throw error;
   }
 };
 
+// No longer used directly - we'll use FormData in the mutation
+// const createRegistroDespesa = async (data) => { ... }
+
+// Updated to handle multiple registros with FormData
 const createManyRegistrosDespesa = async (registros) => {
   try {
+    // For multiple registros, we still use JSON
     const response = await instance.post('registro-despesa/create-many', registros);
     return response.data;
   } catch (error) {
@@ -46,15 +51,8 @@ const createManyRegistrosDespesa = async (registros) => {
   }
 };
 
-const updateRegistroDespesa = async (data) => {
-  try {
-    const response = await instance.put('registro-despesa/update/id', data);
-    return response.data;
-  } catch (error) {
-    console.error('Error updating registro despesa:', error);
-    throw error;
-  }
-};
+// No longer used directly - we'll use FormData in the mutation
+// const updateRegistroDespesa = async (data) => { ... }
 
 const updateManyRegistrosDespesa = async (registros) => {
   try {
@@ -121,9 +119,31 @@ export const useRegistroDespesa = () => {
     });
   };
 
-  // Mutation to create a new registro despesa
+  // Custom hook for fetching comprovante URL
+  const useComprovanteUrl = (publicId) => {
+    return useQuery({
+      queryKey: ['comprovanteUrl', publicId],
+      queryFn: () => fetchComprovanteUrl(publicId),
+      enabled: !!publicId, // Only run if publicId is provided
+      staleTime: 60 * 60 * 1000, // 1 hour
+      onError: (error) => {
+        console.error(`Failed to fetch comprovante URL for ${publicId}:`, error);
+        toast.error('Falha ao carregar comprovante', errorToastObject);
+      }
+    });
+  };
+
+  // Mutation to create a new registro despesa with file upload
   const createMutation = useMutation({
-    mutationFn: createRegistroDespesa,
+    mutationFn: async (formData) => {
+      // formData should be a FormData object with all fields including the file
+      const response = await instance.post('registro-despesa/create', formData, {
+        headers: {
+          'Content-Type': 'multipart/form-data'
+        }
+      });
+      return response.data;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['registrosDespesa'] });
       toast.success('Registro de despesa criado com sucesso!');
@@ -149,12 +169,21 @@ export const useRegistroDespesa = () => {
     }
   });
 
-  // Mutation to update an existing registro despesa
+  // Mutation to update an existing registro despesa with file upload
   const updateMutation = useMutation({
-    mutationFn: updateRegistroDespesa,
+    mutationFn: async (formData) => {
+      // formData should be a FormData object with all fields including the file
+      const response = await instance.put('registro-despesa/update/id', formData, {
+        headers: {
+          'Content-Type': 'multipart/form-data'
+        }
+      });
+      return response.data;
+    },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['registrosDespesa'] });
       queryClient.invalidateQueries({ queryKey: ['registroDespesa', data.id] });
+      queryClient.invalidateQueries({ queryKey: ['comprovanteUrl', data.comprovante] });
       toast.success('Registro de despesa atualizado com sucesso!');
     },
     onError: (error) => {
@@ -183,6 +212,7 @@ export const useRegistroDespesa = () => {
     mutationFn: deleteRegistroDespesa,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['registrosDespesa'] });
+      // We don't know the comprovante ID here, so we can't invalidate that specific query
       toast.success('Registro de despesa excluído com sucesso!');
     },
     onError: (error) => {
@@ -256,6 +286,7 @@ export const useRegistroDespesa = () => {
     // Actions
     refetchRegistrosDespesa,
     useRegistroDespesaById, // Custom hook for fetching a specific registro
+    useComprovanteUrl, // Custom hook for fetching comprovante URL
     createRegistroDespesa: createMutation.mutateAsync,
     createManyRegistrosDespesa: createManyMutation.mutateAsync,
     updateRegistroDespesa: updateMutation.mutateAsync,
@@ -273,9 +304,15 @@ export const useRegistroDespesa = () => {
 export const registroDespesaService = {
   getAllRegistrosDespesa: fetchRegistrosDespesa,
   getRegistroDespesaById: fetchRegistroDespesaById,
-  createRegistroDespesa,
+  getComprovanteUrl: fetchComprovanteUrl,
+  // These methods would need to be updated to handle FormData if used directly
+  createRegistroDespesa: (formData) => instance.post('registro-despesa/create', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' }
+  }),
   createManyRegistrosDespesa,
-  updateRegistroDespesa,
+  updateRegistroDespesa: (formData) => instance.put('registro-despesa/update/id', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' }
+  }),
   updateManyRegistrosDespesa,
   deleteRegistroDespesa,
   deleteManyRegistrosDespesa

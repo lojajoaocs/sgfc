@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { toast } from 'react-toastify';
 import { FaTimes, FaSave, FaPlus, FaTrash, FaCalculator, FaEdit, FaMoneyBill, FaCreditCard, FaWallet, FaCheck } from 'react-icons/fa';
 import ConfirmationModal from './ConfirmationModal';
@@ -28,7 +28,7 @@ export default function RegistroCaixaModal({
         updateManyRegistrosCaixa,
     } = useRegistroCaixa();
 
-    const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
+    //const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     const [errors, setErrors] = useState({});
     const [originalData, setOriginalData] = useState(null);
@@ -210,26 +210,139 @@ export default function RegistroCaixaModal({
         }
     }, [isOpen, registroCaixa, initialMultipleEntries, initialRegistros, userId, tiposPagamento, categoriasPagamento]);
 
-
-    // Check if data has changed
-    /* const hasDataChanged = useCallback(() => {
-        if (!originalData) return true;
-
-        // Check base form data changes
-        if (baseFormData.descricao !== originalData.descricao) return true;
-        if (baseFormData.loja_id !== originalData.loja_id) return true;
-        if (baseFormData.data !== originalData.data) return true;
-
-        // Check payment data changes
-        if (paymentForm.tipo_pagamento_id !== originalData.tipo_pagamento_id) return true;
-        if (paymentForm.categoria_pagamento_id !== originalData.categoria_pagamento_id) return true;
-
-        // For numeric values, use a small epsilon to account for floating point precision
-        const epsilon = 0.001;
-        if (Math.abs(paymentForm.valor - originalData.valor) > epsilon) return true;
-
-        return false;
-    }, [baseFormData, originalData, paymentForm]); */
+    const hasUnsavedChanges = () => {
+        // For multiple entries mode
+        if (multipleEntries && registros.length > 0) {
+            // If we have no original registros but have current ones, there are changes
+            if (initialRegistros.length === 0) {
+                return true;
+            }
+    
+            // If the count is different, there are changes
+            if (registros.length !== initialRegistros.length) {
+                return true;
+            }
+    
+            try {
+                // Create a deep copy of both arrays for comparison
+                // and normalize the data formats to ensure consistent comparison
+                const normalizedOriginal = initialRegistros.map(record => {
+                    // Safely extract values with fallbacks
+                    const valor = typeof record.valor === 'string'
+                        ? parseFloat(record.valor.replace(/\./g, '').replace(',', '.'))
+                        : parseFloat(record.valor) || 0;
+                    
+                    // Handle date more safely
+                    let dateStr = '';
+                    try {
+                        if (record.data) {
+                            // If it's already a date string in YYYY-MM-DD format
+                            if (typeof record.data === 'string' && /^\d{4}-\d{2}-\d{2}/.test(record.data)) {
+                                dateStr = record.data.split('T')[0];
+                            } 
+                            // If it's in DD-MM-YYYY format
+                            else if (typeof record.data === 'string' && /^\d{2}-\d{2}-\d{4}/.test(record.data)) {
+                                const [day, month, year] = record.data.split('-');
+                                dateStr = `${year}-${month}-${day}`;
+                            }
+                            // Otherwise try to parse as date
+                            else {
+                                dateStr = new Date(record.data).toISOString().split('T')[0];
+                            }
+                        }
+                    } catch (e) {
+                        console.error("Error parsing date:", e, record.data);
+                    }
+    
+                    return {
+                        id: record.id || '',
+                        descricao: record.descricao || '',
+                        valor: valor,
+                        data: dateStr,
+                        tipo_pagamento_id: record.tipo_pagamento_id || record.tipoPagamento?.id || '',
+                        categoria_pagamento_id: record.categoria_pagamento_id || record.categoriaPagamento?.id || '',
+                        loja_id: record.loja_id || record.loja?.id || ''
+                    };
+                });
+    
+                const normalizedCurrent = registros.map(record => {
+                    // Same safe extraction for current records
+                    const valor = typeof record.valor === 'string'
+                        ? parseFloat(record.valor.replace(/\./g, '').replace(',', '.'))
+                        : parseFloat(record.valor) || 0;
+                    
+                    // Handle date more safely
+                    let dateStr = '';
+                    try {
+                        if (record.data) {
+                            // If it's already a date string in YYYY-MM-DD format
+                            if (typeof record.data === 'string' && /^\d{4}-\d{2}-\d{2}/.test(record.data)) {
+                                dateStr = record.data.split('T')[0];
+                            } 
+                            // If it's in DD-MM-YYYY format
+                            else if (typeof record.data === 'string' && /^\d{2}-\d{2}-\d{4}/.test(record.data)) {
+                                const [day, month, year] = record.data.split('-');
+                                dateStr = `${year}-${month}-${day}`;
+                            }
+                            // Otherwise try to parse as date
+                            else {
+                                dateStr = new Date(record.data).toISOString().split('T')[0];
+                            }
+                        }
+                    } catch (e) {
+                        console.error("Error parsing date:", e, record.data);
+                    }
+    
+                    return {
+                        id: record.id || '',
+                        descricao: record.descricao || '',
+                        valor: valor,
+                        data: dateStr,
+                        tipo_pagamento_id: record.tipo_pagamento_id || record.tipoPagamento?.id || '',
+                        categoria_pagamento_id: record.categoria_pagamento_id || record.categoriaPagamento?.id || '',
+                        loja_id: record.loja_id || record.loja?.id || ''
+                    };
+                });
+    
+                console.log("Normalized original:", normalizedOriginal);
+                console.log("Normalized current:", normalizedCurrent);
+    
+                // For simplicity, let's just compare the stringified versions
+                // This is a simpler approach that might work better
+                const originalJson = JSON.stringify(normalizedOriginal.sort((a, b) => (a.id || '').localeCompare(b.id || '')));
+                const currentJson = JSON.stringify(normalizedCurrent.sort((a, b) => (a.id || '').localeCompare(b.id || '')));
+                
+                const hasChanges = originalJson !== currentJson;
+                console.log("Has changes:", hasChanges);
+                
+                return hasChanges;
+            } catch (error) {
+                console.error("Error in hasUnsavedChanges comparison:", error);
+                // If there's an error in comparison, assume there are changes to be safe
+                return true;
+            }
+        }
+    
+        // For single entry mode
+        if (originalData) {
+            // For single record mode, we need to combine baseFormData and paymentForm
+            const combinedRecord = {
+                ...baseFormData,
+                ...paymentForm
+            };
+    
+            const hasChanges = haveCaixaRecordsChanged(combinedRecord, originalData);
+            return hasChanges;
+        }
+    
+        // For new entries, check if user has entered anything
+        const hasEnteredData = baseFormData.descricao !== '' ||
+            paymentForm.valor !== 0 ||
+            paymentForm.tipo_pagamento_id !== '' ||
+            paymentForm.categoria_pagamento_id !== '';
+        
+        return hasEnteredData;
+    };
 
     // Handle form input changes
     const handleChange = (e) => {
@@ -568,38 +681,56 @@ export default function RegistroCaixaModal({
         }
     };
 
-    // Also update the hasDataChanged function for consistency:
-    const hasDataChanged = useCallback(() => {
-        if (!originalData) return true;
-
-        // For single record mode, we need to combine baseFormData and paymentForm
-        const combinedRecord = {
-            ...baseFormData,
-            ...paymentForm
-        };
-
-        return haveCaixaRecordsChanged(combinedRecord, originalData);
-    }, [baseFormData, paymentForm, originalData]);
-
-
     // Handle modal close
-    const handleClose = () => {
-        if (hasDataChanged() || registros.length > 0) {
-            setIsConfirmModalOpen(true);
-        } else {
+    const handleCloseModal = () => {
+        // Check if there are unsaved changes
+        if (!hasUnsavedChanges()) {
             onClose();
+            return;
+        }
+    
+        // Show confirmation toast with buttons
+        toast.info(
+            <div>
+                <p className="mb-2">Você tem alterações não salvas. Deseja descartar?</p>
+                <div className="flex justify-end gap-2">
+                    <button
+                        className="btn btn-xs btn-ghost"
+                        onClick={() => toast.dismiss()}
+                    >
+                        Cancelar
+                    </button>
+                    <button
+                        className="btn btn-xs btn-error"
+                        onClick={() => {
+                            toast.dismiss();
+                            onClose();
+                        }}
+                    >
+                        Descartar
+                    </button>
+                </div>
+            </div>,
+            {
+                position: "top-center",
+                autoClose: false,
+                closeOnClick: false,
+                draggable: false,
+                closeButton: false,
+                toastId: "discard-changes-confirm"
+            }
+        );
+    };
+    
+    const handleBackdropClick = (e) => {
+        // Only process if clicked directly on the backdrop
+        if (e.target === e.currentTarget) {
+            e.stopPropagation();
+            handleCloseModal();
         }
     };
 
-    const handleConfirmClose = () => {
-        setIsConfirmModalOpen(false);
-        onClose();
-    };
-
-    const handleCancelClose = () => {
-        setIsConfirmModalOpen(false);
-    };
-
+    
     // Filter categorias based on selected tipo
     const filteredCategorias = useMemo(() => {
         if (!paymentForm.tipo_pagamento_id || !categoriasPagamento) return [];
@@ -622,7 +753,7 @@ export default function RegistroCaixaModal({
                                 'Novo Registro de Caixa'}
                     </h3>
                     <button
-                        onClick={handleClose}
+                        onClick={handleCloseModal}
                         className="btn btn-xs btn-circle btn-ghost"
                     >
                         <FaTimes />
@@ -866,7 +997,7 @@ export default function RegistroCaixaModal({
                                 <button
                                     type="button"
                                     className="btn btn-outline btn-sm"
-                                    onClick={handleClose}
+                                    onClick={handleCloseModal}
                                     disabled={isLoading}
                                 >
                                     <span className="text-xs">Cancelar</span>
@@ -887,16 +1018,9 @@ export default function RegistroCaixaModal({
                     </>
                 )}
             </div>
+          
+            <div className="modal-backdrop" onClick={handleBackdropClick}></div>
 
-            <ConfirmationModal
-                isOpen={isConfirmModalOpen}
-                onClose={handleCancelClose}
-                onConfirm={handleConfirmClose}
-                title="Descartar alterações"
-                message="Você tem alterações não salvas. Deseja realmente sair sem salvar?"
-                confirmText="Sim, descartar"
-                cancelText="Não, continuar editando"
-            />
         </dialog>
     );
 }

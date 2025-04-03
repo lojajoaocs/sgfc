@@ -126,7 +126,7 @@ export function buildStatusColumn(handleActiveChange, permissionOptions) {
     header: 'Status',
     accessor: 'ativo',
     cellClassName: 'text-center',
-    className: 'w-[100px]',
+    className: 'w-[80px]',
     render: (row) => (
       <div className="flex items-center gap-2 justify-left">
         <span className={`px-2 py-1 rounded-full text-xs min-w-[60px] text-center ${row.ativo ? 'bg-success/20 text-success' : 'bg-error/20 text-error'}`}>
@@ -166,7 +166,7 @@ export function buildActionsColumn(
     header: 'Ações',
     accessor: 'actions',
     cellClassName: 'text-center',
-    className: 'w-[100px]',
+    className: 'w-[80px]',
     render: (row) => (
       <div className="flex gap-2" onClick={(e) => e.stopPropagation()}>
         {showEdit && (
@@ -211,7 +211,7 @@ export function buildBaseColumns(data, hiddenFields = [], customHeaders = {}) {
     .map(key => ({
       header: customHeaders[key] || key.charAt(0).toUpperCase() + key.slice(1),
       accessor: key,
-      className: 'min-w-[100px]',
+      className: 'min-w-[50px]',
       render: (row) => row[key]
     }));
 }
@@ -227,8 +227,8 @@ export function buildRelatedItemsColumn(accessor, header, options = {}) {
   const {
     nameField = 'nome',
     codeField = 'codigo',
-    maxItems = 3,
-    className = 'min-w-[200px]',
+    maxItems = 6,
+    className = 'min-w-[100px]',
     emptyText = 'None assigned',
     showCode = true,
     relationField = null, // Optional field to access a nested relation
@@ -243,11 +243,6 @@ export function buildRelatedItemsColumn(accessor, header, options = {}) {
       // Get the array of items, handling possible nested relations
       let items = row[accessor] || [];
 
-      // If relationField is provided, access the nested relation
-      if (relationField && items.length > 0 && items[0][relationField]) {
-        items = items.map(item => item[relationField]);
-      }
-
       if (!items || items.length === 0) {
         return <span className="text-gray-400 text-xs italic">{emptyText}</span>;
       }
@@ -258,16 +253,57 @@ export function buildRelatedItemsColumn(accessor, header, options = {}) {
 
       return (
         <div className="flex flex-wrap gap-1">
-          {displayItems.map((item, index) => (
-            <span
-              key={index}
-              className={`badge ${badgeColorClass} badge-sm`}
-              title={item[nameField] || item}
-            >
-              {item[nameField] || item}
-              {showCode && item[codeField] && ` (${item[codeField]})`}
-            </span>
-          ))}
+          {displayItems.map((item, index) => {
+            // Handle nested property paths (e.g., 'campanha.nome')
+            let displayName;
+            let displayCode;
+
+            // If relationField is provided, access the nested relation
+            const relatedItem = relationField ? item[relationField] : item;
+
+            // Handle nested property paths for name field
+            if (nameField.includes('.')) {
+              // Handle dot notation for nested properties
+              const parts = nameField.split('.');
+              let value = item; // Start with the original item
+              
+              for (const part of parts) {
+                value = value?.[part];
+                if (value === undefined) break;
+              }
+              displayName = value || 'N/A';
+            } else {
+              displayName = relatedItem?.[nameField] || 'N/A';
+            }
+
+            // Handle nested property paths for code field
+            if (showCode && codeField) {
+              if (codeField.includes('.')) {
+                // Handle dot notation for nested properties
+                const parts = codeField.split('.');
+                let value = item; // Start with the original item
+                
+                for (const part of parts) {
+                  value = value?.[part];
+                  if (value === undefined) break;
+                }
+                displayCode = value;
+              } else {
+                displayCode = relatedItem?.[codeField];
+              }
+            }
+
+            return (
+              <span
+                key={index}
+                className={`badge ${badgeColorClass} badge-xs`}
+                title={displayName}
+              >
+                {displayName}
+                {showCode && displayCode && ` (${displayCode})`}
+              </span>
+            );
+          })}
           {remainingCount > 0 && (
             <span className="badge badge-neutral badge-sm">
               +{remainingCount} more
@@ -375,7 +411,7 @@ export function buildStoreColumn(header = 'Lojas', options = {}) {
  */
 export function buildFunctionColumn(header = 'Funções', options = {}) {
   const {
-    className = 'min-w-[150px]',
+    className = 'min-w-[100px]',
     maxItems = 2
   } = options;
 

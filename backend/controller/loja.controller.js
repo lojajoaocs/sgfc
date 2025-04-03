@@ -39,7 +39,31 @@ export const createLoja = async (req, res, next) => {
             }
         });
 
-        return res.status(201).json(newRegister);
+        if (campanha_id) {
+            await prisma.lojaCampanha.create({
+                data: {
+                    loja_id: newLoja.id,
+                    campanha_id: campanha_id
+                }
+            });
+        }
+
+        // Fetch the created loja with its relationships
+        const lojaWithRelations = await prisma.loja.findUnique({
+            where: {
+                id: newLoja.id
+            },
+            include: {
+                lojaCampanhas: {
+                    include: {
+                        campanha: true,
+                        metas: true,
+                    }
+                }
+            }
+        });
+
+        return res.status(201).json(lojaWithRelations);
 
    } catch (error) {
         next(error);
@@ -71,10 +95,7 @@ export const deleteLoja = async (req, res, next) => {
 export const updateLoja = async (req, res, next) => {
     const { codigo, nome, endereco, cidade, estado, regiao, ativo, campanha_id} = req.body;
     const {id} = req.body;
-    let campanhaUpdate = {};
-    if(campanha_id){
-        campanhaUpdate = {connect: {id: campanha_id}};
-    }
+    
     try {
         let loja = await prisma.loja.findUnique({
             where: {
@@ -82,6 +103,7 @@ export const updateLoja = async (req, res, next) => {
             },
             include: {
                 colaboradores: true,
+                lojaCampanhas: true
             }
         });
         
@@ -89,25 +111,54 @@ export const updateLoja = async (req, res, next) => {
             return res.status(404).json({ error: "Loja not found" });
         }
 
-        loja = await prisma.loja.update({
-            where: {
-                id: id
-            },
-            data: {
-                codigo: codigo || loja.codigo,
-                nome: nome || loja.nome,
-                endereco: endereco || loja.endereco,
-                cidade: cidade || loja.cidade,
-                estado: estado || loja.estado,
-                regiao: Regiao[regiao] || loja.regiao,
-                ativo: ativo === undefined ? loja.ativo : ativo,
-                campanha: campanhaUpdate,
-            },
-            relationLoadStrategy: "join",
-            include: objectIncludesLoja,
+        // Start a transaction to ensure all operations succeed or fail together
+        const result = await prisma.$transaction(async (prisma) => {
+            // Update the loja
+            const updatedLoja = await prisma.loja.update({
+                where: {
+                    id: id
+                },
+                data: {
+                    codigo: codigo || loja.codigo,
+                    nome: nome || loja.nome,
+                    endereco: endereco || loja.endereco,
+                    cidade: cidade || loja.cidade,
+                    estado: estado || loja.estado,
+                    regiao: Regiao[regiao] || loja.regiao,
+                    ativo: ativo === undefined ? loja.ativo : ativo,
+                }
+            });
+
+            // Handle campanha relationship if campanha_id is provided
+            if (campanha_id) {
+                // Check if this loja-campanha relationship already exists
+                const existingRelation = loja.lojaCampanhas.find(
+                    lc => lc.campanha_id === campanha_id
+                );
+
+                if (!existingRelation) {
+                    // Create new relationship
+                    await prisma.lojaCampanha.create({
+                        data: {
+                            loja_id: id,
+                            campanha_id: campanha_id
+                        }
+                    });
+                }
+            }
+
+            // Fetch the updated loja with all its relationships
+            return await prisma.loja.findUnique({
+                where: {
+                    id: id
+                },
+                relationLoadStrategy: "join",
+                include: objectIncludesLoja,
+                
+            });
         });
               
-        return res.status(200).json(loja);
+        return res.status(200).json(result);
       
     } catch (error) {
         next(error);
@@ -124,6 +175,12 @@ export const getAllLoja = async (req, res, next) => {
         if(loja.length === 0){
             return res.status(200).json([]);
         }
+       /*  const transformedLojas = loja.map(loja => ({
+            ...loja,
+            // Add a campanhas array with the associated campaigns
+            campanhas: loja.lojaCampanhas.map(lc => lc.campanha)
+        })); */
+        
         res.status(200).json(loja);
         
     } catch (error) {

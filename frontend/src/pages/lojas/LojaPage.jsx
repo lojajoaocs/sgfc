@@ -9,7 +9,8 @@ import { useLojas } from '../../hooks/useLojas';
 import { instance } from '../../services/axios';
 import { userService } from '../../services/userService';
 import { capacidades } from '../../utils/capacidades';
-import { useDebounce } from '../../hooks/useDebounce'; // Move to a separate hook file
+import { useDebounce } from '../../hooks/useDebounce';
+import { buildRelatedItemsColumn } from '../../utils/columnBuilder.jsx';
 
 export default function LojaPage() {
   // Destructure hook values for better readability
@@ -204,18 +205,15 @@ export default function LojaPage() {
     if (!lojas.length) return [];
 
     // Define fields to hide from the table
-    const hiddenFields = ['id', 'created_at', 'updated_at', 'campanha_id', 'endereco', 'cidade', 'estado', 'colaboradores', 'vendasDiretas', 'pontosExtras', 'registrosCaixas', 'registrosDespesas', 'metas'];
+    const hiddenFields = ['id', 'created_at', 'updated_at', 'endereco', 'cidade', 'estado', 'colaboradores', 'vendasDiretas', 'pontosExtras', 'registrosCaixas', 'registrosDespesas', 'metas'];
 
     // Define custom headers for better display
     const customHeaders = {
       codigo: 'Código',
       nome: 'Nome',
-      endereco: 'Endereço',
-      cidade: 'Cidade',
-      estado: 'Estado',
       regiao: 'Região',
-      campanha: 'Campanha',
-      ativo: 'Status'
+      lojaCampanhas: 'Campanhas',
+      ativo: 'Status',
     };
 
     // Generate columns dynamically from the data
@@ -228,12 +226,14 @@ export default function LojaPage() {
             accessor: key,
             render: (row) => regionDisplay[row.regiao] || 'N/A'
           };
-        } else if (key === 'campanha') {
-          return {
-            header: customHeaders[key] || key.charAt(0).toUpperCase() + key.slice(1),
-            accessor: key,
-            render: (row) => row.campanha?.nome || 'N/A'
-          };
+        } else if (key === 'lojaCampanhas') {
+          return buildRelatedItemsColumn('lojaCampanhas', 'Campanhas', {
+            nameField: 'campanha.nome',
+            relationField: 'campanha',
+            emptyText: 'Sem campanhas',
+            badgeColorClass: 'badge-soft badge-primary',
+            maxItems: 6
+          });
         } else if (key === 'ativo') {
           return {
             header: customHeaders[key] || key.charAt(0).toUpperCase() + key.slice(1),
@@ -263,6 +263,25 @@ export default function LojaPage() {
         }
       });
 
+    // Define the desired column order
+    const desiredOrder = ['codigo', 'nome', 'regiao', 'lojaCampanhas', 'ativo'];
+
+    // Reorder the columns
+    const orderedColumns = [];
+    desiredOrder.forEach(accessor => {
+      const column = dynamicColumns.find(col => col.accessor === accessor);
+      if (column) {
+        orderedColumns.push(column);
+      }
+    });
+
+    // Add any remaining columns not in the desired order
+    dynamicColumns.forEach(column => {
+      if (!desiredOrder.includes(column.accessor)) {
+        orderedColumns.push(column);
+      }
+    });
+
     // Add actions column
     const actionsColumn = {
       header: 'Ações',
@@ -290,7 +309,7 @@ export default function LojaPage() {
       )
     };
 
-    return [...dynamicColumns, actionsColumn];
+    return [...orderedColumns, actionsColumn];
   }, [lojas, handleActiveChange, hasPermission, isUpdatingStatus, isDeleting, openDeleteModal]);
 
   // Use the custom hook with the memoized search function
@@ -403,7 +422,10 @@ export default function LojaPage() {
 
       <LojaModal
         isOpen={modalState.isModalOpen}
-        onClose={() => {
+        onClose={(shouldRefresh) => {
+          if (shouldRefresh) {
+            refetchLojas();
+          }
           setModalState(prev => ({
             ...prev,
             isModalOpen: false,
@@ -411,13 +433,6 @@ export default function LojaPage() {
           }));
         }}
         lojaId={modalState.selectedLojaId}
-        onSave={() => {
-          refetchLojas();
-          setModalState(prev => ({
-            ...prev,
-            isModalOpen: false
-          }));
-        }}
         campanhas={campanhas}
       />
 
@@ -431,5 +446,3 @@ export default function LojaPage() {
     </div>
   );
 }
-
-

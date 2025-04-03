@@ -18,14 +18,12 @@ model Loja {
     created_at DateTime @default(now())
     updated_at DateTime @default(now()) @updatedAt
 
-    campanha    Campanha @relation(fields: [campanha_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
-    campanha_id String
+    lojaCampanhas LojaCampanha[]
 
     colaboradores     LojaFuncionario[]
     pontosExtras      Ponto_Extra[]
     vendasDiretas     Venda_Direta[]
     registrosCaixas   Registro_Caixa[]
-    metas             Meta[]
     registrosDespesas Registro_Despesa[]
 
     @@map(name: "lojas")

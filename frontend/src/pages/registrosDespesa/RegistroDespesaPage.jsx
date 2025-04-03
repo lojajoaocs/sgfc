@@ -1,8 +1,9 @@
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo, useEffect } from 'react';
 import { FaPlus, FaFilter } from 'react-icons/fa';
 import Loading from '../../components/Loading';
 import RegistroDespesaModal from '../../components/modal/RegistroDespesaModal';
 import DeleteModal from '../../components/modal/DeleteModal';
+import ComprovanteModal from '../../components/modal/ComprovanteModal';
 import { useRegistroDespesa } from '../../hooks/useRegistroDespesa';
 import { useLojas } from '../../hooks/useLojas';
 import { useCategoriaDespesa } from '../../hooks/useCategoriaDespesa';
@@ -18,9 +19,6 @@ import SummaryCards from '../../components/summary/SummaryCards';
 import FiltersPanel from '../../components/filters/FiltersPanel';
 import DespesaGroupItem from '../../components/despesa/DespesaGroupItem';
 
-// Import utility functions
-
-
 export default function RegistroDespesaPage() {
     // Custom hooks
     const { user, checkPermission } = usePermissions();
@@ -29,7 +27,8 @@ export default function RegistroDespesaPage() {
         isLoading,
         deleteRegistroDespesa,
         refetchRegistrosDespesa,
-        filterRegistrosDespesa
+        filterRegistrosDespesa,
+        useComprovanteUrl // Get the custom hook for comprovante URLs
     } = useRegistroDespesa();
     const { lojas } = useLojas();
     const { categoriasDespesa } = useCategoriaDespesa();
@@ -60,8 +59,24 @@ export default function RegistroDespesaPage() {
     const [multiDeleteModalOpen, setMultiDeleteModalOpen] = useState(false);
     const [multiDeleteData, setMultiDeleteData] = useState([]);
 
-    // Get today's date
-    //const today = getTodayFormatted();
+    // Comprovante states
+    const [comprovanteThumbnails, setComprovanteThumbnails] = useState({});
+    const [currentComprovanteId, setCurrentComprovanteId] = useState(null);
+    const [isComprovanteModalOpen, setIsComprovanteModalOpen] = useState(false);
+
+    // Use the useComprovanteUrl hook to get the URL for the current comprovante
+    const { data: currentComprovanteUrl, isLoading: isLoadingComprovante } =
+        useComprovanteUrl(currentComprovanteId);
+
+    // Update thumbnails cache when a new comprovante URL is loaded
+    useEffect(() => {
+        if (currentComprovanteUrl && currentComprovanteId) {
+            setComprovanteThumbnails(prev => ({
+                ...prev,
+                [currentComprovanteId]: currentComprovanteUrl
+            }));
+        }
+    }, [currentComprovanteUrl, currentComprovanteId]);
 
     // Handle date filter changes
     const handleDateFilterChange = useCallback((filter) => {
@@ -91,20 +106,8 @@ export default function RegistroDespesaPage() {
     };
 
     // Group registros by date and loja
-    // Remove this first implementation completely
-    // const groupedData = useMemo(() => {
-    //   if (!registrosDespesa) return [];
-    //   console.log('Total records before filtering:', registrosDespesa.length);
-    //   // ... rest of the first implementation
-    // }, [registrosDespesa, searchQuery, startDate, endDate, selectedLoja, selectedTipo, selectedCategoria, filterRegistrosDespesa]);
-
-    // Keep only the second implementation, but enhance it with the debug logging from the first one
-
-    // Group registros by date and loja
     const groupedData = useMemo(() => {
         if (!registrosDespesa) return [];
-
-        //console.log('Total records before filtering:', registrosDespesa.length);
 
         // Start with all records
         let filtered = [...registrosDespesa];
@@ -171,9 +174,6 @@ export default function RegistroDespesaPage() {
 
             // Format the date for display using the browser's locale
             const date = dateObj.toLocaleDateString('pt-BR');
-
-            // For debugging
-            //console.log(`Record ID: ${registro.id}, Original date: ${registro.data}, Formatted date: ${date}`);
 
             const lojaId = registro.lojaId || registro.loja?.id;
             const lojaNome = registro.loja?.nome || 'Loja Desconhecida';
@@ -262,6 +262,18 @@ export default function RegistroDespesaPage() {
         if (searchInput) searchInput.value = '';
     }, []);
 
+    // Handle view comprovante - Updated to use the useComprovanteUrl hook
+    const handleViewComprovante = useCallback((registro) => {
+        console.log('View comprovante clicked for registro:', registro);
+        if (!registro.comprovante) return;
+
+        // Set the current comprovante ID to trigger the useComprovanteUrl hook
+        setCurrentComprovanteId(registro.comprovante);
+
+        // Open the modal
+        setIsComprovanteModalOpen(true);
+    }, []);
+
     // HANDLERS FOR MODALS
 
     // Open modal for new registro
@@ -293,12 +305,14 @@ export default function RegistroDespesaPage() {
             // Make sure valor is a number
             valor: typeof registro.valor === 'string'
                 ? parseFloat(registro.valor.replace(/\./g, '').replace(',', '.'))
-                : registro.valor
+                : registro.valor,
+            // Include comprovante URL if available
+            comprovanteUrl: registro.comprovante_id ? comprovanteThumbnails[registro.comprovante_id] : null
         };
 
         setModalData(formattedRegistro);
         setModalOpen(true);
-    }, [checkPermission]);
+    }, [checkPermission, comprovanteThumbnails]);
 
     // Open modal for batch editing
     const handleBatchEdit = useCallback((group) => {
@@ -324,14 +338,16 @@ export default function RegistroDespesaPage() {
                         minimumFractionDigits: 2,
                         maximumFractionDigits: 2
                     })
-                    : registro.valor
+                    : registro.valor,
+                // Include comprovante URL if available
+                comprovanteUrl: registro.comprovante_id ? comprovanteThumbnails[registro.comprovante_id] : null
             })),
             // Include metadata about the group
             lojaId: group.lojaId,
             date: group.date
         });
         setModalOpen(true);
-    }, [checkPermission]);
+    }, [checkPermission, comprovanteThumbnails]);
 
     // Close modal handler
     const handleCloseModal = useCallback((shouldRefresh = false) => {
@@ -526,8 +542,10 @@ export default function RegistroDespesaPage() {
                                 onDelete={() => handleMultiDeleteClick(group)}
                                 onEditItem={handleEditRegistro}
                                 onDeleteItem={handleDeleteClick}
+                                onViewComprovante={handleViewComprovante}
                                 canEdit={canEdit}
                                 canDelete={canDelete}
+                                comprovanteThumbnails={comprovanteThumbnails}
                             />
                         ))
                     ) : (
@@ -571,6 +589,24 @@ export default function RegistroDespesaPage() {
                 title="Excluir Múltiplas Despesas"
                 message={`Tem certeza que deseja excluir todos os ${multiDeleteData.length} registros deste dia desta loja? Esta ação não pode ser desfeita.`}
             />
+
+            {/* Comprovante Modal */}
+            {isComprovanteModalOpen && (
+                <ComprovanteModal
+                    isOpen={isComprovanteModalOpen}
+                    onClose={() => {
+                        setIsComprovanteModalOpen(false);
+                        setCurrentComprovanteId(null);
+                    }}
+                    imageUrl={currentComprovanteUrl}
+                    isLoading={isLoadingComprovante}
+                />
+            )}
         </div>
     );
 }
+
+
+
+
+

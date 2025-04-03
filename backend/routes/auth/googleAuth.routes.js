@@ -1,7 +1,7 @@
 import express from 'express';
 import passport from 'passport';
 import { registerUser } from '../../controller/user.controller.js';
-import { generateToken } from './../../middleware/auth.js';
+import { generateToken } from '../../middleware/auth.js';
 import prisma from '../../db/db.js';
 
 const router = express.Router();

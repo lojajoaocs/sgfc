@@ -4,34 +4,42 @@ import session from "express-session";
 import passport from "passport";
 import cookieParser from "cookie-parser";
 //import cloudinary from "cloudinary";
+import { v2 as cloudinary } from 'cloudinary';
+
 import cors from "cors";
 
-import authRoute from "./routes/auth/auth.route.js";
-import userRoute from "./routes/user.route.js";
-import googleAuthRoute from './routes/auth/googleAuth.route.js';
-import microsoftAuthRoute from './routes/auth/microsoftAuth.route.js';
-import jwtRoute from "./routes/auth/jwt.route.js";
-import funcaoRoute from "./routes/funcao.route.js";
-import tipoCapacidadeRoute from "./routes/tipoCapacidade.route.js";
-import capacidadeRoute from "./routes/capacidade.route.js";
-import tipoDespesaRoute from "./routes/tipoDespesa.route.js";
-import categoriaDespesaRoute from "./routes/categoriaDespesa.route.js";
-import categoriaPagamentoRoute from "./routes/categoriaPagamento.route.js";
-import tipoPagamentoRoute from "./routes/tipoPagamento.route.js";
-import metaRoute from "./routes/meta.route.js";
-import metaIndividualRoute from "./routes/metaIndividual.route.js";
-import lojaRoute from "./routes/loja.route.js";
-import pontoExtraRoute from "./routes/pontoExtra.route.js";
-import vendaDiretaRoute from "./routes/vendaDireta.route.js";
-import campanhaRoute from "./routes/campanha.route.js";
-import registroCaixaRoute from "./routes/registroCaixa.route.js";
-import registroDespesaRoute from "./routes/registroDespesa.route.js";
+import authRoute from "./routes/auth/auth.routes.js";
+import userRoute from "./routes/user.routes.js";
+import googleAuthRoute from './routes/auth/googleAuth.routes.js';
+import microsoftAuthRoute from './routes/auth/microsoftAuth.routes.js';
+import jwtRoute from "./routes/auth/jwt.routes.js";
+import funcaoRoute from "./routes/funcao.routes.js";
+import tipoCapacidadeRoute from "./routes/tipoCapacidade.routes.js";
+import capacidadeRoute from "./routes/capacidade.routes.js";
+import tipoDespesaRoute from "./routes/tipoDespesa.routes.js";
+import categoriaDespesaRoute from "./routes/categoriaDespesa.routes.js";
+import categoriaPagamentoRoute from "./routes/categoriaPagamento.routes.js";
+import tipoPagamentoRoute from "./routes/tipoPagamento.routes.js";
+import metaRoute from "./routes/meta.routes.js";
+import metaIndividualRoute from "./routes/metaIndividual.routes.js";
+import lojaRoute from "./routes/loja.routes.js";
+import pontoExtraRoute from "./routes/pontoExtra.routes.js";
+import vendaDiretaRoute from "./routes/vendaDireta.routes.js";
+import campanhaRoute from "./routes/campanha.routes.js";
+import registroCaixaRoute from "./routes/registroCaixa.routes.js";
+import registroDespesaRoute from "./routes/registroDespesa.routes.js";
+import lojaCampanhaRoute from "./routes/lojaCampanha.routes.js";
+import vendaDiretaFuncionarioRoute from "./routes/vendaDiretaFuncionario.routes.js";
+import pontoExtraFuncionarioRoute from "./routes/pontoExtraFunctionario.routes.js";
+import lojaFuncionarioRoute from "./routes/lojaFuncionario.routes.js";
+
+
 
 import { errorHandler } from "./middleware/errorHandler.js"
 
-import  "./lib/utils/googlePassport.js"
-import  "./lib/utils/microsoftPassport.js" 
-import  "./lib/utils/jwtPassport.js"
+import "./lib/utils/googlePassport.js"
+import "./lib/utils/microsoftPassport.js"
+import "./lib/utils/jwtPassport.js"
 import prisma from "./db/db.js";
 
 dotenv.config();
@@ -43,9 +51,9 @@ const app = express();
 app.use(errorHandler);
 
 app.use(session({
-  secret:process.env.JWT_SECRET,
-  resave:false,
-  saveUninitialized:true
+  secret: process.env.JWT_SECRET,
+  resave: false,
+  saveUninitialized: true
 }));
 
 app.use(passport.initialize());
@@ -56,13 +64,19 @@ app.use(cors({
   credentials: true,
 }));
 
+cloudinary.config({
+  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+  api_key: process.env.CLOUDINARY_API_KEY,
+  api_secret: process.env.CLOUDINARY_API_SECRET
+});
+
 const PORT = process.env.PORT || 5000;
 
 app.use(express.json());
-app.use(express.urlencoded({extended:true}));
+app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
-app.get('/', (req,res)=>{
+app.get('/', (req, res) => {
   res.send('Redirecionamento logout');
 });
 
@@ -84,9 +98,13 @@ app.use('/api/loja', lojaRoute);
 app.use('/api/venda-direta', vendaDiretaRoute);
 app.use('/api/ponto-extra', pontoExtraRoute);
 app.use('/api/campanha', campanhaRoute);
-app.use('/api/registro-caixa', registroCaixaRoute); 
+app.use('/api/registro-caixa', registroCaixaRoute);
 app.use('/api/registro-despesa', registroDespesaRoute);
+app.use('/api/loja-campanha', lojaCampanhaRoute);
+app.use('/api/ponto-extra-funcionario', pontoExtraFuncionarioRoute);
+app.use('/api/venda-direta-funcionario', vendaDiretaFuncionarioRoute);
+app.use('/api/loja-funcionario', lojaFuncionarioRoute);
 
-app.listen(PORT, () =>{
-    console.log(`Server Listen on port ${PORT}`);
+app.listen(PORT, () => {
+  console.log(`Server Listen on port ${PORT}`);
 });

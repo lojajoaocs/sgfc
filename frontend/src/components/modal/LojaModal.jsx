@@ -62,6 +62,11 @@ export default function LojaModal({ isOpen, onClose, lojaId, campanhas = [] }) {
 
     // If editing and we have data, populate the form
     if (lojaId && lojaData) {
+      // Find the first campanha_id from lojaCampanhas if it exists
+      const campanha_id = lojaData.lojaCampanhas && lojaData.lojaCampanhas.length > 0
+        ? lojaData.lojaCampanhas[0].campanha_id
+        : '';
+
       setFormData({
         codigo: lojaData.codigo || '',
         nome: lojaData.nome || '',
@@ -69,7 +74,7 @@ export default function LojaModal({ isOpen, onClose, lojaId, campanhas = [] }) {
         cidade: lojaData.cidade || '',
         estado: lojaData.estado || '',
         regiao: lojaData.regiao || '',
-        campanha_id: lojaData.campanha_id || '',
+        campanha_id: campanha_id,
         ativo: lojaData.ativo !== undefined ? lojaData.ativo : true
       });
     }
@@ -99,7 +104,7 @@ export default function LojaModal({ isOpen, onClose, lojaId, campanhas = [] }) {
     e.preventDefault();
    
     // Validate form
-    if (!formData.codigo || !formData.nome || !formData.campanha_id) {
+    if (!formData.codigo || !formData.nome) {
       toast.error('Preencha todos os campos obrigatórios');
       return;
     }
@@ -124,6 +129,12 @@ export default function LojaModal({ isOpen, onClose, lojaId, campanhas = [] }) {
       toast.error(error?.response?.data?.message || 'Erro ao salvar loja');
     }
   };
+
+  // Get the current campanhas for this loja
+  const currentCampanhas = lojaData?.lojaCampanhas?.map(lc => ({
+    id: lc.campanha_id,
+    nome: lc.campanha?.nome || 'Campanha sem nome'
+  })) || [];
 
   return (
     <dialog open={isOpen} className="modal modal-bottom sm:modal-middle">
@@ -234,13 +245,12 @@ export default function LojaModal({ isOpen, onClose, lojaId, campanhas = [] }) {
               </div>
 
               <div>
-                <label className="block text-sm font-medium mb-1 text-left">Campanha*</label>
+                <label className="block text-sm font-medium mb-1 text-left">Campanha</label>
                 <select
                   name="campanha_id"
                   value={formData.campanha_id}
                   onChange={handleChange}
                   className="select select-bordered select-sm w-full focus:select-primary"
-                  required
                 >
                   <option value="">Selecione uma campanha</option>
                   {campanhas.map(campanha => (
@@ -248,6 +258,23 @@ export default function LojaModal({ isOpen, onClose, lojaId, campanhas = [] }) {
                   ))}
                 </select>
               </div>
+
+              {/* Display current campanhas if editing */}
+              {lojaId && currentCampanhas.length > 0 && (
+                <div>
+                  <label className="block text-sm font-medium mb-1 text-left">Campanhas Atuais</label>
+                  <div className="flex flex-wrap gap-2 mt-1">
+                    {currentCampanhas.map(campanha => (
+                      <span key={campanha.id} className="badge badge-secondary">
+                        {campanha.nome}
+                      </span>
+                    ))}
+                  </div>
+                  <p className="text-xs text-gray-500 mt-1">
+                    A campanha selecionada acima será adicionada às campanhas existentes.
+                  </p>
+                </div>
+              )}
 
               <div className="flex items-center gap-2">
                 <label className="text-sm font-medium">Status</label>

@@ -1,0 +1,14 @@
+model LojaCampanha {
+    id          String   @id @default(uuid())
+    loja_id     String
+    campanha_id String
+    created_at  DateTime @default(now())
+
+    loja     Loja     @relation(fields: [loja_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    campanha Campanha @relation(fields: [campanha_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+
+    metas Meta[]
+
+    @@unique([loja_id, campanha_id])
+    @@map("loja_campanhas")
+}

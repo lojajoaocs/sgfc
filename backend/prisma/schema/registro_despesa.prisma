@@ -1,8 +1,9 @@
 model Registro_Despesa {
-    id        String   @id @default(uuid())
-    valor     Int      @default(0)
-    data      DateTime @default(now())
-    descricao String?
+    id          String   @id @default(uuid())
+    valor       Int      @default(0)
+    data        DateTime @default(now())
+    descricao   String?
+    comprovante String?
 
     created_at DateTime @default(now())
     updated_at DateTime @updatedAt

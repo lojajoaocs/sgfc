@@ -1,5 +1,5 @@
 import React from 'react';
-import { FaChevronDown, FaChevronRight, FaEdit, FaTrash } from 'react-icons/fa';
+import { FaChevronDown, FaChevronRight, FaEdit, FaTrash, FaFileImage } from 'react-icons/fa';
 import { formatCurrency } from '../../utils/formattDateCurrency';
 
 /**
@@ -15,8 +15,10 @@ export default function DespesaGroupItem({
     onDelete,
     onEditItem,
     onDeleteItem,
+    onViewComprovante,
     canEdit,
-    canDelete
+    canDelete,
+   // comprovanteThumbnails = {}
 }) {
     return (
         <div className="card bg-base-100 shadow-sm">
@@ -35,7 +37,6 @@ export default function DespesaGroupItem({
                 </div>
 
                 <div className="flex items-center gap-2">
-                    {/* Changed to use the same red color as the delete icon */}
                     <span className="font-bold text-xs bg-error/10 text-error px-2 py-0.5 rounded-full">
                         {formatCurrency(group.total)}
                     </span>
@@ -76,11 +77,12 @@ export default function DespesaGroupItem({
                         <table className="table table-xs w-full">
                             <thead>
                                 <tr>
-                                    <th className="text-xs">Descrição</th>
-                                    <th className="text-xs">Tipo</th>
-                                    <th className="text-xs">Categoria</th>
-                                    <th className="text-xs">Valor</th>
-                                    <th className="text-xs">Ações</th>
+                                    <th className="text-xs min-w-[100px]">Descrição</th>
+                                    <th className="text-xs min-w-[80px]">Tipo</th>
+                                    <th className="text-xs min-w-[80px]">Categoria</th>
+                                    <th className="text-xs min-w-[60px]">Valor</th>
+                                    <th className="text-xs min-w-[30px] text-center">Comprovante</th>
+                                    <th className="text-xs min-w-[60px] text-center">Ações</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -91,14 +93,30 @@ export default function DespesaGroupItem({
                                         onDoubleClick={() => canEdit && onEditItem(registro)}
                                         title={canEdit ? "Duplo clique para editar" : ""}
                                     >
-                                        <td className="text-xs">{registro.descricao || 'Sem descrição'}</td>
-                                        <td className="text-xs">{registro.tipoDespesa?.nome || 'N/A'}</td>
-                                        <td className="text-xs">{registro.categoriaDespesa?.nome || 'N/A'}</td>
+                                        <td className="text-xs truncate">{registro.descricao || 'Sem descrição'}</td>
+                                        <td className="text-xs truncate">{registro.tipoDespesa?.nome || 'N/A'}</td>
+                                        <td className="text-xs truncate">{registro.categoriaDespesa?.nome || 'N/A'}</td>
                                         <td className="text-xs font-medium text-error">
                                             {formatCurrency(registro.valor)}
                                         </td>
+                                        <td className="text-xs text-center">
+                                            {registro.comprovante ? (
+                                                <button
+                                                    className="btn btn-xs btn-ghost text-info p-0"
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        onViewComprovante(registro);
+                                                    }}
+                                                    title="Ver Comprovante"
+                                                >
+                                                    <FaFileImage size={14} className="text-info" />
+                                                </button>
+                                            ) : (
+                                                <span className="text-gray-300">-</span>
+                                            )}
+                                        </td>
                                         <td>
-                                            <div className="flex gap-1">
+                                            <div className="flex gap-1 justify-center">
                                                 {canEdit && (
                                                     <button
                                                         className="btn btn-xs btn-ghost text-primary p-0"
@@ -133,4 +151,3 @@ export default function DespesaGroupItem({
         </div>
     );
 };
-
