@@ -1,71 +1,168 @@
 import { useNavigate } from 'react-router-dom';
-import { FaBars, FaSignOutAlt, FaHome, FaTools, FaUsers, FaChartBar,
-  FaCog , FaChevronDown, FaChevronRight, FaFile, FaRegUser, FaSignInAlt, FaFileAlt     } from 'react-icons/fa';
-import { useState } from 'react';
+import {
+  FaBars, FaSignOutAlt, FaHome, FaTools, FaUsers, FaChartBar,
+  FaCog, FaChevronDown, FaChevronRight, FaFile, FaRegUser, FaSignInAlt, FaFileAlt
+} from 'react-icons/fa';
+import { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
 import avatar from '../assets/avatar.jpg';
 import CurrentUserModal from './modal/CurrentUserModal.jsx';
 import getCapacidades from '../services/getCapacidades.js';
+import useUsuarios from '../hooks/useUsuarios.js';
 
-export default function Sidebar ({ children , user }){
-  
-  //console.log('sidebar user',user)
+
+export default function Sidebar({ children, user }) {
+
   const navigate = useNavigate();
-  const [isOpen, setIsOpen] = useState(window.innerWidth < 768);//useState(true);
+  const [isOpen, setIsOpen] = useState(window.innerWidth < 768);
   const [expandedMenus, setExpandedMenus] = useState({});
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [userDetails, setUserDetails] = useState(user);
-  //console.log('User detail',userDetails)
+  const [profileImagePublicId, setProfileImagePublicId] = useState(null);
 
-    const openModal = () => {
-        setIsModalOpen(true);
+  // Get the useProfileImageUrl function from useUsuarios
+  const { useProfileImageUrl } = useUsuarios();
+
+  // Use the function to get the profile image URL
+  const { data: profileImageUrl } = useProfileImageUrl(profileImagePublicId);
+
+  // Use state to store the profile image URL
+  const [userImgSrc, setUserImgSrc] = useState(avatar);
+
+  useEffect(() => {
+    if (user?.profile_img) {
+      // If it's a full URL
+      if (user.profile_img.includes('http')) {
+        setUserImgSrc(user.profile_img);
+      } else {
+        // It's a Cloudinary public ID - set it to fetch via the hook
+        setProfileImagePublicId(user.profile_img);
+      }
+    } else {
+      setUserImgSrc(avatar);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    if (profileImageUrl) {
+      setUserImgSrc(profileImageUrl);
+    }
+  }, [profileImageUrl]);
+  
+
+  // Update when profileImageUrl changes
+  useEffect(() => {
+    // Function to handle the user profile update event
+    const handleUserProfileUpdate = (event) => {
+      const updatedUserData = event.detail;
+      
+      // Only update if this is the current user
+      if (updatedUserData && user && updatedUserData.id === user.id) {
+        // Update userDetails with the new data
+        setUserDetails(updatedUserData);
+        
+        // Update the profile image if it changed
+        if (updatedUserData.profile_img !== user.profile_img) {
+          // If it's a full URL
+          if (updatedUserData.profile_img && updatedUserData.profile_img.includes('http')) {
+            setUserImgSrc(updatedUserData.profile_img);
+          }
+          // If it's a Cloudinary public ID
+          else if (updatedUserData.profile_img) {
+            setProfileImagePublicId(updatedUserData.profile_img);
+          }
+          // If profile image was removed
+          else {
+            setUserImgSrc(avatar);
+            setProfileImagePublicId(null);
+          }
+        }
+        
+        console.log("Sidebar updated from event:", updatedUserData);
+      }
     };
     
-    const closeModal = () => {
-        setIsModalOpen(false);
-    };
+    // Add event listener
+    document.addEventListener('user-profile-updated', handleUserProfileUpdate);
     
-    const handleSave = (data) => {
-        //console.log("Saved User Data:", data);
-        setUserDetails(data); // Save the updated user details
-        console.log("Updated User Details:", data);
+    // Clean up the event listener when component unmounts
+    return () => {
+      document.removeEventListener('user-profile-updated', handleUserProfileUpdate);
     };
+  }, [user]); 
 
-  let userImg;
+  const openModal = () => {
+    setIsModalOpen(true);
+  };
+
+  const closeModal = () => {
+    setIsModalOpen(false);
+  };
+
+  // Update the handleSave function to properly update the profile image
+  const handleSave = (data) => {
+    // Update userDetails with the new data
+    setUserDetails(data);
+    console.log("Updated User Sidebar:", data);
+
+    // Update the profile image if it changed
+    if (data.profile_img !== user?.profile_img) {
+      // If it's a full URL
+      if (data.profile_img && data.profile_img.includes('http')) {
+        setUserImgSrc(data.profile_img);
+      }
+      // If it's a Cloudinary public ID
+      else if (data.profile_img) {
+        setProfileImagePublicId(data.profile_img);
+      }
+      // If profile image was removed
+      else {
+        setUserImgSrc(avatar);
+        setProfileImagePublicId(null);
+      }
+    }
+
+    console.log("Updated User Details:", data);
+  };
+
+
+  //let userImg;
 
   let capacidades = [];
-  if(user?.capacidades){
+  if (user?.capacidades) {
     capacidades = getCapacidades(user?.capacidades);
   }
-  
-  user?.profileImg ? userImg = user?.profileImg : userImg = avatar;  
+
+  //user?.profileImg ? userImg = user?.profileImg : userImg = avatar;
 
   const menuItems = [
     {
       title: 'Dashboard',
       icon: <FaHome className="w-5 h-5" />,
       path: '/dashboard',
-      capacidade:'COD2'
+      capacidade: 'COD2'
     },
     {
       title: 'Users',
       icon: <FaUsers className="w-5 h-5" />,
-      capacidade:'COD2',
+      capacidade: 'COD2',
       submenu: [
-        { title: 'All Users', 
+        {
+          title: 'All Users',
           path: '/users',
-          capacidade:'COD2'
+          capacidade: 'COD2'
         },
-        { title: 'Add User', 
+        {
+          title: 'Add User',
           path: '/users/add',
-          capacidade:'COD2'
+          capacidade: 'COD2'
         }
       ]
     },
     {
       title: 'Reports',
       icon: <FaFile className="w-5 h-5" />,
-      capacidade:'COD2',
+      capacidade: 'COD2',
       submenu: [
         { title: 'Sales Report', path: '/reports/sales' },
         { title: 'Analytics', path: '/reports/analytics' }
@@ -75,66 +172,78 @@ export default function Sidebar ({ children , user }){
       title: 'Statistics',
       icon: <FaChartBar className="w-5 h-5" />,
       path: '/statistics',
-      capacidade:'COD2'
+      capacidade: 'COD2'
     },
     {
       title: 'Settings',
       icon: <FaTools className="w-5 h-5" />,
       path: '/settings',
-      capacidade:'COD2'
+      capacidade: 'COD2'
     },
     {
       title: 'Cadastros',
-      icon: <FaFileAlt  className="w-5 h-5" />,
-      capacidade:'COD2',
+      icon: <FaFileAlt className="w-5 h-5" />,
+      capacidade: 'COD2',
       submenu: [
-        { title: 'Usuários', 
+        {
+          title: 'Usuários',
           path: '/home/users',
-          capacidade:'COD2'
+          capacidade: 'COD2'
         },
-        { title: 'Categoria de despesa', 
+        {
+          title: 'Categoria de despesa',
           path: '/users/',
-          capacidade:'COD2'
+          capacidade: 'COD2'
         },
-        { title: 'Categoria de Pagamento', 
+        {
+          title: 'Categoria de Pagamento',
           path: '/users/',
-          capacidade:'COD2'
+          capacidade: 'COD2'
         },
-        { title: 'Campanha', 
+        {
+          title: 'Campanha',
           path: '/home/campanhas',
-          capacidade:'COD2'
+          capacidade: 'COD2'
         },
-        { title: 'Função', 
+        {
+          title: 'Função',
           path: '/home/funcoes',
-          capacidade:'COD2'
+          capacidade: 'COD2'
         },
-        { title: 'Loja', 
+        {
+          title: 'Loja',
           path: '/home/lojas',
-          capacidade:'COD2'
+          capacidade: 'COD2'
         },
-        { title: 'Meta', 
+        {
+          title: 'Meta',
           path: '/users/',
-          capacidade:'COD2'
+          capacidade: 'COD2'
         },
-        { title: 'Meta individual', 
+        {
+          title: 'Meta individual',
           path: '/users/',
-          capacidade:'COD2'
+          capacidade: 'COD2'
         },
-        { title: 'Ponto extra', 
+        {
+          title: 'Ponto extra',
           path: '/users/',
-          capacidade:'COD2'
+          capacidade: 'COD2'
         },
-        { title: 'Tipo de despesa', 
+        {
+          title: 'Tipo de despesa',
           path: '/users/',
-          capacidade:'COD2'
+          capacidade: 'COD2'
         },
-        { title: 'Venda direta', 
+        {
+          title: 'Venda direta',
           path: '/users/',
-          capacidade:'COD2'
+          capacidade: 'COD2'
         },
-        { title: 'Permissões', 
+        {
+          title: 'Permissões',
           path: '/users/',
-          capacidade:'COD2'
+          capacidade: 'COD2'
         }
       ]
     },
@@ -157,6 +266,7 @@ export default function Sidebar ({ children , user }){
     }
   };
 
+
   return (
     <div className="flex h-screen">
       <div className={`fixed top-0 left-0 h-screen bg-base-200 text-white transition-all duration-300 ${isOpen ? 'w-60' : 'w-18'} shadow-lg`}>
@@ -174,7 +284,8 @@ export default function Sidebar ({ children , user }){
           <div className="relative" onClick={openModal}>
             <div className="w-16 h-16 rounded-full bg-white overflow-hidden cursor-pointer hover:opacity-80 transition-opacity">
               <img
-                src={!userImg ? avatar : userImg}
+                //src={!userImg ? avatar : userImg}
+                src={userImgSrc}
                 alt="Profile"
                 className="w-full h-full object-cover"
               />
@@ -183,10 +294,11 @@ export default function Sidebar ({ children , user }){
               <FaRegUser className="absolute bottom-0 right-0 w-6 h-6 bg-base-200 text-white rounded-full p-1 border-1 border-white" />
             )}
           </div>
+
           {isOpen && (
             <div className="mt-4 text-center" onClick={openModal}>
               <p className="text-sm font-semibold cursor-pointer hover:text-gray-500 rounded transition-colors mb-0.5">
-                { user?.username || user?.fullName || ''}
+                {user?.username || user?.fullName || ''}
               </p>
               <p className="text-xs cursor-pointer hover:text-gray-500 rounded transition-colors mb-0.5">
                 {user?.email || ''}
@@ -201,39 +313,37 @@ export default function Sidebar ({ children , user }){
         <div className="py-4 overflow-y-auto">
           {menuItems.map((item, index) => (
             <div key={index}>
-            {(capacidades.includes(item.capacidade) || capacidades.includes('ADMIN')) &&(
-              <div
-                className={`flex items-center px-4 py-3 cursor-pointer hover:bg-white hover:text-yellow-950 rounded transition-colors ${
-                  item.submenu ? 'justify-between' : ''
-                }`}
-                onClick={() => item.submenu ? toggleSubmenu(index) : navigate(item.path)}
-              >
-                <div className="flex items-center">
-                  <span className="mr-3">{item.icon}</span>
-                  {isOpen && <span>{item.title}</span>}
-                </div>
-                {isOpen && item.submenu && (
-                  <FaChevronDown
-                    className={`w-5 h-5 transition-transform ${
-                      expandedMenus[index] ? 'rotate-180' : ''
+              {(capacidades.includes(item.capacidade) || capacidades.includes('ADMIN')) && (
+                <div
+                  className={`flex items-center px-4 py-3 cursor-pointer hover:bg-white hover:text-yellow-950 rounded transition-colors ${item.submenu ? 'justify-between' : ''
                     }`}
-                  />
-                )}
-              </div>
-            )}
+                  onClick={() => item.submenu ? toggleSubmenu(index) : navigate(item.path)}
+                >
+                  <div className="flex items-center">
+                    <span className="mr-3">{item.icon}</span>
+                    {isOpen && <span>{item.title}</span>}
+                  </div>
+                  {isOpen && item.submenu && (
+                    <FaChevronDown
+                      className={`w-5 h-5 transition-transform ${expandedMenus[index] ? 'rotate-180' : ''
+                        }`}
+                    />
+                  )}
+                </div>
+              )}
               {isOpen && item.submenu && expandedMenus[index] && (
                 <div className="bg-base-200 rounded-lg max-h-48 overflow-y-auto">
                   {item.submenu.map((subItem, subIndex) => (
                     ((capacidades.includes(subItem.capacidade)
-                    || capacidades.includes('ADMIN')) &&
-                    <div
-                      key={subIndex}
-                      className="flex items-center pl-12 py-2 cursor-pointer hover:bg-white hover:text-yellow-950 rounded transition-colors"
-                      onClick={() => navigate(subItem.path)}
-                    >
-                      <FaChevronRight className="w-4 h-4 mr-2" />
-                      <span className="text-sm">{subItem.title}</span>
-                    </div>)
+                      || capacidades.includes('ADMIN')) &&
+                      <div
+                        key={subIndex}
+                        className="flex items-center pl-12 py-2 cursor-pointer hover:bg-white hover:text-yellow-950 rounded transition-colors"
+                        onClick={() => navigate(subItem.path)}
+                      >
+                        <FaChevronRight className="w-4 h-4 mr-2" />
+                        <span className="text-sm">{subItem.title}</span>
+                      </div>)
                   ))}
                 </div>
               )}
@@ -257,9 +367,9 @@ export default function Sidebar ({ children , user }){
       <div className="flex-1 p-4 ml-64 transition-all duration-300" style={{ marginLeft: isOpen ? '16rem' : '5rem' }}>
         {children}
       </div>
-       {/* Modal with highest z-index and portal to root */}
-       {isModalOpen && (
-        <div 
+      {/* Modal with highest z-index and portal to root */}
+      {isModalOpen && (
+        <div
           className="fixed inset-0 bg-black bg-opacity-50 z-[9999] flex items-center justify-center"
           style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0 }}
         >

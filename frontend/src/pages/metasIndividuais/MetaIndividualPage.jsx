@@ -7,7 +7,7 @@ import ConfirmationModal from '../../components/modal/ConfirmationModal';
 import MetaIndividualFilters from './metaIndividualFilters';
 import { useMetasIndividuais } from '../../hooks/useMetasIndividuais';
 import { useMetas } from '../../hooks/useMetas';
-import { useColaboradores } from '../../hooks/useUsuarios';
+import useUsuarios from '../../hooks/useUsuarios'; // Changed from useColaboradores
 import { usePermissions } from '../../hooks/usePermissions';
 import { useDebounce } from '../../hooks/useDebounce';
 import { buildCurrencyColumn, buildDateColumn, buildProgressColumn } from '../../utils/columnBuilder.jsx';
@@ -33,7 +33,13 @@ export default function MetaIndividualPage() {
     } = useMetasIndividuais();
 
     const { metas } = useMetas();
-    const { colaboradores } = useColaboradores();
+    
+    // Changed from useColaboradores to useUsuarios
+    const { colaboradores } = useUsuarios({
+        initialFetch: true,
+        useCache: true
+    });
+    
     const { isAdmin, capacidadesArray } = usePermissions();
 
     // Local state for modals
@@ -297,3 +303,4 @@ export default function MetaIndividualPage() {
         </div>
     );
 }
+

@@ -4,27 +4,32 @@ import DataTable from '../../components/common/DataTable';
 import Loading from '../../components/Loading';
 import UserModal from '../../components/modal/UserProfileModal';
 import ConfirmationModal from '../../components/modal/ConfirmationModal';
-import { useColaboradores } from '../../hooks/useUsuarios';
+import useUsuarios from '../../hooks/useUsuarios';
 import { useLojas } from '../../hooks/useLojas';
 import { usePermissions } from '../../hooks/usePermissions';
 import { toast } from 'react-toastify';
-import avatar from '../../assets/avatar.jpg';
 import { useDebounce } from '../../hooks/useDebounce';
-import { buildFunctionColumn, buildStoreColumn } from '../../utils/columnBuilder';
+import { buildFunctionColumn, buildProfileImageColumn, buildStoreColumn } from '../../utils/columnBuilder';
 import { hasPermission } from '../../utils/permission';
 
 export default function UserList() {
-    // Use the enhanced hook with more functionality - rename isLoading to avoid conflicts
+    // Use the useUsuarios hook for all user-related operations
     const {
         colaboradores,
         isLoading: isLoadingUsers,
         deleteColaborador,
         updateUserStatus,
-        refreshData
-    } = useColaboradores({
+        refetchColaboradores,
+        useCurrentUser,
+        createColaborador,
+        updateColaborador
+    } = useUsuarios({
         initialFetch: true,
         useCache: true
     });
+
+    // Get current user for sidebar update check
+    const { data: currentUser } = useCurrentUser();
 
     // Rename for clarity in this component
     const users = colaboradores;
@@ -92,14 +97,12 @@ export default function UserList() {
     // Handle active status change - define this first so it can be used in other callbacks
     const handleStatusToggle = useCallback(async (id, currentStatus) => {
         try {
-            const result = await updateUserStatus(id, !currentStatus);
-            if (result.shouldRefresh) {
-                refreshData();
-            }
+            await updateUserStatus({ id, ativo: !currentStatus });
+            refetchColaboradores();
         } catch (error) {
             console.error('Error toggling status:', error);
         }
-    }, [updateUserStatus, refreshData]);
+    }, [updateUserStatus, refetchColaboradores]);
 
     // Handle active status change for DataTable
     const handleActiveChange = useCallback(async (id, ativo) => {
@@ -114,16 +117,14 @@ export default function UserList() {
     // Handle user deletion - define this first so it can be used in other callbacks
     const performUserDeletion = useCallback(async (id) => {
         try {
-            const result = await deleteColaborador(id);
-            if (result.shouldRefresh) {
-                refreshData();
-            }
+            await deleteColaborador(id);
+            refetchColaboradores();
             return true;
         } catch (error) {
             console.error('Error deleting user:', error);
             return false;
         }
-    }, [deleteColaborador, refreshData]);
+    }, [deleteColaborador, refetchColaboradores]);
 
     // Open delete modal
     const openDeleteModal = useCallback((id, username) => {
@@ -184,15 +185,23 @@ export default function UserList() {
         setIsModalOpen(true);
     }, [checkSpecificPermission]);
 
-    const handleCloseModal = useCallback(() => {
+    // Handle save user - updated to use the hook and dispatch event for sidebar update
+    const handleSaveUser = useCallback((userData) => {
+        // Close modal first
         setIsModalOpen(false);
         setSelectedUserId(null);
-    }, []);
-
-    const handleSaveUser = useCallback(() => {
-        setIsModalOpen(false);
-        refreshData(); // Explicitly refresh data after save
-    }, [refreshData]);
+        
+        // Refresh the user list
+        refetchColaboradores();
+        
+        // If this is the current user, dispatch an event to update the sidebar
+        if (currentUser && userData && userData.id === currentUser.id) {
+            // Dispatch a custom event with the updated user data
+            document.dispatchEvent(new CustomEvent('user-profile-updated', { 
+                detail: userData 
+            }));
+        }
+    }, [refetchColaboradores, currentUser]);
 
     // Handle loja filter change
     const handleLojaFilterChange = useCallback((e) => {
@@ -221,18 +230,7 @@ export default function UserList() {
         if (!users?.length) return [];
 
         return [
-            {
-                header: '',
-                accessor: 'profileImg',
-                className: 'w-[50px]',
-                render: (row) => (
-                    <div className="avatar">
-                        <div className="w-8 h-8 rounded-full">
-                            <img src={row.profile_img || avatar} alt="Profile" className="object-cover" />
-                        </div>
-                    </div>
-                )
-            },
+            buildProfileImageColumn('', { size: 'w-8 h-8' }),
             {
                 header: 'Nome',
                 accessor: 'username',
@@ -367,10 +365,16 @@ export default function UserList() {
 
             <UserModal
                 isOpen={isModalOpen}
-                onClose={handleCloseModal}
+                onClose={() => {
+                    setIsModalOpen(false);
+                    setSelectedUserId(null);
+                }}
                 userId={selectedUserId}
                 onSave={handleSaveUser}
                 lojas={lojas}
+                // Pass the hook functions directly to the modal
+                createColaborador={createColaborador}
+                updateColaborador={updateColaborador}
             />
 
             <ConfirmationModal

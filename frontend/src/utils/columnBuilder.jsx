@@ -1,6 +1,7 @@
 import React from 'react';
 import { FaEdit, FaTrashAlt } from 'react-icons/fa';
 import { formatCurrency, formatDate } from './formattDateCurrency';
+import ProfileImage from '../components/common/ProfileImage';
 
 /**
  * Checks if a user has permission based on admin status and capabilities
@@ -552,5 +553,30 @@ export function buildExpandableRowConfig(options = {}) {
       "data-expandable": expandedContentRender ? "true" : "false"
     }),
     expandedContentRender
+  };
+}
+
+/**
+ * Builds a column for displaying user profile images
+ * @param {string} header - The column header text
+ * @param {Object} options - Additional options
+ * @returns {Object} - Column configuration
+ */
+export function buildProfileImageColumn(header = '', options = {}) {
+  const {
+    className = 'w-[50px]',
+    size = 'w-8 h-8'
+  } = options;
+
+  return {
+    header,
+    accessor: 'profile_img',
+    className,
+    render: (row) => (
+      <ProfileImage 
+        publicId={row.profile_img || ''} 
+        size={size} 
+      />
+    )
   };
 }

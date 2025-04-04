@@ -1,7 +1,11 @@
 import bcrypt from 'bcryptjs';
 import prisma from '../db/db.js';
 import { objectIncludesUser } from '../lib/utils/objecstIncludes.js';
-import { capacidades } from '../../frontend/src/utils/capacidades.js';
+import { v2 as cloudinary } from 'cloudinary';
+import multer from 'multer';
+import path from 'path';
+import fs from 'fs';
+import { v4 as uuidv4 } from 'uuid';
 
 /**
  * Updates a user's profile information, including name, username, email, password, and other user-specific data.
@@ -35,7 +39,7 @@ export const createUser = async (req, res, next) => {
         colaboradores
     } = req.body;
     
-    let { profile_img } = req.body;
+    let profile_img ='';
 
     try {
         // Validate required fields
@@ -74,6 +78,16 @@ export const createUser = async (req, res, next) => {
             // If no default store is specified, use the first one
             loja_padrao_id = colaboradores[0].loja_id;
         }
+
+        if (req.file) {
+            const result = await uploadToCloudinary(req.file, 'profile_images');
+            profile_img = result.public_id;
+        } else if (req.body.profile_img) {
+            // If profile_img is provided as a string (e.g., existing Cloudinary ID)
+            profile_img = req.body.profile_img;
+        }
+
+
 
         // Hash password using the same approach as in the existing code
         const salt = await bcrypt.genSalt(10);
@@ -239,15 +253,14 @@ export const updateUser = async (req, res, next) => {
         newPassword,
         capacidadesAdd,
         capacidadesRemove,
-        ativo,
         config,
         display_name,
         loja_padrao_id,
         colaboradores
     } = req.body;
-     
-    let {profileImg} = req.body;
 
+    const ativo = req.body.ativo === 'true' || req.body.ativo === '1' || req.body.ativo === true;
+     
     const {id} = req.body;
 
     let add, remove;
@@ -263,6 +276,21 @@ export const updateUser = async (req, res, next) => {
 
         if (!user) {
             return res.status(404).json({ error: "User not found" });
+        }
+
+        let profileImg = user.profile_img;
+        if (req.file) {
+            // Delete old image if exists
+            if (user.profile_img && !user.profile_img.includes('http')) {
+                await deleteFromCloudinary(user.profile_img);
+            }
+            
+            // Upload new image
+            const result = await uploadToCloudinary(req.file, 'profile_images');
+            profileImg = result.public_id;
+        } else if (req.body.profile_img !== undefined) {
+            // If profile_img is explicitly provided (or empty to remove)
+            profileImg = req.body.profile_img;
         }
 
         // Password validation and hashing
@@ -585,3 +613,170 @@ export const getAllUsersTable = async (req, res, next) => {
         next(error);
     }
 };
+
+// Add this new function to get profile image URL
+export const getProfileImageUrl = async (req, res, next) => {
+    try {
+        const { publicId } = req.body;
+
+        if (!publicId) {
+            return res.status(400).json({ error: "Public ID is required" });
+        }
+
+        // Generate a signed URL with Cloudinary
+        const url = cloudinary.url(publicId, {
+            secure: true,
+            resource_type: 'image'
+        });
+
+        return res.status(200).json({ url });
+    } catch (error) {
+        next(error);
+    }
+};
+
+// Add this function to upload profile image
+export const uploadProfileImage = async (req, res, next) => {
+    try {
+        const { id } = req.body;
+        const file = req.file;
+
+        if (!id) {
+            return res.status(400).json({ error: "User ID is required" });
+        }
+
+        if (!file) {
+            return res.status(400).json({ error: "Profile image file is required" });
+        }
+
+        // Find the user
+        const user = await prisma.user.findUnique({
+            where: { id }
+        });
+
+        if (!user) {
+            return res.status(404).json({ error: "User not found" });
+        }
+
+        // Delete old image if exists
+        if (user.profile_img && !user.profile_img.includes('http')) {
+            await deleteFromCloudinary(user.profile_img);
+        }
+
+        // Upload new image
+        const result = await uploadToCloudinary(file, 'profile_images');
+        
+        // Delete temp file
+        fs.unlinkSync(file.path);
+
+        // Update user with new image public ID
+        await prisma.user.update({
+            where: { id },
+            data: { profile_img: result.public_id }
+        });
+
+        return res.status(200).json({ 
+            message: "Profile image updated successfully",
+            profile_img: result.public_id,
+            url: result.url
+        });
+    } catch (error) {
+        // If there's a file, clean it up
+        if (req.file && req.file.path && fs.existsSync(req.file.path)) {
+            fs.unlinkSync(req.file.path);
+        }
+        next(error);
+    }
+};
+
+// Add this function to delete profile image
+export const deleteProfileImage = async (req, res, next) => {
+    try {
+        const { id } = req.body;
+
+        if (!id) {
+            return res.status(400).json({ error: "User ID is required" });
+        }
+
+        // Find the user
+        const user = await prisma.user.findUnique({
+            where: { id }
+        });
+
+        if (!user) {
+            return res.status(404).json({ error: "User not found" });
+        }
+
+        // Delete image if exists
+        if (user.profile_img && !user.profile_img.includes('http')) {
+            await deleteFromCloudinary(user.profile_img);
+        }
+
+        // Update user to remove image reference
+        await prisma.user.update({
+            where: { id },
+            data: { profile_img: '' }
+        });
+
+        return res.status(200).json({ 
+            message: "Profile image deleted successfully"
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+
+
+
+// Helper functions for Cloudinary operations
+export const uploadToCloudinary = async (file, folder = 'profile_images') => {
+    try {
+        const result = await cloudinary.uploader.upload(file.path, {
+            folder: folder,
+            resource_type: 'image'
+        });
+        return result;
+    } catch (error) {
+        console.error('Error uploading to Cloudinary:', error);
+        throw new Error('Failed to upload file to Cloudinary');
+    }
+};
+
+export const deleteFromCloudinary = async (publicId) => {
+    try {
+        const result = await cloudinary.uploader.destroy(publicId);
+        return result;
+    } catch (error) {
+        console.error('Error deleting from Cloudinary:', error);
+        throw new Error('Failed to delete file from Cloudinary');
+    }
+};
+
+// Configure multer for temporary storage
+const storage = multer.diskStorage({
+    destination: function (req, file, cb) {
+        const tempDir = path.join(process.cwd(), 'temp');
+        if (!fs.existsSync(tempDir)) {
+            fs.mkdirSync(tempDir, { recursive: true });
+        }
+        cb(null, tempDir);
+    },
+    filename: function (req, file, cb) {
+        const uniqueFilename = `${uuidv4()}${path.extname(file.originalname)}`;
+        cb(null, uniqueFilename);
+    }
+});
+
+export const upload = multer({
+    storage: storage,
+    limits: { fileSize: 5 * 1024 * 1024 }, // 5MB limit
+    fileFilter: (req, file, cb) => {
+        // Accept only images
+        if (file.mimetype.startsWith('image/')) {
+            cb(null, true);
+        } else {
+            cb(new Error('Only image files are allowed!'), false);
+        }
+    }
+});
