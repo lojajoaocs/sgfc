@@ -3,6 +3,7 @@ import {
      createUser, currentUserIsAdmin, deleteCurrentUser, deleteProfileImage, deleteUser, getAllUsers, getAllUsersTable, getCurrentUser,
      getProfileImageUrl,
      getUserProfileId, getUserProfileMail, updateUser,
+     updateUserPassword,
      upload,
      uploadProfileImage
 } from "../controller/user.controller.js";
@@ -23,6 +24,7 @@ router.post("/profile-image/publicId", validateToken, userAtivo, getProfileImage
 
 router.post("/create", validateToken, userAtivo, upload.single('profile_img'), createUser);
 router.put("/update/id", validateToken, userAtivo, upload.single('profile_img'), updateUser);
+router.put("/update/password/id", validateToken, userAtivo,  updateUserPassword);
 
 router.post("/upload-profile-image", validateToken, userAtivo, upload.single('profile_img'), uploadProfileImage);
 router.delete("/delete-profile-image", validateToken, userAtivo, deleteProfileImage);

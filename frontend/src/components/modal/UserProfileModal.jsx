@@ -10,6 +10,7 @@ import { usePermissions } from "../../hooks/usePermissions";
 import useUsuarios from "../../hooks/useUsuarios";
 import avatar from '../../assets/avatar.jpg';
 import { instance } from "../../services/axios";
+import { haveUserRecordsChanged } from "../../utils/recordComparison";
 
 export default function UserProfileModal({ userId = '', isOpen, onClose, onSave }) {
   // Custom hooks
@@ -344,19 +345,80 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
     }
   };
 
+  const checkForChanges = () => {
+    if (isNewUser) return true; // Always submit for new users
+    
+    // Compare basic user data
+    const originalData = {
+      username: userData?.username || '',
+      email: userData?.email || '',
+      fullName: userData?.fullName || '',
+      ativo: userData?.ativo ?? true,
+      loja_padrao_id: userData?.loja_padrao_id || '',
+    };
+    
+    const currentData = {
+      username: formData.username,
+      email: formData.email,
+      fullName: formData.fullName,
+      ativo: formData.ativo,
+      loja_padrao_id: userStores.find(s => s.isDefault)?.store_id || '',
+    };
+    
+    // Check if basic user data has changed
+    const basicDataChanged = haveUserRecordsChanged(currentData, originalData);
+    
+    // Check if store assignments have changed
+    const storeAssignmentsChanged = checkStoreAssignmentsChanged();
+    
+    return basicDataChanged || storeAssignmentsChanged;
+  };
+  
+  // Add this helper function to check store assignments
+  const checkStoreAssignmentsChanged = () => {
+    if (!userData?.colaboradores) return true;
+    
+    // If number of stores changed
+    if (userData.colaboradores.length !== userStores.length) return true;
+    
+    // Create a map of original store assignments
+    const originalStoreMap = new Map();
+    userData.colaboradores.forEach(col => {
+      originalStoreMap.set(col.loja_id, {
+        funcao_id: col.funcao_id,
+        isDefault: col.loja_id === userData.loja_padrao_id
+      });
+    });
+    
+    // Check if any store assignment changed
+    for (const store of userStores) {
+      const originalStore = originalStoreMap.get(store.store_id);
+      
+      // If store wasn't originally assigned or function changed or default status changed
+      if (!originalStore || 
+          originalStore.funcao_id !== store.function_id || 
+          originalStore.isDefault !== store.isDefault) {
+        return true;
+      }
+    }
+    
+    return false;
+  };
+  
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-
+  
     try {
       setIsSubmitting(true);
-
+  
       // Validate required fields
       if (!formData.username || !formData.email) {
         toast.error('Username and email are required', errorToastObject);
         setIsSubmitting(false);
         return;
       }
-
+  
       // Validate password for new users
       if (isNewUser) {
         if (!newUserPassword) {
@@ -364,14 +426,14 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
           setIsSubmitting(false);
           return;
         }
-
+  
         if (newUserPassword !== confirmNewUserPassword) {
           toast.error('Passwords do not match', errorToastObject);
           setIsSubmitting(false);
           return;
         }
       }
-
+  
       // Validate store assignments
       if (userStores.length === 0) {
         toast.error('User must be assigned to at least one store', errorToastObject);
@@ -379,49 +441,92 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
         return;
       }
 
+      if (!isNewUser) {
+        const hasChanges = checkForChanges();
+        const hasPasswordChanges = showPasswordFields && 
+                                  passwordData.currentPassword && 
+                                  passwordData.newPassword;
+        const hasImageChanges = !!profileImage;
+        
+        // If no changes at all, inform the user and exit
+        if (!hasChanges && !hasPasswordChanges && !hasImageChanges) {
+          toast.info('No changes detected');
+          setIsSubmitting(false);
+          onClose();
+          return;
+        }
+      }
+  
       // Get default store
+      const defaultStoreId = userStores.find(s => s.isDefault)?.store_id || userStores[0].store_id;
       
       let updatedUserData;
       
-      const defaultStoreId = userStores.find(s => s.isDefault)?.store_id || userStores[0].store_id;
-
-      // If we have a profile image, we need to use FormData
+      // STEP 1: Handle password update for existing users FIRST
+      if (!isNewUser && showPasswordFields &&
+          passwordData.currentPassword &&
+          passwordData.newPassword) {
+  
+        if (passwordData.newPassword !== passwordData.confirmPassword) {
+          toast.error('New passwords do not match', errorToastObject);
+          setIsSubmitting(false);
+          return;
+        }
+  
+        try {
+          
+          await updatePassword({
+            id: userId,
+            ativo:formData.ativo,
+            currentPassword: passwordData.currentPassword,
+            newPassword: passwordData.newPassword
+          });
+          toast.success('Password updated successfully');
+          if (!checkForChanges() && !profileImage) {
+            setIsSubmitting(false);
+            onClose();
+            return;
+          }
+          return
+        } catch (passwordError) {
+          console.error('Error updating password:', passwordError);
+          toast.error(passwordError.response?.data?.error || 'Failed to update password', errorToastObject);
+          return;
+        }
+      }
+  
+      // STEP 2: Handle user data update
       if (profileImage) {
-        // Create a FormData object
+        // Create a FormData object for image upload
         const formDataToSubmit = new FormData();
-
+  
         // Add ID for existing users
         if (!isNewUser) {
           formDataToSubmit.append('id', userId);
         }
-
+  
         // Add basic user data
         formDataToSubmit.append('username', formData.username);
         formDataToSubmit.append('email', formData.email);
         formDataToSubmit.append('fullName', formData.fullName);
-        formDataToSubmit.append('loja_padrao_id', defaultStore);
-        formDataToSubmit.append('ativo', Boolean(formData.ativo));
-        
         formDataToSubmit.append('loja_padrao_id', defaultStoreId);
-
-        // Add password for new users
+        formDataToSubmit.append('ativo', Boolean(formData.ativo));
+  
+        // Add password for new users ONLY
         if (isNewUser) {
           formDataToSubmit.append('password', newUserPassword);
         }
-
+  
         // Add colaboradores as JSON string
         const colaboradoresData = JSON.stringify(userStores.map(item => ({
           loja_id: item.store_id,
           funcao_id: item.function_id
         })));
         formDataToSubmit.append('colaboradores', colaboradoresData);
-
+  
         // Add the profile image
         formDataToSubmit.append('profile_img', profileImage);
-
-        const defaultStore = userStores.find(s => s.isDefault)?.store_id || userStores[0]?.store_id;
-        formDataToSubmit.append('loja_padrao_id', defaultStore || '');
-
+  
         // Create or update user with FormData
         if (isNewUser) {
           updatedUserData = await createColaborador(formDataToSubmit);
@@ -434,26 +539,24 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
           username: formData.username,
           email: formData.email,
           fullName: formData.fullName,
-          loja_padrao_id: userStores.find(s => s.isDefault)?.store_id || userStores[0]?.store_id || '',
-          ativo: Boolean(formData.ativo), // This will be sent as a boolean
+          loja_padrao_id: defaultStoreId,
+          ativo: Boolean(formData.ativo),
           colaboradores: userStores.map(item => ({
             loja_id: item.store_id,
             funcao_id: item.function_id
           }))
         };
-
+  
         // Add ID for existing users
         if (!isNewUser) {
           userData.id = userId;
         }
-
-        // Add password for new users
+  
+        // Add password for new users ONLY
         if (isNewUser) {
           userData.password = newUserPassword;
         }
-
-        
-
+  
         // Create or update user
         if (isNewUser) {
           updatedUserData = await createColaborador(userData);
@@ -461,29 +564,11 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
           updatedUserData = await updateColaborador(userData);
         }
       }
-
-      // Handle password update for existing users
-      if (!isNewUser && showPasswordFields &&
-        passwordData.currentPassword &&
-        passwordData.newPassword) {
-
-        if (passwordData.newPassword !== passwordData.confirmPassword) {
-          toast.error('New passwords do not match', errorToastObject);
-          setIsSubmitting(false);
-          return;
-        }
-
-        await updatePassword({
-          id: userId,
-          currentPassword: passwordData.currentPassword,
-          newPassword: passwordData.newPassword
-        });
-      }
-
+  
       // Call onSave with the updated user data before closing
       console.log('Updated User Data:', updatedUserData);
       if (onSave) onSave(updatedUserData);
-
+  
       // Close modal
       onClose();
     } catch (error) {
@@ -493,7 +578,6 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
       setIsSubmitting(false);
     }
   };
-
 
   // Form field changes
   const handleChange = (e) => {

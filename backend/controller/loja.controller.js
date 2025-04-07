@@ -236,3 +236,68 @@ try {
    
 }
 };
+
+export const getLojaCampanhaByLoja = async (req, res, next) => {
+    try {
+        const { loja_id } = req.body;
+        
+        if (!loja_id) {
+            return res.status(400).json({ error: "loja_id is required" });
+        }
+        
+        // Find all LojaCampanha records for this loja
+        const lojaCampanhas = await prisma.lojaCampanha.findMany({
+            where: {
+                loja_id: loja_id
+            },
+            include: {
+                campanha: true,
+                loja: true
+            }
+        });
+        
+        return res.status(200).json(lojaCampanhas);
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const getAvailableCampanhasForLoja = async (req, res, next) => {
+    try {
+        const { loja_id } = req.body;
+        
+        if (!loja_id) {
+            return res.status(400).json({ error: "loja_id is required" });
+        }
+        
+        // Find all LojaCampanha records for this loja to get already associated campanhas
+        const existingAssociations = await prisma.lojaCampanha.findMany({
+            where: {
+                loja_id: loja_id
+            },
+            select: {
+                campanha_id: true
+            }
+        });
+        
+        // Extract the campanha_ids that are already associated
+        const existingCampanhaIds = existingAssociations.map(assoc => assoc.campanha_id);
+        
+        // Find all campanhas that are not yet associated with this loja
+        const availableCampanhas = await prisma.campanha.findMany({
+            where: {
+                id: {
+                    notIn: existingCampanhaIds
+                },
+                ativo: true // Only include active campanhas
+            },
+            orderBy: {
+                nome: 'asc'
+            }
+        });
+        
+        return res.status(200).json(availableCampanhas);
+    } catch (error) {
+        next(error);
+    }
+};

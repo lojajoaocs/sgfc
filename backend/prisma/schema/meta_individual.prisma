@@ -1,13 +1,16 @@
 model Meta_Individual {
-    id              String   @id @default(uuid())
-    valor_meta      Decimal  @default(0)
-    valor_realizado Decimal  @default(0)
-    data_inicial    DateTime @default(now())
-    data_final      DateTime @default(now())
-    created_at      DateTime @default(now())
-    updated_at      DateTime @updatedAt
-    meta_id         String
-    colaborador_id  String
+    id                    String   @id @default(uuid())
+    valor_meta            Decimal  @default(0)
+    valor_realizado       Int      @default(0)
+    desafio_percentual    Int      @default(30)
+    super_meta_percentual Int      @default(50)
+    data_inicial          DateTime @default(now())
+    data_final            DateTime @default(now())
+    created_at            DateTime @default(now())
+    updated_at            DateTime @updatedAt
+    meta_id               String
+    colaborador_id        String
+    ativo                 Boolean  @default(true)
 
     colaborador User       @relation(fields: [colaborador_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
     meta        Meta       @relation(fields: [meta_id], references: [id], onUpdate: Cascade, onDelete: Cascade)

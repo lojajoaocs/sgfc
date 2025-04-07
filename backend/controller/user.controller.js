@@ -260,10 +260,8 @@ export const updateUser = async (req, res, next) => {
     } = req.body;
 
     const ativo = req.body.ativo === 'true' || req.body.ativo === '1' || req.body.ativo === true;
-     
+    
     const {id} = req.body;
-
-    let add, remove;
 
     try {
         let user = await prisma.user.findUnique({
@@ -410,6 +408,58 @@ export const updateUser = async (req, res, next) => {
 
             return updatedUser;
         });
+
+        return res.status(200).json(result);
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const updateUserPassword = async (req, res, next) => {
+    const {currentPassword, newPassword, id} = req.body;
+    const ativo = req.body.ativo === 'true' || req.body.ativo === '1' || req.body.ativo === true;
+   
+    if(ativo===false){
+        return res.status(400).json({error:"User is not active"});
+    }
+
+    try {
+        let user = await prisma.user.findUnique({
+            where:{
+                id:id,
+            },
+            relationLoadStrategy: "join",
+            include: objectIncludesUser,
+        });
+
+        if (!user) {
+            return res.status(404).json({ error: "User not found" });
+        }
+
+        // Password validation and hashing
+        if((!newPassword && currentPassword) || (!currentPassword && newPassword)){
+            return res.status(400).json({error:"Please provide current password and new password"});
+        }
+
+        if(currentPassword && newPassword){
+            const isMatch = await bcrypt.compare(currentPassword, user.password);
+            if(!isMatch){
+                return res.status(400).json({error:"Invalid password "});
+            }
+            if(newPassword.length < 6){
+                return res.status(400).json({error:"Password must be at least 6 characters long"});
+            }
+            const isSame = await bcrypt.compare(newPassword, user.password);
+            if(isSame){
+                return res.status(400).json({error:"New password must be different from the current password"});
+            }
+            
+            const salt = await bcrypt.genSalt(10);
+            user.password = await bcrypt.hash(newPassword, salt);
+        }     
+
+        return updatedUser;
+    
 
         return res.status(200).json(result);
     } catch (error) {

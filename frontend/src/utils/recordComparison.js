@@ -133,3 +133,94 @@ export const haveRecordsChanged = (record1, record2, options = {}) => {
     });
   };
   
+  /**
+ * Specialized function for comparing user records
+ * @param {Object} record1 - First user record
+ * @param {Object} record2 - Second user record
+ * @returns {Boolean} - True if records differ in any of the specified fields
+ */
+export const haveUserRecordsChanged = (record1, record2) => {
+  return haveRecordsChanged(record1, record2, {
+    fieldsToCompare: [
+      'username', 'email', 'fullName', 'display_name', 'ativo', 'loja_padrao_id'
+    ],
+    idMappings: {
+      'loja_padrao_id': ['loja_padrao_id', 'lojaPadraoId', 'lojaPadrao.id']
+    }
+  });
+};
+
+/**
+ * Compares two arrays of store assignments to check for differences
+ * @param {Array} stores1 - First array of store assignments
+ * @param {Array} stores2 - Second array of store assignments
+ * @returns {Boolean} - True if there are differences
+ */
+export const haveStoreAssignmentsChanged = (stores1, stores2) => {
+  if (!stores1 || !stores2) return true;
+  if (stores1.length !== stores2.length) return true;
+  
+  // Create maps for easier comparison
+  const storeMap1 = new Map(
+    stores1.map(store => [
+      store.store_id || store.loja_id, 
+      { 
+        function_id: store.function_id || store.funcao_id,
+        isDefault: store.isDefault
+      }
+    ])
+  );
+  
+  // Check if any store in stores2 differs from stores1
+  for (const store of stores2) {
+    const storeId = store.store_id || store.loja_id;
+    const store1Data = storeMap1.get(storeId);
+    
+    // If store doesn't exist in first array or has different function/default status
+    if (!store1Data || 
+        store1Data.function_id !== (store.function_id || store.funcao_id) ||
+        store1Data.isDefault !== store.isDefault) {
+      return true;
+    }
+  }
+  
+  return false;
+};
+
+/**
+ * Specialized function for comparing meta individual records
+ * @param {Object} record1 - First meta individual record
+ * @param {Object} record2 - Second meta individual record
+ * @returns {Boolean} - True if records differ in any of the specified fields
+ */
+export const haveMetaIndividualRecordsChanged = (record1, record2) => {
+  return haveRecordsChanged(record1, record2, {
+    fieldsToCompare: [
+      'meta_id', 'colaborador_id', 'valor_meta', 'valor_realizado', 
+      'data_inicial', 'data_final', 'desafio_percentual', 'super_meta_percentual', 'ativo'
+    ],
+    idMappings: {
+      'meta_id': ['meta_id', 'meta.id'],
+      'colaborador_id': ['colaborador_id', 'colaborador.id']
+    }
+  });
+};
+
+/**
+ * Specialized function for comparing meta records
+ * @param {Object} record1 - First meta record
+ * @param {Object} record2 - Second meta record
+ * @returns {Boolean} - True if records differ in any of the specified fields
+ */
+export const haveMetaRecordsChanged = (record1, record2) => {
+  return haveRecordsChanged(record1, record2, {
+    fieldsToCompare: [
+      'nome', 'descricao', 'valor', 'valor_realizado', 'data_inicial', 'data_final',
+      'loja_id', 'campanha_id', 'desafio_percentual', 'super_meta_percentual', 'ativo'
+    ],
+    idMappings: {
+      'loja_id': ['loja_id', 'lojaCampanha.loja_id', 'lojaCampanha.loja.id'],
+      'campanha_id': ['campanha_id', 'lojaCampanha.campanha_id', 'lojaCampanha.campanha.id']
+    }
+  });
+};

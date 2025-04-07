@@ -1,14 +1,60 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { toast } from 'react-toastify';
 import { FaTimes, FaSave } from 'react-icons/fa';
-import { instance } from '../../services/axios';
-import ConfirmationModal from './ConfirmationModal';
 import Loading from '../Loading';
 import { formatCurrencyInput, formatDateForBackend, formatDateForDisplay, formatDateForDateInput } from '../../utils/formattDateCurrency';
-import { errorToastObject } from '../../utils/toastObject';
+import { errorToastObject, successToastObject } from '../../utils/toastObject';
+import { useMetas } from '../../hooks/useMetas';
+import { useLojas } from '../../hooks/useLojas';
+import { useCampanhas } from '../../hooks/useCampanhas';
+import { haveMetaRecordsChanged } from '../../utils/recordComparison';
 
-export default function MetaModal({ isOpen, onClose, metaId, onSave, lojas }) {
-    const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
+// Function to remove accents and convert to uppercase
+const normalizeText = (text) => {
+    if (!text) return '';
+    return text.normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '') // Remove accents
+        .toUpperCase();
+};
+
+// Custom toast component with confirmation button
+const ToastWithConfirmation = ({ closeToast, onConfirm }) => (
+    <div>
+        <p className="mb-2 text-sm">Há alterações não salvas. Deseja realmente sair?</p>
+        <div className="flex justify-end gap-2">
+            <button
+                onClick={closeToast}
+                className="px-2 py-1 text-xs bg-gray-200 text-gray-800 rounded"
+            >
+                Cancelar
+            </button>
+            <button
+                onClick={() => {
+                    onConfirm();
+                    closeToast();
+                }}
+                className="px-2 py-1 text-xs bg-yellow-500 text-white rounded"
+            >
+                Sair sem salvar
+            </button>
+        </div>
+    </div>
+);
+
+export default function MetaModal({ isOpen, onClose, metaId, onSave }) {
+    // Use hooks for data
+    const { lojas } = useLojas();
+    const { campanhas } = useCampanhas();
+    const { useMetaById, createMeta, updateMeta, metas } = useMetas();
+
+    // Fetch meta details using the hook if metaId is provided
+    const {
+        data: metaData,
+        isLoading: isLoadingMeta
+    } = useMetaById(metaId);
+
+    // State for submission
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
     // Use a function to get initial state
     const getInitialFormState = () => ({
@@ -16,104 +62,138 @@ export default function MetaModal({ isOpen, onClose, metaId, onSave, lojas }) {
         nome: '',
         descricao: '',
         valor: 0,
+        valor_realizado: 0,
+        desafio_percentual: 30,
+        super_meta_percentual: 50,
         data_inicial: formatDateForDisplay(new Date()),
         data_final: formatDateForDisplay(new Date()),
         ativo: true,
-        loja_id: ''
+        loja_id: '',
+        campanha_id: ''
     });
 
     const [formData, setFormData] = useState(getInitialFormState);
-    const [isLoading, setIsLoading] = useState(false);
     const [errors, setErrors] = useState({});
     const [displayValue, setDisplayValue] = useState('');
+    const [displayValueRealizado, setDisplayValueRealizado] = useState('');
     const [originalData, setOriginalData] = useState(null);
 
-    // Fetch meta details with useCallback
-    const fetchMetaDetails = useCallback(async () => {
-        setIsLoading(true);
-        try {
-            const response = await instance.post('meta/get-by-id/id', { id: metaId });
-            const meta = response.data;
+    // Use the availableCampanhasForLoja hook when loja_id changes
+    const { data: availableCampanhasData = [], isLoading: isLoadingAvailableCampanhas } =
+        useLojas().useAvailableCampanhasForLoja(formData.loja_id);
 
-            // Format dates for display
-            const formattedData = {
-                ...meta,
-                data_inicial: meta.data_inicial ? formatDateForDisplay(new Date(meta.data_inicial)) : '',
-                data_final: meta.data_final ? formatDateForDisplay(new Date(meta.data_final)) : ''
-            };
+    // Memoize the available campaigns to prevent infinite loops
+    const availableCampanhas = useMemo(() => {
+        if (availableCampanhasData.length > 0) {
+            // If editing an existing meta, also include the current campaign if not already included
+            if (metaId && metaData && metaData.lojaCampanha?.campanha_id) {
+                const currentCampanhaId = metaData.lojaCampanha.campanha_id;
+                const currentCampanhaIncluded = availableCampanhasData.some(c => c.id === currentCampanhaId);
 
-            setFormData(formattedData);
-            setOriginalData(formattedData); // Store original data
-
-            // Handle the valor field
-            if (typeof meta.valor === 'string') {
-                // If it's a string like "2.500,00", properly parse it
-                // First, remove any currency symbol
-                let valueStr = meta.valor.replace('R$', '').trim();
-
-                // Convert from Brazilian format to a number
-                // Replace dots (thousand separators) with nothing, and comma (decimal separator) with dot
-                valueStr = valueStr.replace(/\./g, '').replace(',', '.');
-
-                const numericValue = parseFloat(valueStr) || 0;
-                setFormData(prev => ({ ...prev, valor: numericValue }));
-                setOriginalData(prev => prev ? { ...prev, valor: numericValue } : null);
-
-                // Format with thousands separators using toLocaleString
-                setDisplayValue(numericValue.toLocaleString('pt-BR', {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2
-                }));
-            } else if (typeof meta.valor === 'number') {
-                // If it's already a number, just format it with thousands separators
-                setFormData(prev => ({ ...prev, valor: meta.valor }));
-
-                // Format with thousands separators using toLocaleString
-                setDisplayValue(meta.valor.toLocaleString('pt-BR', {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2
-                }));
-            } else {
-                // Fallback
-                setFormData(prev => ({ ...prev, valor: 0 }));
-                setDisplayValue('0,00');
+                if (!currentCampanhaIncluded) {
+                    // Find the current campaign in the full list
+                    const currentCampanha = campanhas.find(c => c.id === currentCampanhaId);
+                    if (currentCampanha) {
+                        return [...availableCampanhasData, currentCampanha];
+                    }
+                }
             }
-        } catch (error) {
-            console.error('Failed to fetch meta details:', error);
-            toast.error('Falha ao carregar detalhes da meta', errorToastObject);
-        } finally {
-            setIsLoading(false);
-        }
-    }, [metaId]);
 
-    useEffect(() => {
-        if (isOpen && metaId) {
-            fetchMetaDetails();
-        } else if (isOpen) {
-            const initialState = getInitialFormState();
-            setFormData(initialState);
-            setOriginalData(initialState);
-            setDisplayValue('0,00');
+            return availableCampanhasData;
         }
-    }, [isOpen, metaId, fetchMetaDetails]);
+
+        return [];
+    }, [availableCampanhasData, metaId, metaData, campanhas]);
+
+    // Process meta data when it's loaded
+    useEffect(() => {
+        if (isOpen) {
+            if (metaId && metaData) {
+                // Format dates for display
+                const formattedData = {
+                    ...metaData,
+                    data_inicial: metaData.data_inicial ? formatDateForDisplay(new Date(metaData.data_inicial)) : '',
+                    data_final: metaData.data_final ? formatDateForDisplay(new Date(metaData.data_final)) : '',
+                    // Extract loja_id and campanha_id from lojaCampanha
+                    loja_id: metaData.lojaCampanha?.loja_id || '',
+                    campanha_id: metaData.lojaCampanha?.campanha_id || '',
+                    desafio_percentual: metaData.desafio_percentual || 30,
+                    super_meta_percentual: metaData.super_meta_percentual || 50
+                };
+
+                setFormData(formattedData);
+                setOriginalData(formattedData);
+
+                // Handle the valor field
+                if (typeof metaData.valor === 'string') {
+                    // If it's a string like "2.500,00", properly parse it
+                    // First, remove any currency symbol
+                    let valueStr = metaData.valor.replace('R$', '').trim();
+
+                    // Convert from Brazilian format to a number
+                    // Replace dots (thousand separators) with nothing, and comma (decimal separator) with dot
+                    valueStr = valueStr.replace(/\./g, '').replace(',', '.');
+
+                    const numericValue = parseFloat(valueStr) || 0;
+                    setFormData(prev => ({ ...prev, valor: numericValue }));
+                    setOriginalData(prev => prev ? { ...prev, valor: numericValue } : null);
+
+                    // Format with thousands separators using toLocaleString
+                    setDisplayValue(numericValue.toLocaleString('pt-BR', {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2
+                    }));
+                } else if (typeof metaData.valor === 'number') {
+                    // If it's already a number, just format it with thousands separators
+                    setFormData(prev => ({ ...prev, valor: metaData.valor }));
+
+                    // Format with thousands separators using toLocaleString
+                    setDisplayValue(metaData.valor.toLocaleString('pt-BR', {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2
+                    }));
+                } else {
+                    // Fallback
+                    setFormData(prev => ({ ...prev, valor: 0 }));
+                    setDisplayValue('0,00');
+                }
+
+                // Handle the valor_realizado field
+                if (typeof metaData.valor_realizado === 'string') {
+                    let valueStr = metaData.valor_realizado.replace('R$', '').trim();
+                    valueStr = valueStr.replace(/\./g, '').replace(',', '.');
+                    const numericValue = parseFloat(valueStr) || 0;
+                    setFormData(prev => ({ ...prev, valor_realizado: numericValue }));
+                    setOriginalData(prev => prev ? { ...prev, valor_realizado: numericValue } : null);
+                    setDisplayValueRealizado(numericValue.toLocaleString('pt-BR', {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2
+                    }));
+                } else if (typeof metaData.valor_realizado === 'number') {
+                    setFormData(prev => ({ ...prev, valor_realizado: metaData.valor_realizado }));
+                    setDisplayValueRealizado(metaData.valor_realizado.toLocaleString('pt-BR', {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2
+                    }));
+                } else {
+                    setFormData(prev => ({ ...prev, valor_realizado: 0 }));
+                    setDisplayValueRealizado('0,00');
+                }
+            } else {
+                // Reset form for new meta
+                const initialState = getInitialFormState();
+                setFormData(initialState);
+                setOriginalData(initialState);
+                setDisplayValue('0,00');
+                setDisplayValueRealizado('0,00');
+            }
+        }
+    }, [isOpen, metaId, metaData]);
 
     const hasDataChanged = useCallback(() => {
         if (!originalData) return true;
-
-        // Check each field for changes
-        if (formData.nome !== originalData.nome) return true;
-        if (formData.descricao !== originalData.descricao) return true;
-        if (formData.loja_id !== originalData.loja_id) return true;
-        if (formData.ativo !== originalData.ativo) return true;
-        if (formData.data_inicial !== originalData.data_inicial) return true;
-        if (formData.data_final !== originalData.data_final) return true;
-
-        // For numeric values, use a small epsilon to account for floating point precision
-        const epsilon = 0.001;
-        if (Math.abs(formData.valor - originalData.valor) > epsilon) return true;
-
-        return false;
-    }, [formData, originalData]);
+        return haveMetaRecordsChanged(formData, originalData);
+      }, [formData, originalData]);
 
     const handleChange = (e) => {
         const { name, value, type, checked } = e.target;
@@ -140,6 +220,20 @@ export default function MetaModal({ isOpen, onClose, metaId, onSave, lojas }) {
                     setFormData(prev => ({ ...prev, valor: numericValue }));
                 }
             }
+        } else if (name === 'valor_realizado') {
+            // Similar handling for valor_realizado
+            if (value === '') {
+                setDisplayValueRealizado('');
+                setFormData(prev => ({ ...prev, valor_realizado: 0 }));
+            } else {
+                if (/^[0-9.,]*$/.test(value)) {
+                    const cleanValue = value.replace(/\./g, '').replace(',', '');
+                    const formattedValue = formatCurrencyInput(cleanValue);
+                    setDisplayValueRealizado(formattedValue);
+                    const numericValue = parseFloat(formattedValue.replace(/\./g, '').replace(',', '.')) || 0;
+                    setFormData(prev => ({ ...prev, valor_realizado: numericValue }));
+                }
+            }
         } else if (['data_inicial', 'data_final'].includes(name) && type === 'date') {
             // Date handling remains the same
             if (value) {
@@ -149,6 +243,13 @@ export default function MetaModal({ isOpen, onClose, metaId, onSave, lojas }) {
             } else {
                 setFormData(prev => ({ ...prev, [name]: '' }));
             }
+        } else if (name === 'loja_id') {
+            // When store changes, reset campaign selection
+            setFormData(prev => ({ ...prev, [name]: value, campanha_id: '' }));
+        } else if (['desafio_percentual', 'super_meta_percentual'].includes(name)) {
+            // For percentage fields, ensure they're numbers
+            const numValue = parseInt(value, 10) || 0;
+            setFormData(prev => ({ ...prev, [name]: numValue }));
         } else {
             setFormData(prev => ({ ...prev, [name]: value }));
         }
@@ -159,25 +260,40 @@ export default function MetaModal({ isOpen, onClose, metaId, onSave, lojas }) {
         }
     };
 
-    const handleCurrencyBlur = () => {
-        if (displayValue) {
-            // Convert the display value to a number
-            const numericValue = parseFloat(displayValue.replace(/\./g, '').replace(',', '.')) || 0;
+    const handleCurrencyBlur = (field) => {
+        if (field === 'valor') {
+            if (displayValue) {
+                // Convert the display value to a number
+                const numericValue = parseFloat(displayValue.replace(/\./g, '').replace(',', '.')) || 0;
 
-            // Format with thousands separators and decimal comma
-            const formatted = numericValue.toLocaleString('pt-BR', {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2
-            });
+                // Format with thousands separators and decimal comma
+                const formatted = numericValue.toLocaleString('pt-BR', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2
+                });
 
-            setDisplayValue(formatted);
-            setFormData(prev => ({ ...prev, valor: numericValue }));
-        } else {
-            setDisplayValue('0,00');
-            setFormData(prev => ({ ...prev, valor: 0 }));
+                setDisplayValue(formatted);
+                setFormData(prev => ({ ...prev, valor: numericValue }));
+            } else {
+                setDisplayValue('0,00');
+                setFormData(prev => ({ ...prev, valor: 0 }));
+            }
+        } else if (field === 'valor_realizado') {
+            if (displayValueRealizado) {
+                const numericValue = parseFloat(displayValueRealizado.replace(/\./g, '').replace(',', '.')) || 0;
+                const formatted = numericValue.toLocaleString('pt-BR', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2
+                });
+
+                setDisplayValueRealizado(formatted);
+                setFormData(prev => ({ ...prev, valor_realizado: numericValue }));
+            } else {
+                setDisplayValueRealizado('0,00');
+                setFormData(prev => ({ ...prev, valor_realizado: 0 }));
+            }
         }
     };
-
     const validateForm = () => {
         const newErrors = {};
 
@@ -189,8 +305,24 @@ export default function MetaModal({ isOpen, onClose, metaId, onSave, lojas }) {
             newErrors.loja_id = 'Loja é obrigatória';
         }
 
+        if (!formData.campanha_id) {
+            newErrors.campanha_id = 'Campanha é obrigatória';
+        }
+
         if (isNaN(parseFloat(formData.valor)) || parseFloat(formData.valor) < 0) {
             newErrors.valor = 'Valor deve ser um número positivo';
+        }
+
+        if (isNaN(parseFloat(formData.valor_realizado)) || parseFloat(formData.valor_realizado) < 0) {
+            newErrors.valor_realizado = 'Valor realizado deve ser um número positivo';
+        }
+
+        if (isNaN(parseInt(formData.desafio_percentual)) || parseInt(formData.desafio_percentual) < 0 || parseInt(formData.desafio_percentual) > 100) {
+            newErrors.desafio_percentual = 'Percentual de desafio deve estar entre 0 e 100';
+        }
+
+        if (isNaN(parseInt(formData.super_meta_percentual)) || parseInt(formData.super_meta_percentual) < 0 || parseInt(formData.super_meta_percentual) > 100) {
+            newErrors.super_meta_percentual = 'Percentual de super meta deve estar entre 0 e 100';
         }
 
         if (!formData.data_inicial) {
@@ -207,6 +339,16 @@ export default function MetaModal({ isOpen, onClose, metaId, onSave, lojas }) {
 
         if (startDate > endDate) {
             newErrors.data_final = 'Data final deve ser posterior à data inicial';
+        }
+
+        // Check for duplicate name
+        const normalizedName = normalizeText(formData.nome);
+        const duplicateMeta = metas?.find(meta =>
+            normalizeText(meta.nome) === normalizedName && meta.id !== formData.id
+        );
+
+        if (duplicateMeta) {
+            newErrors.nome = 'Já existe uma meta com este nome';
         }
 
         setErrors(newErrors);
@@ -227,26 +369,30 @@ export default function MetaModal({ isOpen, onClose, metaId, onSave, lojas }) {
             return;
         }
 
-        setIsLoading(true);
+        setIsSubmitting(true);
 
         try {
             // Prepare data for submission
             const dataToSubmit = {
                 ...formData,
+                nome: normalizeText(formData.nome), // Convert name to uppercase without accents
                 data_inicial: formatDateForBackend(formData.data_inicial),
                 data_final: formatDateForBackend(formData.data_final),
-                // Send valor as a number
-                valor: formData.valor
+                valor: formData.valor,
+                valor_realizado: formData.valor_realizado,
+                desafio_percentual: parseInt(formData.desafio_percentual),
+                super_meta_percentual: parseInt(formData.super_meta_percentual)
+                // loja_id and campanha_id are already in formData
             };
 
             if (metaId) {
                 // Update existing meta
-                await instance.put('meta/update/id', dataToSubmit);
-                toast.success('Meta atualizada com sucesso!');
+                await updateMeta(dataToSubmit);
+                toast.success('Meta atualizada com sucesso!', successToastObject);
             } else {
                 // Create new meta
-                await instance.post('meta/create', dataToSubmit);
-                toast.success('Meta criada com sucesso!');
+                await createMeta(dataToSubmit);
+                toast.success('Meta criada com sucesso!', successToastObject);
             }
 
             onSave();
@@ -255,39 +401,52 @@ export default function MetaModal({ isOpen, onClose, metaId, onSave, lojas }) {
             console.error('Failed to save meta:', error);
             toast.error(error.response?.data?.message || 'Falha ao salvar meta', errorToastObject);
         } finally {
-            setIsLoading(false);
+            setIsSubmitting(false);
         }
     };
 
+    // Modified handleClose to use toast with confirmation
     const handleClose = () => {
         if (hasDataChanged()) {
-            setIsConfirmModalOpen(true);
+            // Show toast with confirmation buttons
+            toast.warn(
+                ({ closeToast }) => (
+                    <ToastWithConfirmation
+                        closeToast={closeToast}
+                        onConfirm={() => onClose()}
+                    />
+                ),
+                {
+                    position: "top-center",
+                    autoClose: false,
+                    hideProgressBar: false,
+                    closeOnClick: false,
+                    pauseOnHover: true,
+                    draggable: true,
+                    progress: undefined,
+                    theme: "light",
+                    className: "bg-yellow-100 text-gray-800 font-medium py-2 px-4 rounded-lg"
+                }
+            );
         } else {
             onClose();
         }
     };
 
-    const handleConfirmClose = () => {
-        setIsConfirmModalOpen(false);
-        onClose();
-    };
-
-    const handleCancelClose = () => {
-        setIsConfirmModalOpen(false);
-    };
-
     if (!isOpen) return null;
+
+    const isLoading = isLoadingMeta || isSubmitting || isLoadingAvailableCampanhas;
 
     return (
         <dialog open={isOpen} className="modal modal-bottom sm:modal-middle">
-            <div className="modal-box max-w-3xl">
-                <div className="flex justify-between items-center mb-6">
-                    <h3 className="text-xl font-bold">
+            <div className="modal-box max-w-xl">
+                <div className="flex justify-between items-center mb-3">
+                    <h3 className="text-lg font-bold">
                         {metaId ? 'Editar Meta' : 'Nova Meta'}
                     </h3>
                     <button
                         onClick={handleClose}
-                        className="btn btn-sm btn-circle btn-ghost"
+                        className="btn btn-xs btn-circle btn-ghost"
                     >
                         <FaTimes />
                     </button>
@@ -296,136 +455,210 @@ export default function MetaModal({ isOpen, onClose, metaId, onSave, lojas }) {
                 {isLoading ? (
                     <Loading />
                 ) : (
-                    <form onSubmit={handleSubmit} className="space-y-4">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <form onSubmit={handleSubmit} className="space-y-3">
+                        {/* Status - Moved to top */}
+                        <div className="form-control">
+                            <label className="label py-1 cursor-pointer justify-start gap-2">
+                                <span className="label-text text-xs">Ativo</span>
+                                <input
+                                    type="checkbox"
+                                    name="ativo"
+                                    checked={formData.ativo}
+                                    onChange={handleChange}
+                                    className="toggle toggle-primary toggle-sm"
+                                />
+                            </label>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                             {/* Nome */}
                             <div className="form-control">
-                                <label className="label">
-                                    <span className="label-text">Nome*</span>
+                                <label className="label py-1">
+                                    <span className="label-text text-xs">Nome*</span>
                                 </label>
                                 <input
                                     type="text"
                                     name="nome"
                                     value={formData.nome}
                                     onChange={handleChange}
-                                    className={`input input-bordered w-full ${errors.nome ? 'input-error' : ''}`}
+                                    className={`input input-bordered input-sm w-full ${errors.nome ? 'input-error' : ''}`}
                                     placeholder="Nome da meta"
                                 />
-                                {errors.nome && <span className="text-error text-sm mt-1">{errors.nome}</span>}
+                                {errors.nome && <span className="text-error text-xs mt-1">{errors.nome}</span>}
                             </div>
 
                             {/* Loja */}
                             <div className="form-control">
-                                <label className="label">
-                                    <span className="label-text">Loja*</span>
+                                <label className="label py-1">
+                                    <span className="label-text text-xs">Loja*</span>
                                 </label>
                                 <select
                                     name="loja_id"
                                     value={formData.loja_id}
                                     onChange={handleChange}
-                                    className={`select select-bordered w-full ${errors.loja_id ? 'select-error' : ''}`}
+                                    className={`select select-bordered select-sm w-full ${errors.loja_id ? 'select-error' : ''}`}
+                                    disabled={metaId} // Disable changing loja when editing
                                 >
                                     <option value="">Selecione uma loja</option>
                                     {Array.isArray(lojas) && lojas.map(loja => (
                                         <option key={loja.id} value={loja.id}>{loja.nome}</option>
                                     ))}
                                 </select>
-                                {errors.loja_id && <span className="text-error text-sm mt-1">{errors.loja_id}</span>}
+                                {errors.loja_id && <span className="text-error text-xs mt-1">{errors.loja_id}</span>}
+                            </div>
+
+                            {/* Campanha */}
+                            <div className="form-control">
+                                <label className="label py-1">
+                                    <span className="label-text text-xs">Campanha*</span>
+                                </label>
+                                <select
+                                    name="campanha_id"
+                                    value={formData.campanha_id}
+                                    onChange={handleChange}
+                                    className={`select select-bordered select-sm w-full ${errors.campanha_id ? 'select-error' : ''}`}
+                                    disabled={metaId} // Disable changing campanha when editing
+                                >
+                                    <option value="">Selecione uma campanha</option>
+                                    {Array.isArray(availableCampanhas) && availableCampanhas.map(campanha => (
+                                        <option key={campanha.id} value={campanha.id}>{campanha.nome}</option>
+                                    ))}
+                                </select>
+                                {errors.campanha_id && <span className="text-error text-xs mt-1">{errors.campanha_id}</span>}
                             </div>
 
                             {/* Valor */}
                             <div className="form-control">
-                                <label className="label">
-                                    <span className="label-text">Valor*</span>
+                                <label className="label py-1">
+                                    <span className="label-text text-xs">Valor Meta*</span>
                                 </label>
                                 <div className="relative">
-                                    <span className="absolute left-3 top-1/2 transform -translate-y-1/2">R$</span>
+                                    <span className="absolute left-2 top-1/2 transform -translate-y-1/2 text-xs">R$</span>
                                     <input
                                         type="text"
                                         name="valor"
                                         value={displayValue}
                                         onChange={handleChange}
-                                        onBlur={handleCurrencyBlur}
-                                        className={`input input-bordered w-full pl-8 ${errors.valor ? 'input-error' : ''}`}
+                                        onBlur={() => handleCurrencyBlur('valor')}
+                                        className={`input input-bordered input-sm w-full pl-6 ${errors.valor ? 'input-error' : ''}`}
                                     />
                                 </div>
-                                {errors.valor && <span className="text-error text-sm mt-1">{errors.valor}</span>}
+                                {errors.valor && <span className="text-error text-xs mt-1">{errors.valor}</span>}
                             </div>
 
-                            {/* Status */}
+                            {/* Valor Realizado */}
                             <div className="form-control">
-                                <label className="label cursor-pointer justify-start gap-2">
-                                    <span className="label-text">Ativo</span>
-                                    <input
-                                        type="checkbox"
-                                        name="ativo"
-                                        checked={formData.ativo}
-                                        onChange={handleChange}
-                                        className="toggle toggle-primary"
-                                    />
+                                <label className="label py-1">
+                                    <span className="label-text text-xs">Valor Realizado</span>
                                 </label>
+                                <div className="relative">
+                                    <span className="absolute left-2 top-1/2 transform -translate-y-1/2 text-xs">R$</span>
+                                    <input
+                                        type="text"
+                                        name="valor_realizado"
+                                        value={displayValueRealizado}
+                                        onChange={handleChange}
+                                        onBlur={() => handleCurrencyBlur('valor_realizado')}
+                                        className={`input input-bordered input-sm w-full pl-6 ${errors.valor_realizado ? 'input-error' : ''}`}
+                                    />
+                                </div>
+                                {errors.valor_realizado && <span className="text-error text-xs mt-1">{errors.valor_realizado}</span>}
+                            </div>
+
+                            {/* Desafio Percentual */}
+                            <div className="form-control">
+                                <label className="label py-1">
+                                    <span className="label-text text-xs">Percentual de Desafio (%)</span>
+                                </label>
+                                <input
+                                    type="number"
+                                    name="desafio_percentual"
+                                    value={formData.desafio_percentual}
+                                    onChange={handleChange}
+                                    min="0"
+                                    max="100"
+                                    className={`input input-bordered input-sm w-full ${errors.desafio_percentual ? 'input-error' : ''}`}
+                                />
+                                {errors.desafio_percentual && <span className="text-error text-xs mt-1">{errors.desafio_percentual}</span>}
+                            </div>
+
+                            {/* Super Meta Percentual */}
+                            <div className="form-control">
+                                <label className="label py-1">
+                                    <span className="label-text text-xs">Percentual de Super Meta (%)</span>
+                                </label>
+                                <input
+                                    type="number"
+                                    name="super_meta_percentual"
+                                    value={formData.super_meta_percentual}
+                                    onChange={handleChange}
+                                    min="0"
+                                    max="100"
+                                    className={`input input-bordered input-sm w-full ${errors.super_meta_percentual ? 'input-error' : ''}`}
+                                />
+                                {errors.super_meta_percentual && <span className="text-error text-xs mt-1">{errors.super_meta_percentual}</span>}
                             </div>
 
                             {/* Data Inicial */}
                             <div className="form-control">
-                                <label className="label">
-                                    <span className="label-text">Data Inicial*</span>
+                                <label className="label py-1">
+                                    <span className="label-text text-xs">Data Inicial*</span>
                                 </label>
                                 <input
                                     type="date"
                                     name="data_inicial"
                                     value={formatDateForDateInput(formData.data_inicial)}
                                     onChange={handleChange}
-                                    className={`input input-bordered w-full ${errors.data_inicial ? 'input-error' : ''}`}
+                                    className={`input input-bordered input-sm w-full ${errors.data_inicial ? 'input-error' : ''}`}
                                 />
-                                {errors.data_inicial && <span className="text-error text-sm mt-1">{errors.data_inicial}</span>}
+                                {errors.data_inicial && <span className="text-error text-xs mt-1">{errors.data_inicial}</span>}
                             </div>
 
                             {/* Data Final */}
                             <div className="form-control">
-                                <label className="label">
-                                    <span className="label-text">Data Final*</span>
+                                <label className="label py-1">
+                                    <span className="label-text text-xs">Data Final*</span>
                                 </label>
                                 <input
                                     type="date"
                                     name="data_final"
                                     value={formatDateForDateInput(formData.data_final)}
                                     onChange={handleChange}
-                                    className={`input input-bordered w-full ${errors.data_final ? 'input-error' : ''}`}
+                                    className={`input input-bordered input-sm w-full ${errors.data_final ? 'input-error' : ''}`}
                                 />
-                                {errors.data_final && <span className="text-error text-sm mt-1">{errors.data_final}</span>}
+                                {errors.data_final && <span className="text-error text-xs mt-1">{errors.data_final}</span>}
                             </div>
                         </div>
 
                         {/* Descrição */}
                         <div className="form-control">
-                            <label className="label">
-                                <span className="label-text">Descrição</span>
+                            <label className="label py-1">
+                                <span className="label-text text-xs">Descrição</span>
                             </label>
                             <textarea
                                 name="descricao"
                                 value={formData.descricao || ''}
                                 onChange={handleChange}
-                                className="textarea textarea-bordered h-24 w-full"
+                                className="textarea textarea-bordered textarea-sm h-16 w-full text-sm"
                                 placeholder="Descrição da meta"
                             />
                         </div>
 
-                        <div className="flex justify-end gap-2 mt-6">
+                        <div className="flex justify-end gap-2 mt-4">
                             <button
                                 type="button"
                                 onClick={handleClose}
-                                className="btn btn-outline"
+                                className="btn btn-outline btn-sm"
                             >
                                 Cancelar
                             </button>
                             <button
                                 type="submit"
-                                className="btn btn-primary"
-                                disabled={isLoading}
+                                className="btn btn-primary btn-sm"
+                                disabled={isSubmitting}
                             >
-                                <FaSave className="mr-2" />
-                                {isLoading ? 'Salvando...' : 'Salvar'}
+                                <FaSave className="mr-1" />
+                                {isSubmitting ? 'Salvando...' : 'Salvar'}
                             </button>
                         </div>
                     </form>
@@ -435,18 +668,6 @@ export default function MetaModal({ isOpen, onClose, metaId, onSave, lojas }) {
             <form method="dialog" className="modal-backdrop">
                 <button onClick={handleClose}>close</button>
             </form>
-
-            <ConfirmationModal
-                isOpen={isConfirmModalOpen}
-                onClose={handleCancelClose}
-                onConfirm={handleConfirmClose}
-                title="Alterações não salvas"
-                message="Há alterações não salvas. Deseja realmente sair?"
-                cancelText="Cancelar"
-                confirmText="Sair sem salvar"
-                confirmButtonClass="btn-warning"
-            />
         </dialog>
     );
 }
-

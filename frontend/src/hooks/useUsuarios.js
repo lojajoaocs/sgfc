@@ -408,11 +408,12 @@ export default function useUsuarios(options = {}) {
 
   // Update user password
   const { mutateAsync: updatePassword, isPending: isUpdatingPassword } = useMutation({
-    mutationFn: async ({ id, currentPassword, newPassword }) => {
-      const response = await instance.put('user/update-password/id', {
+    mutationFn: async ({ id, currentPassword, newPassword, ativo }) => {
+      const response = await instance.put('user/update/password/id', {
         id,
         currentPassword,
-        newPassword
+        newPassword,
+        ativo
       });
       return response.data;
     },

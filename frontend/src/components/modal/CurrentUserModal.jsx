@@ -6,6 +6,7 @@ import { toast } from 'react-toastify';
 import { errorToastObject, successToastObject } from '../../utils/toastObject';
 import useUsuarios from '../../hooks/useUsuarios';
 import ComprovanteModal from './ComprovanteModal';
+import { haveUserRecordsChanged } from '../../utils/recordComparison';
 
 export default function CurrentUserModal({ isOpen, onClose, userData, onSave }) {
   // Get user hooks
@@ -122,15 +123,16 @@ export default function CurrentUserModal({ isOpen, onClose, userData, onSave }) 
   }, [isEditing]);
 
   const checkChanges = (newData) => {
-    return JSON.stringify(newData) !== JSON.stringify({
+    const originalData = {
       id: userData.id,
       username: userData.username,
       fullName: userData.fullName,
       email: userData.email,
-      profile_img: userData.profile_img,
       display_name: userData.display_name,
       loja_padrao_id: userData.loja_padrao_id,
-    });
+    };
+
+    return haveUserRecordsChanged(newData, originalData);
   };
 
   const handleInputChange = (e) => {
@@ -230,30 +232,39 @@ export default function CurrentUserModal({ isOpen, onClose, userData, onSave }) 
     }
   };
   const handleSubmit = async (e) => {
+
     e.preventDefault();
-    if (!hasChanges && !profileImage && !showPasswordFields) return;
+
+    const hasUserInfoChanges = checkChanges(formData);
+    if (!hasUserInfoChanges && !profileImage && !showPasswordFields) {
+      toast.info('No changes to save');
+      return;
+    }
 
     let updatedUserData = { ...userData };
 
     try {
-      // Create a FormData object for the user update
-      const formDataToSubmit = new FormData();
 
-      // Add basic user info
-      formDataToSubmit.append('id', userData.id);
-      formDataToSubmit.append('username', formData.username);
-      formDataToSubmit.append('fullName', formData.fullName);
-      formDataToSubmit.append('email', formData.email);
-      formDataToSubmit.append('display_name', formData.display_name);
+      if (hasUserInfoChanges || profileImage) {
+        // Create a FormData object for the user update
+        const formDataToSubmit = new FormData();
 
-      // Add profile image if changed
-      if (profileImage) {
-        formDataToSubmit.append('profile_img', profileImage);
+        // Add basic user info
+        formDataToSubmit.append('id', userData.id);
+        formDataToSubmit.append('username', formData.username);
+        formDataToSubmit.append('fullName', formData.fullName);
+        formDataToSubmit.append('email', formData.email);
+        formDataToSubmit.append('display_name', formData.display_name);
+
+        // Add profile image if changed
+        if (profileImage) {
+          formDataToSubmit.append('profile_img', profileImage);
+        }
+
+        // Update user info
+        updatedUserData = await updateColaborador(formDataToSubmit);
+        toast.success('User information updated successfully', successToastObject);
       }
-
-      // Update user info
-      updatedUserData = await updateColaborador(formDataToSubmit);
-      toast.success('User information updated successfully', successToastObject);
 
       // Handle password update if needed
       if (showPasswordFields &&

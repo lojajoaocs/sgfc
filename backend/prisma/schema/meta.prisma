@@ -1,20 +1,23 @@
 model Meta {
-    id               String   @id @default(uuid())
-    nome             String   @unique
-    ativo            Boolean  @default(true)
-    descricao        String?
-    valor            Decimal  @default(0)
-    data_inicial     DateTime @default(now())
-    data_final       DateTime @default(now())
-    mes_inicial      Int      @default(0)
-    ano_inicial      Int      @default(0)
-    mes_final        Int      @default(0)
-    ano_final        Int      @default(0)
-    created_at       DateTime @default(now())
-    updated_at       DateTime @updatedAt
-    loja_campanha_id String
+    id                    String   @id @default(uuid())
+    nome                  String   @unique
+    ativo                 Boolean  @default(true)
+    descricao             String?
+    valor                 Int      @default(0)
+    data_inicial          DateTime @default(now())
+    data_final            DateTime @default(now())
+    mes_inicial           Int      @default(0)
+    ano_inicial           Int      @default(0)
+    mes_final             Int      @default(0)
+    ano_final             Int      @default(0)
+    valor_realizado       Int      @default(0)
+    desafio_percentual    Int      @default(30)
+    super_meta_percentual Int      @default(50)
+    created_at            DateTime @default(now())
+    updated_at            DateTime @updatedAt
+    loja_campanha_id      String
 
-    loja_campanha LojaCampanha @relation(fields: [loja_campanha_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    lojaCampanha LojaCampanha @relation(fields: [loja_campanha_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
 
     metasIndividuais Meta_Individual[]
 

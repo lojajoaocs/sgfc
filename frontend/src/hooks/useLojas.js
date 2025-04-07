@@ -146,6 +146,40 @@ export const useLojas = () => {
     }
   });
 
+  // Get all campanhas for a loja - New function
+  const useLojaCampanhas = (lojaId) => {
+    return useQuery({
+      queryKey: ['loja-campanhas', lojaId],
+      queryFn: async () => {
+        if (!lojaId) return [];
+        const response = await instance.post('loja/campanha/by-loja', { loja_id: lojaId });
+        return response.data;
+      },
+      enabled: !!lojaId,
+      onError: (error) => {
+        console.error(`Error fetching campanhas for loja ${lojaId}:`, error);
+        toast.error('Falha ao carregar campanhas da loja');
+      }
+    });
+  };
+
+  // Get available campanhas for a loja - New function
+  const useAvailableCampanhasForLoja = (lojaId) => {
+    return useQuery({
+      queryKey: ['loja-campanhas-available', lojaId],
+      queryFn: async () => {
+        if (!lojaId) return [];
+        const response = await instance.post('loja/campanha/available-for-loja', { loja_id: lojaId });
+        return response.data;
+      },
+      enabled: !!lojaId,
+      onError: (error) => {
+        console.error(`Error fetching available campanhas for loja ${lojaId}:`, error);
+        toast.error('Falha ao carregar campanhas disponíveis');
+      }
+    });
+  };
+
   // Add a funcionario to a loja - New function
   const { mutateAsync: addFuncionarioToLoja, isPending: isAddingFuncionario } = useMutation({
     mutationFn: async ({ user_id, loja_id, funcao_id }) => {
@@ -261,7 +295,10 @@ export const useLojas = () => {
     isAddingToCampanha,
     removeLojaCampanha,
     isRemovingFromCampanha,
-    // New functions
+    // New functions for loja-campanha relationships
+    useLojaCampanhas,
+    useAvailableCampanhasForLoja,
+    // Existing functions for funcionarios
     addFuncionarioToLoja,
     isAddingFuncionario,
     removeFuncionarioFromLoja,
@@ -271,4 +308,37 @@ export const useLojas = () => {
     useLojafuncionarios,
     useLojaById,
   };
+};
+
+// Standalone functions for direct API access
+export const lojaService = {
+  getAllLojas: async () => {
+    const response = await instance.get('loja/all');
+    return response.data;
+  },
+  getLojaById: async (id) => {
+    const response = await instance.post('loja/get-by-id/id', { id });
+    return response.data;
+  },
+  getLojaCampanhas: async (lojaId) => {
+    const response = await instance.post('loja/campanha/by-loja', { loja_id: lojaId });
+    return response.data;
+  },
+  getAvailableCampanhasForLoja: async (lojaId) => {
+    const response = await instance.post('loja/campanha/available-for-loja', { loja_id: lojaId });
+    return response.data;
+  },
+  createLojaCampanha: async (lojaId, campanhaId) => {
+    const response = await instance.post('loja-campanha/create', { 
+      loja_id: lojaId, 
+      campanha_id: campanhaId 
+    });
+    return response.data;
+  },
+  deleteLojaCampanha: async (lojaCampanhaId) => {
+    const response = await instance.delete('loja-campanha/delete/id', { 
+      data: { id: lojaCampanhaId } 
+    });
+    return response.data;
+  }
 };

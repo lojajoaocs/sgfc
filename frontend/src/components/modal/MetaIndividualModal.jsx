@@ -1,9 +1,7 @@
-import React, { useState, useEffect } from 'react';
-import { FaTimes, FaSave, FaExclamationTriangle } from 'react-icons/fa';
-import { instance } from '../../services/axios';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { FaTimes, FaSave } from 'react-icons/fa';
 import { toast } from 'react-toastify';
 import { errorToastObject } from '../../utils/toastObject';
-import ConfirmationModal from './ConfirmationModal';
 import Loading from '../Loading';
 import {
     formatCurrencyInput,
@@ -11,270 +9,253 @@ import {
     formatDateForBackend,
     formatDateForDateInput,
 } from '../../utils/formattDateCurrency';
+import { useMetasIndividuais } from '../../hooks/useMetasIndividuais';
+import { haveMetaIndividualRecordsChanged } from '../../utils/recordComparison';
 
-export default function MetaIndividualModal({ isOpen, onClose, metaIndividualId, onSave, colaboradores }) {
-    // Add state for confirmation modal
-    const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
 
-    const initialFormState = {
+export default function MetaIndividualModal({
+    isOpen,
+    onClose,
+    metaIndividualId,
+    onSave,
+    metasIndividuais = [],
+    metas = [],
+    colaboradores = []
+}) {
+    // Create a function to get the initial state - this ensures dates are always fresh
+    const getInitialFormState = useCallback(() => ({
         id: '',
         meta_id: '',
         colaborador_id: '',
         valor_meta: 0,
         valor_realizado: 0,
+        desafio_percentual: 30,
+        super_meta_percentual: 50,
         data_inicial: formatDateForDisplay(new Date()),
         data_final: formatDateForDisplay(new Date())
-    };
+    }), []);
 
-    const [formData, setFormData] = useState(initialFormState);
-    const [isLoading, setIsLoading] = useState(false);
+    const [formData, setFormData] = useState(getInitialFormState());
     const [errors, setErrors] = useState({});
     const [displayValorMeta, setDisplayValorMeta] = useState('');
     const [displayValorRealizado, setDisplayValorRealizado] = useState('');
     const [originalData, setOriginalData] = useState(null);
     const [availableColaboradores, setAvailableColaboradores] = useState([]);
-    const [activeMetas, setActiveMetas] = useState([]);
 
-    // Fetch active metas
-    useEffect(() => {
-        if (isOpen) {
-            fetchActiveMetas();
-        }
-    }, [isOpen]);
+    // Use ref to prevent infinite loops
+    const isInitialMount = useRef(true);
+    const dataInitialized = useRef(false);
+    const metaIdChanged = useRef(false);
 
-    const fetchActiveMetas = async () => {
-        try {
-            const response = await instance.get('meta/all/active');
-            setActiveMetas(response.data);
-        } catch (error) {
-            console.error('Failed to fetch active metas:', error);
-            toast.error('Falha ao carregar metas ativas', errorToastObject);
-        }
-    };
+    // Filter active metas from the passed metas prop
+    const activeMetas = metas.filter(meta => meta.ativo);
 
-    // Get available colaboradores for the selected meta
-    const fetchAvailableColaboradores = async (metaId, currentColaboradorId = null) => {
+    // Use the metasIndividuais hook for CRUD operations
+    const {
+        createMetaIndividual,
+        updateMetaIndividual,
+        isCreating,
+        isUpdating,
+        useMetaIndividualById
+    } = useMetasIndividuais();
+
+    // Fetch meta individual details if editing
+    const {
+        data: metaIndividualData,
+        isLoading: isLoadingMetaIndividual
+    } = useMetaIndividualById(metaIndividualId);
+
+    // Determine if we're in a loading state
+    const isLoading = isLoadingMetaIndividual || isCreating || isUpdating;
+
+    // Function to filter available colaboradores based on meta_id
+    // Use useCallback to memoize this function to prevent infinite loops
+    const filterAvailableColaboradores = useCallback((metaId, currentColaboradorId = null) => {
         if (!metaId) {
             setAvailableColaboradores(colaboradores);
             return;
         }
 
-        try {
-            // Fetch colaboradores not already assigned to this meta
-            const response = await instance.post('meta/all-user-available/id', {
-                meta_id: metaId,
-                user_id: currentColaboradorId
-            });
-            setAvailableColaboradores(response.data);
-        } catch (error) {
-            console.error('Failed to fetch available colaboradores:', error);
-            // Fallback to all colaboradores
-            setAvailableColaboradores(colaboradores);
-        }
-    };
+        // Get all colaboradores who already have this meta assigned
+        const assignedColaboradorIds = metasIndividuais
+            .filter(meta => meta.meta_id === metaId && meta.id !== metaIndividualId)
+            .map(meta => meta.colaborador_id);
 
+        // Filter out colaboradores who already have this meta, but include the current one if editing
+        const available = colaboradores.filter(colaborador =>
+            !assignedColaboradorIds.includes(colaborador.id) ||
+            colaborador.id === currentColaboradorId
+        );
+
+        setAvailableColaboradores(available);
+    }, [colaboradores, metasIndividuais, metaIndividualId]);
+
+    // Initialize form when modal opens or metaIndividualId changes
     useEffect(() => {
         if (isOpen) {
-            if (metaIndividualId) {
-                fetchMetaIndividualDetails();
-            } else {
-                setFormData(initialFormState);
-                setOriginalData(initialFormState);
+            if (!metaIndividualId) {
+                // New meta individual - use the function to get a fresh initial state
+                const freshInitialState = getInitialFormState();
+                setFormData(freshInitialState);
+                setOriginalData(freshInitialState);
                 setDisplayValorMeta('0,00');
                 setDisplayValorRealizado('0,00');
-                fetchAvailableColaboradores(formData.meta_id);
+                dataInitialized.current = true;
+
+                // Initialize with all colaboradores
+                setAvailableColaboradores(colaboradores);
+            } else {
+                // Reset the initialization flag when editing
+                dataInitialized.current = false;
             }
         }
-    }, [isOpen, metaIndividualId, colaboradores]);
+    }, [isOpen, metaIndividualId, getInitialFormState, colaboradores]);
 
-    // When meta_id changes, fetch the meta details to get the valor_meta
+    // Update form when meta individual data is loaded
     useEffect(() => {
-        if (formData.meta_id && !metaIndividualId) {
-            fetchMetaDetails(formData.meta_id);
-            fetchAvailableColaboradores(formData.meta_id);
+        // Skip if no data or already initialized
+        if (!metaIndividualData || dataInitialized.current) return;
+
+        const formattedData = {
+            ...metaIndividualData,
+            meta_id: metaIndividualData.meta_id,
+            colaborador_id: metaIndividualData.colaborador_id,
+            data_inicial: formatDateForDisplay(metaIndividualData.data_inicial),
+            data_final: formatDateForDisplay(metaIndividualData.data_final),
+            desafio_percentual: metaIndividualData.desafio_percentual || 30,
+            super_meta_percentual: metaIndividualData.super_meta_percentual || 50
+        };
+
+        setFormData(formattedData);
+        setOriginalData(formattedData);
+
+        // Format valor_meta for display
+        if (typeof metaIndividualData.valor_meta === 'number') {
+            setDisplayValorMeta(metaIndividualData.valor_meta.toLocaleString('pt-BR', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            }));
+        } else if (typeof metaIndividualData.valor_meta === 'string') {
+            let valueStr = metaIndividualData.valor_meta.replace(/R\$/, '').trim();
+            valueStr = valueStr.replace(/\./g, '').replace(',', '.');
+            const numericValue = parseFloat(valueStr) || 0;
+
+            setDisplayValorMeta(numericValue.toLocaleString('pt-BR', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            }));
+        } else {
+            setDisplayValorMeta('0,00');
         }
-    }, [formData.meta_id]);
 
-    const fetchMetaDetails = async (metaId) => {
-        try {
-            const response = await instance.post('meta/get-by-id/id', { id: metaId });
-            const meta = response.data;
+        // Format valor_realizado for display
+        if (typeof metaIndividualData.valor_realizado === 'number') {
+            setDisplayValorRealizado(metaIndividualData.valor_realizado.toLocaleString('pt-BR', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            }));
+        } else if (typeof metaIndividualData.valor_realizado === 'string') {
+            let valueStr = metaIndividualData.valor_realizado.replace(/R\$/, '').trim();
+            valueStr = valueStr.replace(/\./g, '').replace(',', '.');
+            const numericValue = parseFloat(valueStr) || 0;
 
-            // Set the valor_meta from the selected meta
-            if (meta && meta.valor) {
-                if (typeof meta.valor === 'string') {
-                    // If it's a string like "2.500,00", properly parse it
-                    // First, remove any currency symbol
-                    let valueStr = meta.valor.replace('R$', '').trim();
+            setDisplayValorRealizado(numericValue.toLocaleString('pt-BR', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            }));
+        } else {
+            setDisplayValorRealizado('0,00');
+        }
 
-                    // Convert from Brazilian format to a number
-                    // Replace dots (thousand separators) with nothing, and comma (decimal separator) with dot
+        // Mark as initialized to prevent further updates
+        dataInitialized.current = true;
+
+        // Filter available colaboradores for editing
+        if (metaIndividualData.meta_id) {
+            filterAvailableColaboradores(metaIndividualData.meta_id, metaIndividualData.colaborador_id);
+        }
+    }, [metaIndividualData, filterAvailableColaboradores]);
+
+    // Handle meta_id changes separately to avoid loops
+    useEffect(() => {
+        if (isInitialMount.current) {
+            isInitialMount.current = false;
+            return;
+        }
+
+        if (!formData.meta_id || metaIdChanged.current) return;
+
+        metaIdChanged.current = true;
+
+        // Find the selected meta from activeMetas
+        const selectedMeta = activeMetas.find(meta => meta.id === formData.meta_id);
+
+        if (selectedMeta) {
+            // Only update these values if we're creating a new record
+            if (!metaIndividualId) {
+                // Set the valor_meta from the selected meta
+                if (typeof selectedMeta.valor === 'number') {
+                    setFormData(prev => ({ ...prev, valor_meta: selectedMeta.valor }));
+                    setDisplayValorMeta(selectedMeta.valor.toLocaleString('pt-BR', {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2
+                    }));
+                } else if (typeof selectedMeta.valor === 'string') {
+                    let valueStr = selectedMeta.valor.replace(/R\$/, '').trim();
                     valueStr = valueStr.replace(/\./g, '').replace(',', '.');
-
                     const numericValue = parseFloat(valueStr) || 0;
-                    setFormData(prev => ({ ...prev, valor_meta: numericValue }));
 
-                    // Format with thousands separators using toLocaleString
+                    setFormData(prev => ({ ...prev, valor_meta: numericValue }));
                     setDisplayValorMeta(numericValue.toLocaleString('pt-BR', {
                         minimumFractionDigits: 2,
                         maximumFractionDigits: 2
                     }));
-                } else if (typeof meta.valor === 'number') {
-                    // If it's already a number, just format it with thousands separators
-                    setFormData(prev => ({ ...prev, valor_meta: meta.valor }));
+                }
 
-                    // Format with thousands separators using toLocaleString
-                    setDisplayValorMeta(meta.valor.toLocaleString('pt-BR', {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2
+                // Set dates from the selected meta
+                if (selectedMeta.data_inicial) {
+                    setFormData(prev => ({
+                        ...prev,
+                        data_inicial: formatDateForDisplay(new Date(selectedMeta.data_inicial))
                     }));
-                } else {
-                    // Fallback
-                    setFormData(prev => ({ ...prev, valor_meta: 0 }));
-                    setDisplayValorMeta('0,00');
+                }
+
+                if (selectedMeta.data_final) {
+                    setFormData(prev => ({
+                        ...prev,
+                        data_final: formatDateForDisplay(new Date(selectedMeta.data_final))
+                    }));
                 }
             }
-
-            // Also set the date range from the meta if available
-            if (meta && meta.data_inicial) {
-                setFormData(prev => ({
-                    ...prev,
-                    data_inicial: formatDateForDisplay(new Date(meta.data_inicial))
-                }));
-            }
-
-            if (meta && meta.data_final) {
-                setFormData(prev => ({
-                    ...prev,
-                    data_final: formatDateForDisplay(new Date(meta.data_final))
-                }));
-            }
-        } catch (error) {
-            console.error('Failed to fetch meta details:', error);
         }
-    };
 
-    // In the fetchMetaIndividualDetails function:
-
-    const fetchMetaIndividualDetails = async () => {
-        setIsLoading(true);
-        try {
-            const response = await instance.post('meta-individual/get-by-id/id', { id: metaIndividualId });
-            const metaIndividual = response.data;
-
-            // Format dates for display
-            const formattedData = {
-                ...metaIndividual,
-                data_inicial: formatDateForDisplay(metaIndividual.data_inicial),
-                data_final: formatDateForDisplay(metaIndividual.data_final)
-            };
-
-            setFormData(formattedData);
-            setOriginalData(formattedData); // Store original data
-
-            // Fetch available colaboradores including the current one
-            fetchAvailableColaboradores(metaIndividual.meta_id, metaIndividual.colaborador_id);
-
-            // Handle valor_meta field - Using the same approach as MetaModal
-            if (typeof metaIndividual.valor_meta === 'string') {
-                // If it's a string like "2.500,00", properly parse it
-                // First, remove any currency symbol
-                let valueStr = metaIndividual.valor_meta.replace('R$', '').trim();
-
-                // Convert from Brazilian format to a number
-                // Replace dots (thousand separators) with nothing, and comma (decimal separator) with dot
-                valueStr = valueStr.replace(/\./g, '').replace(',', '.');
-
-                const numericValue = parseFloat(valueStr) || 0;
-                setFormData(prev => ({ ...prev, valor_meta: numericValue }));
-                setOriginalData(prev => prev ? { ...prev, valor_meta: numericValue } : null);
-
-                // Format with thousands separators using toLocaleString
-                setDisplayValorMeta(numericValue.toLocaleString('pt-BR', {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2
-                }));
-            } else if (typeof metaIndividual.valor_meta === 'number') {
-                // If it's already a number, just format it with thousands separators
-                setFormData(prev => ({ ...prev, valor_meta: metaIndividual.valor_meta }));
-
-                // Format with thousands separators using toLocaleString
-                setDisplayValorMeta(metaIndividual.valor_meta.toLocaleString('pt-BR', {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2
-                }));
-            } else {
-                // Fallback
-                setFormData(prev => ({ ...prev, valor_meta: 0 }));
-                setDisplayValorMeta('0,00');
-            }
-
-            // Handle valor_realizado field - Using the same approach as MetaModal
-            if (typeof metaIndividual.valor_realizado === 'string') {
-                // If it's a string like "2.500,00", properly parse it
-                // First, remove any currency symbol
-                let valueStr = metaIndividual.valor_realizado.replace('R$', '').trim();
-
-                // Convert from Brazilian format to a number
-                // Replace dots (thousand separators) with nothing, and comma (decimal separator) with dot
-                valueStr = valueStr.replace(/\./g, '').replace(',', '.');
-
-                const numericValue = parseFloat(valueStr) || 0;
-                setFormData(prev => ({ ...prev, valor_realizado: numericValue }));
-                setOriginalData(prev => prev ? { ...prev, valor_realizado: numericValue } : null);
-
-                // Format with thousands separators using toLocaleString
-                setDisplayValorRealizado(numericValue.toLocaleString('pt-BR', {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2
-                }));
-            } else if (typeof metaIndividual.valor_realizado === 'number') {
-                // If it's already a number, just format it with thousands separators
-                setFormData(prev => ({ ...prev, valor_realizado: metaIndividual.valor_realizado }));
-
-                // Format with thousands separators using toLocaleString
-                setDisplayValorRealizado(metaIndividual.valor_realizado.toLocaleString('pt-BR', {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2
-                }));
-            } else {
-                // Fallback
-                setFormData(prev => ({ ...prev, valor_realizado: 0 }));
-                setDisplayValorRealizado('0,00');
-            }
-
-        } catch (error) {
-            console.error('Failed to fetch meta individual details:', error);
-            toast.error('Falha ao carregar detalhes da meta individual', errorToastObject);
-        } finally {
-            setIsLoading(false);
+        // Filter available colaboradores for the selected meta
+        if (!metaIndividualId) {
+            filterAvailableColaboradores(formData.meta_id);
         }
-    };
 
+        // Reset the flag after a short delay
+        setTimeout(() => {
+            metaIdChanged.current = false;
+        }, 100);
+    }, [formData.meta_id, activeMetas, metaIndividualId, filterAvailableColaboradores]);
+
+    // Reset available colaboradores when no meta is selected
+    useEffect(() => {
+        if (!formData.meta_id) {
+            setAvailableColaboradores(colaboradores);
+        }
+    }, [formData.meta_id, colaboradores]);
 
     const hasDataChanged = () => {
         if (!originalData) return true;
-
-        // Check each field for changes
-        if (formData.meta_id !== originalData.meta_id) return true;
-        if (formData.colaborador_id !== originalData.colaborador_id) return true;
-        if (formData.data_inicial !== originalData.data_inicial) return true;
-        if (formData.data_final !== originalData.data_final) return true;
-
-        // For numeric values, use a small epsilon to account for floating point precision
-        const epsilon = 0.001;
-        if (Math.abs(formData.valor_meta - originalData.valor_meta) > epsilon) return true;
-        if (Math.abs(formData.valor_realizado - originalData.valor_realizado) > epsilon) return true;
-
-        return false;
+        return haveMetaIndividualRecordsChanged(formData, originalData);
     };
 
-    // For the handleChange function:
     const handleChange = (e) => {
         const { name, value, type } = e.target;
 
         if (['valor_meta', 'valor_realizado'].includes(name)) {
-            // For currency fields - use the formatCurrencyInput function
             if (value === '') {
                 if (name === 'valor_meta') {
                     setDisplayValorMeta('');
@@ -283,12 +264,8 @@ export default function MetaIndividualModal({ isOpen, onClose, metaIndividualId,
                 }
                 setFormData(prev => ({ ...prev, [name]: 0 }));
             } else {
-                // Allow numeric input, comma, and dot
                 if (/^[0-9.,]*$/.test(value)) {
-                    // Remove existing formatting to get clean input
                     const cleanValue = value.replace(/\./g, '').replace(',', '');
-
-                    // Format with thousands separators
                     const formattedValue = formatCurrencyInput(cleanValue);
 
                     if (name === 'valor_meta') {
@@ -297,13 +274,11 @@ export default function MetaIndividualModal({ isOpen, onClose, metaIndividualId,
                         setDisplayValorRealizado(formattedValue);
                     }
 
-                    // Convert to number for form data (replace formatting for parsing)
                     const numericValue = parseFloat(formattedValue.replace(/\./g, '').replace(',', '.')) || 0;
                     setFormData(prev => ({ ...prev, [name]: numericValue }));
                 }
             }
         } else if (['data_inicial', 'data_final'].includes(name) && type === 'date') {
-            // Date handling
             if (value) {
                 const [year, month, day] = value.split('-');
                 const formattedDate = `${day}-${month}-${year}`;
@@ -311,17 +286,22 @@ export default function MetaIndividualModal({ isOpen, onClose, metaIndividualId,
             } else {
                 setFormData(prev => ({ ...prev, [name]: '' }));
             }
+        } else if (['desafio_percentual', 'super_meta_percentual'].includes(name)) {
+            // Handle percentage inputs - ensure they're numbers between 0 and 100
+            const numValue = parseInt(value, 10);
+            if (!isNaN(numValue)) {
+                const clampedValue = Math.min(Math.max(numValue, 0), 100);
+                setFormData(prev => ({ ...prev, [name]: clampedValue }));
+            }
         } else {
             setFormData(prev => ({ ...prev, [name]: value }));
         }
 
-        // Clear error for this field when changed
         if (errors[name]) {
             setErrors(prev => ({ ...prev, [name]: null }));
         }
     };
 
-    // For the handleCurrencyBlur function:
     const handleCurrencyBlur = (fieldName) => {
         let displayValue;
         if (fieldName === 'valor_meta') {
@@ -331,10 +311,7 @@ export default function MetaIndividualModal({ isOpen, onClose, metaIndividualId,
         }
 
         if (displayValue) {
-            // Convert the display value to a number
             const numericValue = parseFloat(displayValue.replace(/\./g, '').replace(',', '.')) || 0;
-
-            // Format with thousands separators and decimal comma
             const formatted = numericValue.toLocaleString('pt-BR', {
                 minimumFractionDigits: 2,
                 maximumFractionDigits: 2
@@ -358,7 +335,6 @@ export default function MetaIndividualModal({ isOpen, onClose, metaIndividualId,
         }
     };
 
-
     const validateForm = () => {
         const newErrors = {};
 
@@ -378,6 +354,14 @@ export default function MetaIndividualModal({ isOpen, onClose, metaIndividualId,
             newErrors.valor_realizado = 'Valor realizado deve ser um número positivo';
         }
 
+        if (isNaN(parseInt(formData.desafio_percentual)) || parseInt(formData.desafio_percentual) < 0 || parseInt(formData.desafio_percentual) > 100) {
+            newErrors.desafio_percentual = 'Percentual de desafio deve ser entre 0 e 100';
+        }
+
+        if (isNaN(parseInt(formData.super_meta_percentual)) || parseInt(formData.super_meta_percentual) < 0 || parseInt(formData.super_meta_percentual) > 100) {
+            newErrors.super_meta_percentual = 'Percentual de super meta deve ser entre 0 e 100';
+        }
+
         if (!formData.data_inicial) {
             newErrors.data_inicial = 'Data inicial é obrigatória';
         }
@@ -386,7 +370,6 @@ export default function MetaIndividualModal({ isOpen, onClose, metaIndividualId,
             newErrors.data_final = 'Data final é obrigatória';
         }
 
-        // Check if end date is after start date
         const startDate = new Date(formatDateForBackend(formData.data_inicial));
         const endDate = new Date(formatDateForBackend(formData.data_final));
 
@@ -405,78 +388,124 @@ export default function MetaIndividualModal({ isOpen, onClose, metaIndividualId,
             return;
         }
 
-        // Check if data has changed
         if (metaIndividualId && !hasDataChanged()) {
             toast.info('Nenhuma alteração detectada');
             onClose();
             return;
         }
 
-        setIsLoading(true);
+        // Add check for duplicate meta assignment only for new records
+        if (!metaIndividualId && metasIndividuais) {
+            // Check if this user already has this meta assigned using the data from the hook
+            const existingMeta = metasIndividuais.find(
+                meta => meta.meta_id === formData.meta_id &&
+                    meta.colaborador_id === formData.colaborador_id
+            );
+
+            if (existingMeta) {
+                toast.error('Este colaborador já possui esta meta atribuída', errorToastObject);
+                setErrors(prev => ({
+                    ...prev,
+                    colaborador_id: 'Este colaborador já possui esta meta atribuída'
+                }));
+                return;
+            }
+        }
+
+        const dataToSubmit = {
+            id: formData.id,
+            meta: formData.meta_id,
+            colaborador: formData.colaborador_id,
+            data_inicial: formatDateForBackend(formData.data_inicial),
+            data_final: formatDateForBackend(formData.data_final),
+            valor_meta: (formData.valor_meta).toString(),
+            valor_realizado: (formData.valor_realizado).toString(),
+            desafio_percentual: formData.desafio_percentual,
+            super_meta_percentual: formData.super_meta_percentual
+        };
 
         try {
-            // Prepare data for submission
-            const dataToSubmit = {
-                id: formData.id,
-                meta: formData.meta_id,
-                colaborador: formData.colaborador_id,
-                data_inicial: formatDateForBackend(formData.data_inicial),
-                data_final: formatDateForBackend(formData.data_final),
-                valor_meta: (formData.valor_meta).toString(),
-                valor_realizado: (formData.valor_realizado).toString(),
-            };
             if (metaIndividualId) {
-                // Update existing meta individual
-                await instance.put('meta-individual/update/id', dataToSubmit);
-                toast.success('Meta individual atualizada com sucesso!');
+                await updateMetaIndividual(dataToSubmit);
             } else {
-                // Create new meta individual
-                await instance.post('meta-individual/create', dataToSubmit);
-                toast.success('Meta individual criada com sucesso!');
+                await createMetaIndividual(dataToSubmit);
             }
 
-            onSave();
+            // Simply call onSave without any assumptions about what it does
+            if (typeof onSave === 'function') {
+                onSave();
+            }
+
             onClose();
         } catch (error) {
             console.error('Failed to save meta individual:', error);
-            toast.error(error.response?.data?.message || 'Falha ao salvar meta individual', errorToastObject);
-        } finally {
-            setIsLoading(false);
+
+            // Check if the error message indicates a duplicate
+            if (error.response?.data?.message?.includes('already exists') ||
+                error.response?.data?.message?.includes('já existe')) {
+                toast.error('Este colaborador já possui esta meta atribuída', errorToastObject);
+                setErrors(prev => ({
+                    ...prev,
+                    colaborador_id: 'Este colaborador já possui esta meta atribuída'
+                }));
+            } else {
+                toast.error(error.response?.data?.message || 'Falha ao salvar meta individual', errorToastObject);
+            }
         }
     };
 
-    // Replace window.confirm with modal
+    // Handle close with toast confirmation if there are unsaved changes
     const handleClose = () => {
         if (hasDataChanged()) {
-            setIsConfirmModalOpen(true);
+            toast.info(
+                <div>
+                    <p>Há alterações não salvas. Deseja realmente sair?</p>
+                    <div className="flex justify-end gap-2 mt-2">
+                        <button
+                            className="btn btn-xs btn-outline"
+                            onClick={() => toast.dismiss()}
+                        >
+                            Cancelar
+                        </button>
+                        <button
+                            className="btn btn-xs btn-warning"
+                            onClick={() => {
+                                toast.dismiss();
+                                onClose();
+                            }}
+                        >
+                            Sair sem salvar
+                        </button>
+                    </div>
+                </div>,
+                {
+                    autoClose: false,
+                    closeButton: false,
+                    closeOnClick: false,
+                    draggable: false
+                }
+            );
         } else {
             onClose();
         }
     };
 
-    // Add functions to handle confirmation modal
-    const handleConfirmClose = () => {
-        setIsConfirmModalOpen(false);
-        onClose();
-    };
-
-    const handleCancelClose = () => {
-        setIsConfirmModalOpen(false);
-    };
-
     if (!isOpen) return null;
 
+    // Keep all the imports and component logic the same, only changing the JSX return part
+
+    // In the return statement, update the modal container and form elements:
     return (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-            <div className="bg-base-100 rounded-lg shadow-xl w-full max-w-3xl max-h-[90vh] overflow-y-auto">
-                <div className="p-6">
-                    <div className="flex justify-between items-center mb-6">
-                        <h3 className="text-xl font-bold">
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-2">
+            <div className="bg-base-100 rounded-lg shadow-xl w-full max-w-xs max-h-[90vh] overflow-y-auto">
+                <div className="p-3">
+                    <div className="flex justify-between items-center mb-3">
+                        <h3 className="text-base font-bold">
                             {metaIndividualId ? 'Editar Meta Individual' : 'Nova Meta Individual'}
                         </h3>
                         <button
                             onClick={handleClose}
-                            className="btn btn-sm btn-circle btn-ghost"
+                            className="btn btn-xs btn-circle btn-ghost"
                         >
                             <FaTimes />
                         </button>
@@ -485,134 +514,180 @@ export default function MetaIndividualModal({ isOpen, onClose, metaIndividualId,
                     {isLoading ? (
                         <Loading />
                     ) : (
-                        <form onSubmit={handleSubmit} className="space-y-4">
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                {/* Meta */}
-                                <div className="form-control">
-                                    <label className="label">
-                                        <span className="label-text">Meta*</span>
-                                    </label>
-                                    <select
-                                        name="meta_id"
-                                        value={formData.meta_id}
-                                        onChange={handleChange}
-                                        className={`select select-bordered w-full ${errors.meta_id ? 'select-error' : ''}`}
-                                    >
-                                        <option value="">Selecione uma meta</option>
-                                        {Array.isArray(activeMetas) && activeMetas.map(meta => (
-                                            <option key={meta.id} value={meta.id}>{meta.nome}</option>
-                                        ))}
-                                    </select>
-                                    {errors.meta_id && <span className="text-error text-sm mt-1">{errors.meta_id}</span>}
-                                </div>
+                        <form onSubmit={handleSubmit} className="space-y-2">
+                            {/* Meta */}
+                            <div className="form-control">
+                                <label className="label py-0">
+                                    <span className="label-text text-xs">Meta*</span>
+                                </label>
+                                <select
+                                    name="meta_id"
+                                    value={formData.meta_id}
+                                    onChange={handleChange}
+                                    className={`select select-bordered select-xs w-full ${errors.meta_id ? 'select-error' : ''}`}
+                                >
+                                    <option value="">Selecione uma meta</option>
+                                    {Array.isArray(activeMetas) && activeMetas.map(meta => (
+                                        <option key={meta.id} value={meta.id}>{meta.nome}</option>
+                                    ))}
+                                </select>
+                                {errors.meta_id && <span className="text-error text-xs mt-1">{errors.meta_id}</span>}
+                            </div>
 
-                                {/* Colaborador */}
-                                <div className="form-control">
-                                    <label className="label">
-                                        <span className="label-text">Colaborador*</span>
-                                    </label>
-                                    <select
-                                        name="colaborador_id"
-                                        value={formData.colaborador_id}
-                                        onChange={handleChange}
-                                        className={`select select-bordered w-full ${errors.colaborador_id ? 'select-error' : ''}`}
-                                        disabled={metaIndividualId} // Disable changing colaborador when editing
-                                    >
-                                        <option value="">Selecione um colaborador</option>
-                                        {Array.isArray(availableColaboradores) && availableColaboradores.map(colaborador => (
-                                            <option key={colaborador.id} value={colaborador.id}>
-                                                {colaborador.username || colaborador.email}
-                                            </option>
-                                        ))}
-                                    </select>
-                                    {errors.colaborador_id && <span className="text-error text-sm mt-1">{errors.colaborador_id}</span>}
-                                </div>
+                            {/* Colaborador */}
+                            <div className="form-control">
+                                <label className="label py-0">
+                                    <span className="label-text text-xs">Colaborador*</span>
+                                </label>
+                                <select
+                                    name="colaborador_id"
+                                    value={formData.colaborador_id}
+                                    onChange={handleChange}
+                                    className={`select select-bordered select-xs w-full ${errors.colaborador_id ? 'select-error' : ''}`}
+                                    disabled={metaIndividualId}
+                                >
+                                    <option value="">Selecione um colaborador</option>
+                                    {Array.isArray(availableColaboradores) && availableColaboradores.map(colaborador => (
+                                        <option key={colaborador.id} value={colaborador.id}>
+                                            {colaborador.username || colaborador.email}
+                                        </option>
+                                    ))}
+                                </select>
+                                {errors.colaborador_id && <span className="text-error text-xs mt-1">{errors.colaborador_id}</span>}
+                            </div>
 
+                            <div className="grid grid-cols-2 gap-2">
                                 {/* Valor Meta */}
                                 <div className="form-control">
-                                    <label className="label">
-                                        <span className="label-text">Valor da Meta*</span>
+                                    <label className="label py-0">
+                                        <span className="label-text text-xs">Valor Meta*</span>
                                     </label>
                                     <div className="relative">
-                                        <span className="absolute left-3 top-1/2 transform -translate-y-1/2">R$</span>
+                                        <span className="absolute left-2 top-1/2 transform -translate-y-1/2 text-xs">R$</span>
                                         <input
                                             type="text"
                                             name="valor_meta"
                                             value={displayValorMeta}
                                             onChange={handleChange}
                                             onBlur={() => handleCurrencyBlur('valor_meta')}
-                                            className={`input input-bordered w-full pl-8 ${errors.valor_meta ? 'input-error' : ''}`}
+                                            className={`input input-bordered input-xs w-full pl-6 ${errors.valor_meta ? 'input-error' : ''}`}
                                             placeholder="0,00"
                                         />
                                     </div>
-                                    {errors.valor_meta && <span className="text-error text-sm mt-1">{errors.valor_meta}</span>}
+                                    {errors.valor_meta && <span className="text-error text-xs mt-1">{errors.valor_meta}</span>}
                                 </div>
 
                                 {/* Valor Realizado */}
                                 <div className="form-control">
-                                    <label className="label">
-                                        <span className="label-text">Valor Realizado*</span>
+                                    <label className="label py-0">
+                                        <span className="label-text text-xs">Realizado*</span>
                                     </label>
                                     <div className="relative">
-                                        <span className="absolute left-3 top-1/2 transform -translate-y-1/2">R$</span>
+                                        <span className="absolute left-2 top-1/2 transform -translate-y-1/2 text-xs">R$</span>
                                         <input
                                             type="text"
                                             name="valor_realizado"
                                             value={displayValorRealizado}
                                             onChange={handleChange}
                                             onBlur={() => handleCurrencyBlur('valor_realizado')}
-                                            className={`input input-bordered w-full pl-8 ${errors.valor_realizado ? 'input-error' : ''}`}
+                                            className={`input input-bordered input-xs w-full pl-6 ${errors.valor_realizado ? 'input-error' : ''}`}
                                             placeholder="0,00"
                                         />
                                     </div>
-                                    {errors.valor_realizado && <span className="text-error text-sm mt-1">{errors.valor_realizado}</span>}
+                                    {errors.valor_realizado && <span className="text-error text-xs mt-1">{errors.valor_realizado}</span>}
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-2">
+                                {/* Desafio Percentual */}
+                                <div className="form-control">
+                                    <label className="label py-0">
+                                        <span className="label-text text-xs">% Desafio*</span>
+                                    </label>
+                                    <div className="relative">
+                                        <input
+                                            type="number"
+                                            name="desafio_percentual"
+                                            value={formData.desafio_percentual}
+                                            onChange={handleChange}
+                                            min="0"
+                                            max="100"
+                                            className={`input input-bordered input-xs w-full pr-6 ${errors.desafio_percentual ? 'input-error' : ''}`}
+                                            placeholder="30"
+                                        />
+                                        <span className="absolute right-2 top-1/2 transform -translate-y-1/2 text-xs">%</span>
+                                    </div>
+                                    {errors.desafio_percentual && <span className="text-error text-xs mt-1">{errors.desafio_percentual}</span>}
                                 </div>
 
+                                {/* Super Meta Percentual */}
+                                <div className="form-control">
+                                    <label className="label py-0">
+                                        <span className="label-text text-xs">% Super Meta*</span>
+                                    </label>
+                                    <div className="relative">
+                                        <input
+                                            type="number"
+                                            name="super_meta_percentual"
+                                            value={formData.super_meta_percentual}
+                                            onChange={handleChange}
+                                            min="0"
+                                            max="100"
+                                            className={`input input-bordered input-xs w-full pr-6 ${errors.super_meta_percentual ? 'input-error' : ''}`}
+                                            placeholder="50"
+                                        />
+                                        <span className="absolute right-2 top-1/2 transform -translate-y-1/2 text-xs">%</span>
+                                    </div>
+                                    {errors.super_meta_percentual && <span className="text-error text-xs mt-1">{errors.super_meta_percentual}</span>}
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-2">
                                 {/* Data Inicial */}
                                 <div className="form-control">
-                                    <label className="label">
-                                        <span className="label-text">Data Inicial*</span>
+                                    <label className="label py-0">
+                                        <span className="label-text text-xs">Data Inicial*</span>
                                     </label>
                                     <input
                                         type="date"
                                         name="data_inicial"
                                         value={formatDateForDateInput(formData.data_inicial)}
                                         onChange={handleChange}
-                                        className={`input input-bordered w-full ${errors.data_inicial ? 'input-error' : ''}`}
+                                        className={`input input-bordered input-xs w-full ${errors.data_inicial ? 'input-error' : ''}`}
                                     />
-                                    {errors.data_inicial && <span className="text-error text-sm mt-1">{errors.data_inicial}</span>}
+                                    {errors.data_inicial && <span className="text-error text-xs mt-1">{errors.data_inicial}</span>}
                                 </div>
 
                                 {/* Data Final */}
                                 <div className="form-control">
-                                    <label className="label">
-                                        <span className="label-text">Data Final*</span>
+                                    <label className="label py-0">
+                                        <span className="label-text text-xs">Data Final*</span>
                                     </label>
                                     <input
                                         type="date"
                                         name="data_final"
                                         value={formatDateForDateInput(formData.data_final)}
                                         onChange={handleChange}
-                                        className={`input input-bordered w-full ${errors.data_final ? 'input-error' : ''}`}
+                                        className={`input input-bordered input-xs w-full ${errors.data_final ? 'input-error' : ''}`}
                                     />
-                                    {errors.data_final && <span className="text-error text-sm mt-1">{errors.data_final}</span>}
+                                    {errors.data_final && <span className="text-error text-xs mt-1">{errors.data_final}</span>}
                                 </div>
                             </div>
 
-                            <div className="flex justify-end gap-2 mt-6">
+                            <div className="flex justify-end gap-2 mt-3">
                                 <button
                                     type="button"
                                     onClick={handleClose}
-                                    className="btn btn-outline"
+                                    className="btn btn-xs btn-outline"
                                 >
                                     Cancelar
                                 </button>
                                 <button
                                     type="submit"
-                                    className="btn btn-primary"
+                                    className="btn btn-xs btn-primary"
                                     disabled={isLoading}
                                 >
-                                    <FaSave className="mr-2" />
+                                    <FaSave className="mr-1" />
                                     {isLoading ? 'Salvando...' : 'Salvar'}
                                 </button>
                             </div>
@@ -620,19 +695,9 @@ export default function MetaIndividualModal({ isOpen, onClose, metaIndividualId,
                     )}
                 </div>
             </div>
-
-            <ConfirmationModal
-                isOpen={isConfirmModalOpen}
-                onClose={handleCancelClose}
-                onConfirm={handleConfirmClose}
-                title="Alterações não salvas"
-                message="Há alterações não salvas. Deseja realmente sair?"
-                cancelText="Cancelar"
-                confirmText="Sair sem salvar"
-                confirmButtonClass="btn-warning"
-            />
         </div>
     );
+
 }
 
 

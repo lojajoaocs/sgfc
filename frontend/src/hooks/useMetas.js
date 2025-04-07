@@ -8,9 +8,20 @@ import { instance } from '../services/axios';
 const fetchMetas = async () => {
   try {
     const response = await instance.get('meta/all');
+    console.log('Response data Metas:', response.data);
     return response.data;
   } catch (error) {
     console.error('Error fetching metas:', error);
+    throw error;
+  }
+};
+
+const fetchActiveMetasOnly = async () => {
+  try {
+    const response = await instance.get('meta/all/active');
+    return response.data;
+  } catch (error) {
+    console.error('Error fetching active metas:', error);
     throw error;
   }
 };
@@ -21,6 +32,19 @@ const fetchMetaById = async (id) => {
     return response.data;
   } catch (error) {
     console.error(`Error fetching meta with id ${id}:`, error);
+    throw error;
+  }
+};
+
+const fetchAvailableUsers = async ({ metaId, userId }) => {
+  try {
+    const response = await instance.post('meta/all-user-available/id', { 
+      meta_id: metaId,
+      user_id: userId 
+    });
+    return response.data;
+  } catch (error) {
+    console.error('Error fetching available users:', error);
     throw error;
   }
 };
@@ -88,6 +112,19 @@ export const useMetas = () => {
     }
   });
 
+  // Query to fetch only active metas
+  const useActiveMetas = () => {
+    return useQuery({
+      queryKey: ['metas', 'active'],
+      queryFn: fetchActiveMetasOnly,
+      staleTime: 5 * 60 * 1000,
+      onError: (error) => {
+        console.error('Failed to fetch active metas:', error);
+        toast.error('Falha ao carregar metas ativas', errorToastObject);
+      }
+    });
+  };
+
   // Custom hook for fetching a single meta
   const useMetaById = (id) => {
     return useQuery({
@@ -98,6 +135,20 @@ export const useMetas = () => {
       onError: (error) => {
         console.error(`Failed to fetch meta with id ${id}:`, error);
         toast.error('Falha ao carregar detalhes da meta', errorToastObject);
+      }
+    });
+  };
+
+  // Custom hook for fetching available users for a meta
+  const useAvailableUsers = (metaId, userId = null) => {
+    return useQuery({
+      queryKey: ['meta', 'availableUsers', metaId, userId],
+      queryFn: () => fetchAvailableUsers({ metaId, userId }),
+      enabled: !!metaId, // Only run if meta ID is provided
+      staleTime: 5 * 60 * 1000,
+      onError: (error) => {
+        console.error('Failed to fetch available users:', error);
+        toast.error('Falha ao carregar usuários disponíveis', errorToastObject);
       }
     });
   };
@@ -215,6 +266,8 @@ export const useMetas = () => {
     refetchMetas,
     getMetaById,
     useMetaById,
+    useActiveMetas,
+    useAvailableUsers,
     createMeta: createMutation.mutateAsync,
     updateMeta: updateMutation.mutateAsync,
     updateMetaStatus: statusMutation.mutateAsync,
@@ -225,9 +278,12 @@ export const useMetas = () => {
 // Export standalone service for components that don't use hooks
 export const metaService = {
   getAllMetas: fetchMetas,
+  getActiveMetas: fetchActiveMetasOnly,
   getMetaById: fetchMetaById,
+  getAvailableUsers: fetchAvailableUsers,
   createMeta,
   updateMeta,
   updateMetaStatus,
   deleteMeta
 };
+
