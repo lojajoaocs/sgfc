@@ -7,7 +7,7 @@ import { errorToastObject } from '../utils/toastObject';
 // API functions
 const fetchRegistrosCaixa = async () => {
   try {
-    const response = await instance.get('registro-caixa/all');
+    const response = await instance.post('registro-caixa/all');
     console.log('Registros de Caixa:', response.data);
     return response.data;
   } catch (error) {
@@ -22,6 +22,42 @@ const fetchRegistroCaixaById = async (id) => {
     return response.data;
   } catch (error) {
     console.error(`Error fetching registro caixa with id ${id}:`, error);
+    throw error;
+  }
+};
+
+// New function to fetch system records
+const fetchSystemRegistrosCaixa = async (filters = {}) => {
+  try {
+    const response = await instance.post('registro-caixa/system', filters);
+    console.log('System Registros de Caixa:', response.data);
+    return response.data;
+  } catch (error) {
+    console.error('Error fetching system registros caixa:', error);
+    throw error;
+  }
+};
+
+// New function to reconcile system and user records
+const reconcileRegistrosCaixa = async (params) => {
+  try {
+    const response = await instance.post('registro-caixa/reconcile', params);
+    console.log('Reconciliation result:', response.data);
+    return response.data;
+  } catch (error) {
+    console.error('Error reconciling registros caixa:', error);
+    throw error;
+  }
+};
+
+// New function to resolve discrepancies
+const resolveDiscrepancies = async (resolutions) => {
+  try {
+    const response = await instance.post('registro-caixa/resolve-discrepancies', { resolutions });
+    console.log('Resolution result:', response.data);
+    return response.data;
+  } catch (error) {
+    console.error('Error resolving discrepancies:', error);
     throw error;
   }
 };
@@ -88,6 +124,10 @@ const deleteManyRegistroCaixa = async (ids) => {
 
 export const useRegistroCaixa = () => {
   const [error, setError] = useState(null);
+  const [systemRegistros, setSystemRegistros] = useState([]);
+  const [isLoadingSystem, setIsLoadingSystem] = useState(false);
+  const [discrepancies, setDiscrepancies] = useState([]);
+  const [isReconciling, setIsReconciling] = useState(false);
   const queryClient = useQueryClient();
 
   // Query to fetch all registros caixa
@@ -105,6 +145,61 @@ export const useRegistroCaixa = () => {
       setError(`Erro ao buscar registros de caixa: ${error.response?.data?.error || error.message}`);
     }
   });
+
+  // Function to fetch system records
+  const getSystemRegistros = useCallback(async (filters = {}) => {
+    setIsLoadingSystem(true);
+    try {
+      const data = await fetchSystemRegistrosCaixa({
+        ...filters,
+        sistema: true // Always ensure sistema=true for this endpoint
+      });
+      setSystemRegistros(data);
+      return data;
+    } catch (error) {
+      console.error('Error fetching system registros:', error);
+      toast.error('Falha ao carregar registros de sistema', errorToastObject);
+      setError(`Erro ao buscar registros de sistema: ${error.response?.data?.error || error.message}`);
+      throw error;
+    } finally {
+      setIsLoadingSystem(false);
+    }
+  }, []);
+
+  // Function to reconcile system and user records
+  const reconcileRecords = useCallback(async (params) => {
+    setIsReconciling(true);
+    try {
+      const data = await reconcileRegistrosCaixa(params);
+      setDiscrepancies(data.discrepancies);
+      return data;
+    } catch (error) {
+      console.error('Error during reconciliation:', error);
+      toast.error('Falha ao reconciliar registros', errorToastObject);
+      setError(`Erro na reconciliação: ${error.response?.data?.error || error.message}`);
+      throw error;
+    } finally {
+      setIsReconciling(false);
+    }
+  }, []);
+
+  // Function to resolve discrepancies
+  const resolveRecordDiscrepancies = useCallback(async (resolutions) => {
+    setIsReconciling(true);
+    try {
+      const result = await resolveDiscrepancies(resolutions);
+      queryClient.invalidateQueries({ queryKey: ['registrosCaixa'] });
+      toast.success(`Reconciliação concluída: ${result.created} criados, ${result.updated} atualizados`);
+      return result;
+    } catch (error) {
+      console.error('Error resolving discrepancies:', error);
+      toast.error('Falha ao resolver discrepâncias', errorToastObject);
+      setError(`Erro ao resolver discrepâncias: ${error.response?.data?.error || error.message}`);
+      throw error;
+    } finally {
+      setIsReconciling(false);
+    }
+  }, [queryClient]);
 
   // Custom hook for fetching a single registro caixa
   const useRegistroCaixaById = (id) => {
@@ -264,9 +359,13 @@ export const useRegistroCaixa = () => {
   return {
     // Data
     registrosCaixa,
+    systemRegistros,
+    discrepancies,
 
     // Status
     isLoading,
+    isLoadingSystem,
+    isReconciling,
     error,
     clearError,
     isCreating: createMutation.isPending,
@@ -278,6 +377,9 @@ export const useRegistroCaixa = () => {
 
     // Actions
     refetchRegistrosCaixa,
+    getSystemRegistros,
+    reconcileRecords,
+    resolveRecordDiscrepancies,
     useRegistroCaixaById, // Custom hook for fetching a specific registro
     createRegistroCaixa: createMutation.mutateAsync,
     createManyRegistrosCaixa: createManyMutation.mutateAsync,
@@ -296,6 +398,9 @@ export const useRegistroCaixa = () => {
 // Export standalone service for components that don't use hooks
 export const registroCaixaService = {
   getAllRegistrosCaixa: fetchRegistrosCaixa,
+  getSystemRegistrosCaixa: fetchSystemRegistrosCaixa,
+  reconcileRegistrosCaixa,
+  resolveDiscrepancies,
   getRegistroCaixaById: fetchRegistroCaixaById,
   createRegistroCaixa,
   createManyRegistrosCaixa,
@@ -304,3 +409,4 @@ export const registroCaixaService = {
   deleteRegistroCaixa,
   deleteManyRegistroCaixa
 };
+

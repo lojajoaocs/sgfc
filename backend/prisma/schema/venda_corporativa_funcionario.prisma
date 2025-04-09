@@ -1,0 +1,9 @@
+model VendaCorporativaFuncionario {
+    id                   String            @id @default(uuid())
+    user                 User              @relation(fields: [user_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    user_id              String            @unique
+    vendaCorporativa     Venda_Corporativa @relation(fields: [venda_corporativa_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    venda_corporativa_id String            @unique
+    funcao               Funcao            @relation(fields: [funcao_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    funcao_id            String            @unique
+}

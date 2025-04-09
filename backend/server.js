@@ -24,12 +24,12 @@ import metaRoute from "./routes/meta.routes.js";
 import metaIndividualRoute from "./routes/metaIndividual.routes.js";
 import lojaRoute from "./routes/loja.routes.js";
 import pontoExtraRoute from "./routes/pontoExtra.routes.js";
-import vendaDiretaRoute from "./routes/vendaDireta.routes.js";
+import vendaCorporativaRoute from "./routes/vendaCorporativa.routes.js";
 import campanhaRoute from "./routes/campanha.routes.js";
 import registroCaixaRoute from "./routes/registroCaixa.routes.js";
 import registroDespesaRoute from "./routes/registroDespesa.routes.js";
 import lojaCampanhaRoute from "./routes/lojaCampanha.routes.js";
-import vendaDiretaFuncionarioRoute from "./routes/vendaDiretaFuncionario.routes.js";
+import vendaCorporativaFuncionarioRoute from "./routes/vendaCorporativaFuncionario.routes.js";
 import pontoExtraFuncionarioRoute from "./routes/pontoExtraFunctionario.routes.js";
 import lojaFuncionarioRoute from "./routes/lojaFuncionario.routes.js";
 
@@ -95,14 +95,14 @@ app.use('/api/tipo-pagamento', tipoPagamentoRoute);
 app.use('/api/meta-individual', metaIndividualRoute);
 app.use('/api/meta', metaRoute);
 app.use('/api/loja', lojaRoute);
-app.use('/api/venda-direta', vendaDiretaRoute);
+app.use('/api/venda-direta', vendaCorporativaRoute);
 app.use('/api/ponto-extra', pontoExtraRoute);
 app.use('/api/campanha', campanhaRoute);
 app.use('/api/registro-caixa', registroCaixaRoute);
 app.use('/api/registro-despesa', registroDespesaRoute);
 app.use('/api/loja-campanha', lojaCampanhaRoute);
 app.use('/api/ponto-extra-funcionario', pontoExtraFuncionarioRoute);
-app.use('/api/venda-direta-funcionario', vendaDiretaFuncionarioRoute);
+app.use('/api/venda-corporativa-funcionario', vendaCorporativaFuncionarioRoute);
 app.use('/api/loja-funcionario', lojaFuncionarioRoute);
 
 app.listen(PORT, () => {

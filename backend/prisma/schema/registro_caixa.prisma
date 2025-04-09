@@ -3,6 +3,7 @@ model Registro_Caixa {
     valor      Int      @default(0)
     data       DateTime @default(now())
     descricao  String?
+    sistema    Boolean? @default(false)
     created_at DateTime @default(now())
     updated_at DateTime @updatedAt
 

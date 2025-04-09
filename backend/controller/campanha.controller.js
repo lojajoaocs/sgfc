@@ -30,8 +30,8 @@ export const createCampanha = async (req, res, next) => {
 
     let { data_inicial, data_final } = req.body;
 
-    const di = new Date(data_inicial);
-    const df = new Date(data_final);
+    const di = new Date(`${data_inicial}T00:00:00-03:00`);
+    const df = new Date(`${data_final}T00:00:00-03:00`);
 
     try {
 

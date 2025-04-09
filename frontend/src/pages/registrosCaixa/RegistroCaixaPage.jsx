@@ -742,6 +742,8 @@ export default function RegistroCaixaPage() {
                     categoriasPagamento={categoriasPagamento} // Add this line
                     lojas={lojas}
                     userId={user?.id}
+                    isSistema={false} // Default to false for new records
+                    allowEditSistema={checkPermission(['EDIT_SISTEMA_CAIXA', 'ADMIN'])}
                 />
             )}
 

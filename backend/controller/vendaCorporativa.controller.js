@@ -1,15 +1,15 @@
 import prisma from "../db/db.js";
 
-export const getVendaDireta = async (req, res, next) => {
+export const getVendaCorporativa = async (req, res, next) => {
      const { id } = req.body;
         try {
-            const vendaDireta = await prisma.venda_Direta.findUnique({
+            const vendaCorporativa = await prisma.venda_Corporativa.findUnique({
                 where: {
                     id: id,
                 },
                 relationLoadStrategy: "join",
                 include: {
-                    vendasDiretasColaboradores:{
+                    vendasCorporativasColaboradores:{
                         include: {
                             user: {
                                 omit: {
@@ -22,21 +22,21 @@ export const getVendaDireta = async (req, res, next) => {
                     loja: true,
                 }
             });
-            if (!vendaDireta) {
+            if (!vendaCorporativa) {
                 return res.status(404).json({ error: "Ponto Extra not found" });
             } 
-            res.status(200).json(vendaDireta);
+            res.status(200).json(vendaCorporativa);
         } catch (error) {
             next(error);
         
         }
 };
 
-export const createVendaDireta = async (req, res, next) => {
+export const createVendaCorporativa = async (req, res, next) => {
    try {
        const {nome, loja} = req.body;
   
-       const newRegister = await prisma.venda_Direta.create({
+       const newRegister = await prisma.venda_Corporativa.create({
           data: {
               nome: nome,
               loja: {connect: {id: loja}},
@@ -51,11 +51,11 @@ export const createVendaDireta = async (req, res, next) => {
      }
 }
 
-export const deleteVendaDireta = async (req, res, next) => {
+export const deleteVendaCorporativa = async (req, res, next) => {
       try {
            const {id} = req.body;
           
-           await prisma.venda_Direta.delete({
+           await prisma.venda_Corporativa.delete({
                where: {
                    id: id,
                },
@@ -70,38 +70,38 @@ export const deleteVendaDireta = async (req, res, next) => {
        }
 };
 
-export const updateVendaDireta = async (req, res, next) => {
+export const updateVendaCorporativa = async (req, res, next) => {
     const { nome, ativo, loja} = req.body;
       const {id} = req.body;
-      let vendaDiretaUpdate ={}
+      let vendaCorporativaUpdate ={}
   
       if(loja){
-          vendaDiretaUpdate.connect = {id: loja}
+          vendaCorporativaUpdate.connect = {id: loja}
       }
   
       try {
-          let vendaDireta = await prisma.venda_Direta.findUnique({
+          let vendaCorporativa = await prisma.venda_Corporativa.findUnique({
               where: {
                   id: id,
               },
           });
           
-          if (!vendaDireta) {
+          if (!vendaCorporativa) {
               return res.status(404).json({ error: "Ponto Extra not found" });
           }
   
-          vendaDireta = await prisma.venda_Direta.update({
+          vendaCorporativa = await prisma.venda_Corporativa.update({
               where: {
                   id: id,
               },
               data: {
-                  nome: nome || vendaDireta.nome,
-                  ativo: ativo === undefined ? vendaDireta.ativo : ativo,
-                  loja: vendaDiretaUpdate,
+                  nome: nome || vendaCorporativa.nome,
+                  ativo: ativo === undefined ? vendaCorporativa.ativo : ativo,
+                  loja: vendaCorporativaUpdate,
               }
           })
   
-          return res.status(200).json(vendaDireta);
+          return res.status(200).json(vendaCorporativa);
         
       } catch (error) {
           next(error);
@@ -110,15 +110,15 @@ export const updateVendaDireta = async (req, res, next) => {
 
 };
 
-export const getAllVendaDireta = async (req, res, next) => {
+export const getAllVendaCorporativa = async (req, res, next) => {
     try {
-           const vendaDireta = await prisma.venda_Direta.findMany({
+           const vendaCorporativa = await prisma.venda_Corporativa.findMany({
                orderBy: {
                    nome: 'asc',
                },
                relationLoadStrategy: "join",
                include: {
-                vendasDiretasColaboradores:{
+                vendasCorporativasColaboradores:{
                        include: {
                            user: {
                                omit: {
@@ -131,10 +131,10 @@ export const getAllVendaDireta = async (req, res, next) => {
                    loja: true,
                }
            });
-           if(vendaDireta.length === 0){
+           if(vendaCorporativa.length === 0){
                return res.status(200).json(['Nenhum ponto extra']);
            }
-           res.status(200).json(vendaDireta);
+           res.status(200).json(vendaCorporativa);
            
        } catch (error) {
            next(error);

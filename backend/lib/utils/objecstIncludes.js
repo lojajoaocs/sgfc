@@ -6,9 +6,9 @@ export const objectIncludesUser = {
     capacidades: true,
     registrosCaixas: true,
     registrosDespesas: true,
-    vendasDiretasColaboradores: {
+    vendasCorporativasColaboradores: {
         include: {
-            vendaDireta: true,
+            vendaCorporativa: true,
             funcao: true,
         }
     },
@@ -38,9 +38,9 @@ export const objectIncludesFuncao = {
             funcao: true,
         },
     },
-    vendasDiretasColaboradores: {
+    vendasCorporativasColaboradores: {
         include: {
-            vendaDireta: true,
+            vendaCorporativa: true,
             user: {
                 omit: {
                     password: true,
@@ -75,9 +75,9 @@ export const objectIncludesLojaFull = {
             funcao: true,
         },
     },
-    vendasDiretas: {
+    vendasCorporativas: {
         include: {
-            vendasDiretasColaboradores: {
+            vendasCorporativasColaboradores: {
                 include: {
                     user: {
                         omit: {
@@ -153,9 +153,9 @@ export const objectIncludesLoja = {
             funcao: true,
         },
     },
-    vendasDiretas: {
+    vendasCorporativas: {
         include: {
-            vendasDiretasColaboradores: {
+            vendasCorporativasColaboradores: {
                 include: {
                     user: {
                         omit: {

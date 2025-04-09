@@ -34,7 +34,7 @@ export default function useUsuarios(options = {}) {
     userRelations: {
       lojas: {},
       pontosExtras: {},
-      vendasDiretas: {}
+      vendasCorporativas: {}
     },
     admin: { timestamp: 0, isAdmin: false },
     tableData: { timestamp: 0, data: [] },
@@ -54,7 +54,7 @@ export default function useUsuarios(options = {}) {
       userRelations: {
         lojas: {},
         pontosExtras: {},
-        vendasDiretas: {}
+        vendasCorporativas: {},
       },
       admin: { timestamp: 0, isAdmin: false },
       tableData: { timestamp: 0, data: [] },
@@ -75,8 +75,8 @@ export default function useUsuarios(options = {}) {
     if (cacheRef.current.userRelations.pontosExtras[userId]) {
       delete cacheRef.current.userRelations.pontosExtras[userId];
     }
-    if (cacheRef.current.userRelations.vendasDiretas[userId]) {
-      delete cacheRef.current.userRelations.vendasDiretas[userId];
+    if (cacheRef.current.userRelations.vendasCorporativas[userId]) {
+      delete cacheRef.current.userRelations.vendasCorporativas[userId];
     }
   }, []);
 

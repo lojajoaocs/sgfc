@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { toast } from 'react-toastify';
-import { FaTimes, FaSave, FaPlus, FaTrash, FaCalculator, FaEdit, FaMoneyBill, FaCreditCard, FaWallet, FaCheck } from 'react-icons/fa';
+import { FaTimes, FaSave, FaPlus, FaTrash, FaCalculator, FaEdit, FaMoneyBill, FaCreditCard, FaWallet, FaCheck, FaRobot } from 'react-icons/fa';
 import ConfirmationModal from './ConfirmationModal';
 import Loading from '../Loading';
 import { formatCurrencyInput, formatDateForBackend, formatDateForDisplay, formatDateForDateInput, formatCurrency } from '../../utils/formattDateCurrency';
@@ -18,7 +18,9 @@ export default function RegistroCaixaModal({
     tiposPagamento,
     categoriasPagamento,
     lojas,
-    userId
+    userId,
+    isSistema = false, // New prop to indicate if this is a system record
+    allowEditSistema = false // New prop to control if system records can be edited
 }) {
     // Get functions from the hook
     const {
@@ -28,7 +30,6 @@ export default function RegistroCaixaModal({
         updateManyRegistrosCaixa,
     } = useRegistroCaixa();
 
-    //const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     const [errors, setErrors] = useState({});
     const [originalData, setOriginalData] = useState(null);
@@ -40,7 +41,8 @@ export default function RegistroCaixaModal({
         data: formatDateForDisplay(new Date()),
         loja_id: '',
         descricao: '',
-        userId: userId || ''
+        userId: userId || '',
+        sistema: isSistema // Add sistema flag to base form data
     });
 
     // Payment entry for single record mode
@@ -50,11 +52,6 @@ export default function RegistroCaixaModal({
         valor: 0,
         displayValue: ''
     });
-
-    /* // Calculate total value
-    const totalValue = useMemo(() => {
-        return parseFloat(paymentForm.valor) || 0;
-    }, [paymentForm.valor]); */
 
     // Calculate total from all registros in batch mode
     const totalBatch = useMemo(() => {
@@ -103,6 +100,7 @@ export default function RegistroCaixaModal({
                         ...registro,
                         data: formattedDate,
                         displayValue: displayValue,
+                        sistema: registro.sistema || isSistema, // Preserve or set sistema flag
                         // Also ensure we have the tipo and categoria objects for display
                         tipoPagamento: tiposPagamento?.find(t => t.id === registro.tipo_pagamento_id),
                         categoriaPagamento: categoriasPagamento?.find(c => c.id === registro.categoria_pagamento_id)
@@ -117,7 +115,8 @@ export default function RegistroCaixaModal({
                         data: formatDateForDisplay(new Date()),
                         loja_id: firstItem.loja_id || '',
                         descricao: '',
-                        userId: userId || firstItem.userId || firstItem.user_id || ''
+                        userId: userId || firstItem.userId || firstItem.user_id || '',
+                        sistema: isSistema // Set sistema flag
                     });
                 } else {
                     setBaseFormData({
@@ -125,7 +124,8 @@ export default function RegistroCaixaModal({
                         data: formatDateForDisplay(new Date()),
                         loja_id: '',
                         descricao: '',
-                        userId: userId || ''
+                        userId: userId || '',
+                        sistema: isSistema // Set sistema flag
                     });
                 }
 
@@ -156,7 +156,8 @@ export default function RegistroCaixaModal({
                     data: formattedData.data,
                     loja_id: formattedData.loja_id || '',
                     descricao: formattedData.descricao || '',
-                    userId: userId || formattedData.user_id || ''
+                    userId: userId || formattedData.user_id || '',
+                    sistema: formattedData.sistema || isSistema // Preserve or set sistema flag
                 });
 
                 setOriginalData(formattedData);
@@ -186,7 +187,8 @@ export default function RegistroCaixaModal({
                     data: formatDateForDisplay(new Date()),
                     loja_id: '',
                     descricao: '',
-                    userId: userId || ''
+                    userId: userId || '',
+                    sistema: isSistema // Set sistema flag
                 });
 
                 setOriginalData(null);
@@ -208,7 +210,7 @@ export default function RegistroCaixaModal({
             // Reset errors
             setErrors({});
         }
-    }, [isOpen, registroCaixa, initialMultipleEntries, initialRegistros, userId, tiposPagamento, categoriasPagamento]);
+    }, [isOpen, registroCaixa, initialMultipleEntries, initialRegistros, userId, tiposPagamento, categoriasPagamento, isSistema]);
 
     const hasUnsavedChanges = () => {
         // For multiple entries mode
@@ -217,12 +219,12 @@ export default function RegistroCaixaModal({
             if (initialRegistros.length === 0) {
                 return true;
             }
-    
+
             // If the count is different, there are changes
             if (registros.length !== initialRegistros.length) {
                 return true;
             }
-    
+
             try {
                 // Create a deep copy of both arrays for comparison
                 // and normalize the data formats to ensure consistent comparison
@@ -231,7 +233,7 @@ export default function RegistroCaixaModal({
                     const valor = typeof record.valor === 'string'
                         ? parseFloat(record.valor.replace(/\./g, '').replace(',', '.'))
                         : parseFloat(record.valor) || 0;
-                    
+
                     // Handle date more safely
                     let dateStr = '';
                     try {
@@ -239,7 +241,7 @@ export default function RegistroCaixaModal({
                             // If it's already a date string in YYYY-MM-DD format
                             if (typeof record.data === 'string' && /^\d{4}-\d{2}-\d{2}/.test(record.data)) {
                                 dateStr = record.data.split('T')[0];
-                            } 
+                            }
                             // If it's in DD-MM-YYYY format
                             else if (typeof record.data === 'string' && /^\d{2}-\d{2}-\d{4}/.test(record.data)) {
                                 const [day, month, year] = record.data.split('-');
@@ -253,7 +255,7 @@ export default function RegistroCaixaModal({
                     } catch (e) {
                         console.error("Error parsing date:", e, record.data);
                     }
-    
+
                     return {
                         id: record.id || '',
                         descricao: record.descricao || '',
@@ -261,16 +263,17 @@ export default function RegistroCaixaModal({
                         data: dateStr,
                         tipo_pagamento_id: record.tipo_pagamento_id || record.tipoPagamento?.id || '',
                         categoria_pagamento_id: record.categoria_pagamento_id || record.categoriaPagamento?.id || '',
-                        loja_id: record.loja_id || record.loja?.id || ''
+                        loja_id: record.loja_id || record.loja?.id || '',
+                        sistema: record.sistema || false
                     };
                 });
-    
+
                 const normalizedCurrent = registros.map(record => {
                     // Same safe extraction for current records
                     const valor = typeof record.valor === 'string'
                         ? parseFloat(record.valor.replace(/\./g, '').replace(',', '.'))
                         : parseFloat(record.valor) || 0;
-                    
+
                     // Handle date more safely
                     let dateStr = '';
                     try {
@@ -278,7 +281,7 @@ export default function RegistroCaixaModal({
                             // If it's already a date string in YYYY-MM-DD format
                             if (typeof record.data === 'string' && /^\d{4}-\d{2}-\d{2}/.test(record.data)) {
                                 dateStr = record.data.split('T')[0];
-                            } 
+                            }
                             // If it's in DD-MM-YYYY format
                             else if (typeof record.data === 'string' && /^\d{2}-\d{2}-\d{4}/.test(record.data)) {
                                 const [day, month, year] = record.data.split('-');
@@ -292,7 +295,7 @@ export default function RegistroCaixaModal({
                     } catch (e) {
                         console.error("Error parsing date:", e, record.data);
                     }
-    
+
                     return {
                         id: record.id || '',
                         descricao: record.descricao || '',
@@ -300,21 +303,22 @@ export default function RegistroCaixaModal({
                         data: dateStr,
                         tipo_pagamento_id: record.tipo_pagamento_id || record.tipoPagamento?.id || '',
                         categoria_pagamento_id: record.categoria_pagamento_id || record.categoriaPagamento?.id || '',
-                        loja_id: record.loja_id || record.loja?.id || ''
+                        loja_id: record.loja_id || record.loja?.id || '',
+                        sistema: record.sistema || false
                     };
                 });
-    
+
                 console.log("Normalized original:", normalizedOriginal);
                 console.log("Normalized current:", normalizedCurrent);
-    
+
                 // For simplicity, let's just compare the stringified versions
                 // This is a simpler approach that might work better
                 const originalJson = JSON.stringify(normalizedOriginal.sort((a, b) => (a.id || '').localeCompare(b.id || '')));
                 const currentJson = JSON.stringify(normalizedCurrent.sort((a, b) => (a.id || '').localeCompare(b.id || '')));
-                
+
                 const hasChanges = originalJson !== currentJson;
                 console.log("Has changes:", hasChanges);
-                
+
                 return hasChanges;
             } catch (error) {
                 console.error("Error in hasUnsavedChanges comparison:", error);
@@ -322,7 +326,7 @@ export default function RegistroCaixaModal({
                 return true;
             }
         }
-    
+
         // For single entry mode
         if (originalData) {
             // For single record mode, we need to combine baseFormData and paymentForm
@@ -330,17 +334,17 @@ export default function RegistroCaixaModal({
                 ...baseFormData,
                 ...paymentForm
             };
-    
+
             const hasChanges = haveCaixaRecordsChanged(combinedRecord, originalData);
             return hasChanges;
         }
-    
+
         // For new entries, check if user has entered anything
         const hasEnteredData = baseFormData.descricao !== '' ||
             paymentForm.valor !== 0 ||
             paymentForm.tipo_pagamento_id !== '' ||
             paymentForm.categoria_pagamento_id !== '';
-        
+
         return hasEnteredData;
     };
 
@@ -461,9 +465,25 @@ export default function RegistroCaixaModal({
         return Object.keys(newErrors).length === 0;
     };
 
+    // Check if editing is allowed based on sistema status
+    const isEditingAllowed = () => {
+        // If it's a system record, only allow editing if allowEditSistema is true
+        if (baseFormData.sistema || isSistema) {
+            return allowEditSistema;
+        }
+        // For regular records, always allow editing
+        return true;
+    };
+
     // Add current form to batch registros
     const addToBatch = () => {
         if (!validateForm()) {
+            return;
+        }
+
+        // Check if editing is allowed for system records
+        if (!isEditingAllowed()) {
+            toast.warning('Registros do sistema não podem ser editados sem permissão especial.');
             return;
         }
 
@@ -496,13 +516,20 @@ export default function RegistroCaixaModal({
     const handleEditBatchItem = (index) => {
         const registro = registros[index];
 
+        // Check if editing is allowed for system records
+        if (registro.sistema && !allowEditSistema) {
+            toast.warning('Registros do sistema não podem ser editados sem permissão especial.');
+            return;
+        }
+
         // Set the base form data
         setBaseFormData({
             id: registro.id || '',
             data: registro.data,
             loja_id: registro.loja_id,
             descricao: registro.descricao || '',
-            userId: userId || registro.userId || registro.user_id || ''
+            userId: userId || registro.userId || registro.user_id || '',
+            sistema: registro.sistema || isSistema
         });
 
         // Set the payment form
@@ -529,25 +556,26 @@ export default function RegistroCaixaModal({
 
     // Remove a registro from the batch
     const removeFromBatch = (index) => {
+        const registro = registros[index];
+
+        // Check if editing is allowed for system records
+        if (registro.sistema && !allowEditSistema) {
+            toast.warning('Registros do sistema não podem ser removidos sem permissão especial.');
+            return;
+        }
+
         setRegistros(prev => prev.filter((_, i) => i !== index));
     };
 
-    /* const hasDataChanged = useCallback(() => {
-        if (!originalData) return true;
-
-        // For single record mode, we need to combine baseFormData and paymentForm
-        const combinedRecord = {
-            ...baseFormData,
-            ...paymentForm
-        };
-
-        return haveCaixaRecordsChanged(combinedRecord, originalData);
-    }, [baseFormData, paymentForm, originalData]); */
-
-    // Then update the handleSubmit function:
-
+    // Handle submit for both single and batch operations
     const handleSubmit = async (e) => {
         e.preventDefault();
+
+        // Check if editing is allowed for system records
+        if (!isEditingAllowed()) {
+            toast.warning('Registros do sistema não podem ser editados sem permissão especial.');
+            return;
+        }
 
         // If multiple entries mode is on and we have registros, submit those
         if (multipleEntries && registros.length > 0) {
@@ -562,7 +590,8 @@ export default function RegistroCaixaModal({
                     userId: userId || registro.userId || registro.user_id,
                     valor: registro.valor,
                     tipo_pagamento_id: registro.tipo_pagamento_id,
-                    categoria_pagamento_id: registro.categoria_pagamento_id
+                    categoria_pagamento_id: registro.categoria_pagamento_id,
+                    sistema: registro.sistema || isSistema // Include sistema flag
                 }));
 
                 // Find original records to compare with current registros
@@ -658,7 +687,8 @@ export default function RegistroCaixaModal({
                 // Add payment data directly to the main object
                 valor: paymentForm.valor,
                 tipo_pagamento_id: paymentForm.tipo_pagamento_id,
-                categoria_pagamento_id: paymentForm.categoria_pagamento_id
+                categoria_pagamento_id: paymentForm.categoria_pagamento_id,
+                sistema: baseFormData.sistema || isSistema // Include sistema flag
             };
 
             if (registroCaixa) {
@@ -688,7 +718,7 @@ export default function RegistroCaixaModal({
             onClose();
             return;
         }
-    
+
         // Show confirmation toast with buttons
         toast.info(
             <div>
@@ -721,7 +751,7 @@ export default function RegistroCaixaModal({
             }
         );
     };
-    
+
     const handleBackdropClick = (e) => {
         // Only process if clicked directly on the backdrop
         if (e.target === e.currentTarget) {
@@ -730,7 +760,7 @@ export default function RegistroCaixaModal({
         }
     };
 
-    
+
     // Filter categorias based on selected tipo
     const filteredCategorias = useMemo(() => {
         if (!paymentForm.tipo_pagamento_id || !categoriasPagamento) return [];
@@ -747,10 +777,16 @@ export default function RegistroCaixaModal({
             <div className="modal-box max-w-3xl p-3 border-1 border-white">
                 {/* Header */}
                 <div className="flex justify-between items-center mb-2">
-                    <h3 className="text-base font-medium">
+                    <h3 className="text-base font-medium flex items-center gap-2">
+                        {baseFormData.sistema || isSistema ? (
+                            <FaRobot className="text-info" title="Registro do Sistema" />
+                        ) : null}
                         {registroCaixa ? 'Editar Registro de Caixa' :
                             initialMultipleEntries && initialRegistros.length > 0 ? 'Editar Registros em Lote' :
                                 'Novo Registro de Caixa'}
+                        {baseFormData.sistema || isSistema ? (
+                            <span className="badge badge-sm badge-info">Sistema</span>
+                        ) : null}
                     </h3>
                     <button
                         onClick={handleCloseModal}
@@ -764,6 +800,18 @@ export default function RegistroCaixaModal({
                     <Loading />
                 ) : (
                     <>
+                        {/* System record warning */}
+                        {(baseFormData.sistema || isSistema) && !allowEditSistema && (
+                        <div className="alert alert-warning mb-3 py-2">
+                            <div className="flex items-center gap-2">
+                                <FaRobot size={16} />
+                                <span className="text-xs">
+                                    Este é um registro gerado pelo sistema. Você está no modo de visualização.
+                                </span>
+                            </div>
+                        </div>
+)}
+
                         {/* Multiple entries toggle - only for new registros */}
                         {!registroCaixa && !initialRegistros.length && (
                             <div className="form-control mb-2">
@@ -773,6 +821,7 @@ export default function RegistroCaixaModal({
                                         checked={multipleEntries}
                                         onChange={() => setMultipleEntries(!multipleEntries)}
                                         className="checkbox checkbox-primary checkbox-xs"
+                                        disabled={!isEditingAllowed()}
                                     />
                                     <span className="label-text text-xs">Adicionar múltiplos registros</span>
                                 </label>
@@ -780,6 +829,7 @@ export default function RegistroCaixaModal({
                         )}
 
                         {/* List of registros when in multiple mode */}
+
                         {multipleEntries && registros.length > 0 && (
                             <div className="mb-2">
                                 <h4 className="text-xs font-medium mb-1">Registros a serem salvos ({registros.length})</h4>
@@ -791,6 +841,7 @@ export default function RegistroCaixaModal({
                                                 <th className="text-xs">Valor</th>
                                                 <th className="text-xs">Tipo</th>
                                                 <th className="text-xs">Data</th>
+                                                <th className="text-xs">Sistema</th>
                                                 <th className="text-xs">Ações</th>
                                             </tr>
                                         </thead>
@@ -798,11 +849,15 @@ export default function RegistroCaixaModal({
                                             {registros.map((registro, index) => (
                                                 <tr
                                                     key={index}
-                                                    className="text-xs hover:bg-base-200 cursor-pointer transition-colors duration-150"
+                                                    className={`text-xs hover:bg-base-200 cursor-pointer transition-colors duration-150 ${registro.sistema ? 'bg-base-200' : ''
+                                                        }`}
                                                     onDoubleClick={() => handleEditBatchItem(index)}
                                                     title="Duplo clique para editar"
                                                 >
-                                                    <td>{registro.descricao || '-'}</td>
+                                                    <td className="flex items-center gap-1">
+                                                        {registro.sistema && <FaRobot size={10} className="text-info" title="Registro do Sistema" />}
+                                                        {registro.descricao || '-'}
+                                                    </td>
                                                     <td>R$ {registro.displayValue}</td>
                                                     <td className="flex items-center gap-1">
                                                         {registro.tipoPagamento && (
@@ -813,6 +868,16 @@ export default function RegistroCaixaModal({
                                                         )}
                                                     </td>
                                                     <td>{formatDateForDisplay(registro.data)}</td>
+                                                    <td className="text-xs">
+                                                        {registro.sistema ? (
+                                                            <span className="flex items-center gap-1 text-info">
+                                                                <FaRobot size={10} />
+                                                                <span>Sim</span>
+                                                            </span>
+                                                        ) : (
+                                                            <span>Não</span>
+                                                        )}
+                                                    </td>
                                                     <td>
                                                         <div className="flex gap-1">
                                                             <button
@@ -820,6 +885,7 @@ export default function RegistroCaixaModal({
                                                                 onClick={() => handleEditBatchItem(index)}
                                                                 className="btn btn-xs btn-ghost p-1 h-6 min-h-0"
                                                                 title="Editar"
+                                                                disabled={registro.sistema && !allowEditSistema}
                                                             >
                                                                 <FaEdit size={10} />
                                                             </button>
@@ -828,6 +894,7 @@ export default function RegistroCaixaModal({
                                                                 onClick={() => removeFromBatch(index)}
                                                                 className="btn btn-xs btn-error btn-outline p-1 h-6 min-h-0"
                                                                 title="Remover"
+                                                                disabled={registro.sistema && !allowEditSistema}
                                                             >
                                                                 <FaTrash size={10} />
                                                             </button>
@@ -873,6 +940,7 @@ export default function RegistroCaixaModal({
                                         value={baseFormData.loja_id}
                                         onChange={handleChange}
                                         className={`select select-bordered select-sm w-full ${errors.loja_id ? 'select-error' : ''}`}
+                                        disabled={!isEditingAllowed()}
                                     >
                                         <option value="">Selecione</option>
                                         {Array.isArray(lojas) && lojas.map(loja => (
@@ -893,6 +961,7 @@ export default function RegistroCaixaModal({
                                         value={formatDateForDateInput(baseFormData.data)}
                                         onChange={handleChange}
                                         className={`input input-bordered input-sm w-full ${errors.data ? 'input-error' : ''}`}
+                                        disabled={!isEditingAllowed()}
                                     />
                                     {errors.data && <span className="text-error text-xs mt-0.5">{errors.data}</span>}
                                 </div>
@@ -909,12 +978,38 @@ export default function RegistroCaixaModal({
                                         onChange={handleChange}
                                         className="input input-bordered input-sm w-full"
                                         placeholder="Descrição opcional"
+                                        disabled={!isEditingAllowed()}
                                     />
                                 </div>
 
+                                {/* Sistema toggle - only for admin users with special permissions */}
+                                {allowEditSistema && (
+                                    <div className="form-control md:col-span-2 mb-2">
+                                        <label className="label py-0 cursor-pointer justify-start gap-2">
+                                            <input
+                                                type="checkbox"
+                                                name="sistema"
+                                                checked={baseFormData.sistema}
+                                                onChange={(e) => setBaseFormData(prev => ({ ...prev, sistema: e.target.checked }))}
+                                                className="checkbox checkbox-info checkbox-xs"
+                                            />
+                                            <div className="flex items-center gap-1">
+                                                <FaRobot size={14} className="text-info" />
+                                                <span className="label-text">Marcar como registro do sistema</span>
+                                                <div className="tooltip" data-tip="Registros do sistema são gerados automaticamente e têm tratamento especial">
+                                                    <span className="text-xs text-info cursor-help">(?)</span>
+                                                </div>
+                                            </div>
+                                        </label>
+                                    </div>
+                                )}
+
                                 {/* Payment Section */}
                                 <div className="md:col-span-2 bg-base-200 p-2 rounded-lg">
-                                    <h4 className="text-xs font-medium mb-2">Informações de Pagamento</h4>
+                                    <h4 className="text-xs font-medium mb-2 flex items-center gap-2">
+                                        Informações de Pagamento
+                                        {baseFormData.sistema && <span className="badge badge-xs badge-info">Sistema</span>}
+                                    </h4>
 
                                     <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
                                         {/* Tipo de Pagamento */}
@@ -927,6 +1022,7 @@ export default function RegistroCaixaModal({
                                                 value={paymentForm.tipo_pagamento_id}
                                                 onChange={handlePaymentChange}
                                                 className={`select select-bordered select-sm w-full ${errors.tipo_pagamento_id ? 'select-error' : ''}`}
+                                                disabled={!isEditingAllowed()}
                                             >
                                                 <option value="">Selecione</option>
                                                 {Array.isArray(tiposPagamento) && tiposPagamento.map(tipo => (
@@ -947,7 +1043,7 @@ export default function RegistroCaixaModal({
                                                 name="categoria_pagamento_id"
                                                 value={paymentForm.categoria_pagamento_id}
                                                 onChange={handlePaymentChange}
-                                                disabled={!paymentForm.tipo_pagamento_id}
+                                                disabled={!paymentForm.tipo_pagamento_id || !isEditingAllowed()}
                                                 className="select select-bordered select-sm w-full"
                                             >
                                                 <option value="">Selecione</option>
@@ -973,6 +1069,7 @@ export default function RegistroCaixaModal({
                                                     onChange={handlePaymentChange}
                                                     onBlur={handleCurrencyBlur}
                                                     className={`input input-bordered input-sm w-full pl-6 ${errors.valor ? 'input-error' : ''}`}
+                                                    disabled={!isEditingAllowed()}
                                                 />
                                             </div>
                                             {errors.valor && <span className="text-error text-xs mt-0.5">{errors.valor}</span>}
@@ -982,7 +1079,7 @@ export default function RegistroCaixaModal({
                             </div>
 
                             <div className="modal-action mt-3 flex-wrap gap-1">
-                                {multipleEntries && (
+                                {multipleEntries && isEditingAllowed() && (
                                     <button
                                         type="button"
                                         className="btn btn-secondary btn-sm"
@@ -1003,24 +1100,36 @@ export default function RegistroCaixaModal({
                                     <span className="text-xs">Cancelar</span>
                                 </button>
 
-                                <button
-                                    type="submit"
-                                    className="btn btn-primary btn-sm"
-                                    disabled={isLoading || (multipleEntries && registros.length === 0)}
-                                >
-                                    <FaSave size={12} className="mr-1" />
-                                    <span className="text-xs">
-                                        {isLoading ? 'Salvando...' : multipleEntries ? `Salvar (${registros.length})` : 'Salvar'}
-                                    </span>
-                                </button>
+                                {isEditingAllowed() ? (
+                                    <button
+                                        type="submit"
+                                        className="btn btn-primary btn-sm"
+                                        disabled={isLoading || (multipleEntries && registros.length === 0)}
+                                    >
+                                        <FaSave size={12} className="mr-1" />
+                                        <span className="text-xs">
+                                            {isLoading ? 'Salvando...' : multipleEntries ? `Salvar (${registros.length})` : 'Salvar'}
+                                        </span>
+                                    </button>
+                                ) : (
+                                    <button
+                                        type="button"
+                                        className="btn btn-sm"
+                                        onClick={onClose}
+                                    >
+                                        <FaCheck size={12} className="mr-1" />
+                                        <span className="text-xs">Fechar</span>
+                                    </button>
+                                )}
                             </div>
                         </form>
                     </>
                 )}
             </div>
-          
-            <div className="modal-backdrop" onClick={handleBackdropClick}></div>
 
+            <div className="modal-backdrop" onClick={handleBackdropClick}></div>
         </dialog>
     );
 }
+
+

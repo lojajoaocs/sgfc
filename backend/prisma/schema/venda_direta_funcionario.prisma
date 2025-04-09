@@ -1,9 +1,0 @@
-model VendaDiretaFuncionario {
-    id              String       @id @default(uuid())
-    user            User         @relation(fields: [user_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
-    user_id         String       @unique
-    vendaDireta     Venda_Direta @relation(fields: [venda_direta_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
-    venda_direta_id String       @unique
-    funcao          Funcao       @relation(fields: [funcao_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
-    funcao_id       String       @unique
-}

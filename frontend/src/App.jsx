@@ -17,6 +17,7 @@ import TipoPagamentoPage from "./pages/tiposPagamentos/TipoPagamentoPage"
 import CategoriaPagamentoPage from "./pages/categoriasPagamentos/CategoriaPagamentoPage"
 import RegistroDespesaPage from "./pages/registrosDespesa/RegistroDespesaPage"
 import RegistroCaixaPage from "./pages/registrosCaixa/RegistroCaixaPage"
+import RegistroCaixaSistemaPage from "./pages/registrosCaixa/RegistroCaixaSistemaPage"
 
 function App() {
   
@@ -40,6 +41,7 @@ function App() {
             <Route path="/home/categorias-pagamentos" element={<CategoriaPagamentoPage/>} />
             <Route path="/home/registros-despesas" element={<RegistroDespesaPage/>} />
             <Route path="/home/registros-caixas" element={<RegistroCaixaPage/>} />
+            <Route path="/home/registros-caixas-sistema" element={<RegistroCaixaSistemaPage/>} />
           </Route>
           <Route path='/admin' element={<LayoutAppComponent/>}>
             <Route index element={<HomePageAdmin />} />

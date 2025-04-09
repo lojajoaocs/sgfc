@@ -20,11 +20,11 @@ model Loja {
 
     lojaCampanhas LojaCampanha[]
 
-    colaboradores     LojaFuncionario[]
-    pontosExtras      Ponto_Extra[]
-    vendasDiretas     Venda_Direta[]
-    registrosCaixas   Registro_Caixa[]
-    registrosDespesas Registro_Despesa[]
+    colaboradores      LojaFuncionario[]
+    pontosExtras       Ponto_Extra[]
+    vendasCorporativas Venda_Corporativa[]
+    registrosCaixas    Registro_Caixa[]
+    registrosDespesas  Registro_Despesa[]
 
     @@map(name: "lojas")
 }

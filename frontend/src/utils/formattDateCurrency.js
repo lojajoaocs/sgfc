@@ -457,10 +457,6 @@ export const getDateRangeForFilter = (filter) => {
 
   const today = formatDateYMD(now);
 
-  // For debugging
-  console.log(`Current date: ${today}, Filter: ${filter}`);
-  console.log(`Local timezone offset: ${-now.getTimezoneOffset() / 60} hours from UTC`);
-
   switch (filter) {
     case 'all':
       return { startDate: '', endDate: '' };
@@ -514,6 +510,36 @@ export const getDateRangeForFilter = (filter) => {
         endDate: today
       };
     }
+
+    case 'last10': {
+      // Create a new date object for 10 days ago
+      const tenDaysAgo = new Date(now);
+      tenDaysAgo.setDate(now.getDate() - 10);
+      const formattedTenDaysAgo = formatDateYMD(tenDaysAgo);
+
+      console.log(`Ten days ago: ${formattedTenDaysAgo}, Today: ${today}`);
+
+      return {
+        startDate: formattedTenDaysAgo,
+        endDate: today
+      };
+    }
+    
+    // Support for last30 option (used in other parts of the code)
+    case 'last30': {
+      // Create a new date object for 30 days ago
+      const thirtyDaysAgo = new Date(now);
+      thirtyDaysAgo.setDate(now.getDate() - 30);
+      const formattedThirtyDaysAgo = formatDateYMD(thirtyDaysAgo);
+
+      console.log(`Thirty days ago: ${formattedThirtyDaysAgo}, Today: ${today}`);
+
+      return {
+        startDate: formattedThirtyDaysAgo,
+        endDate: today
+      };
+    }
+    
 
     case 'custom':
       // For custom date range, return the current values

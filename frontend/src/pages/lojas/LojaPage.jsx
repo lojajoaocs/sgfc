@@ -205,7 +205,7 @@ export default function LojaPage() {
     if (!lojas.length) return [];
 
     // Define fields to hide from the table
-    const hiddenFields = ['id', 'created_at', 'updated_at', 'endereco', 'cidade', 'estado', 'colaboradores', 'vendasDiretas', 'pontosExtras', 'registrosCaixas', 'registrosDespesas', 'metas'];
+    const hiddenFields = ['id', 'created_at', 'updated_at', 'endereco', 'cidade', 'estado', 'colaboradores', 'vendasCorporativas', 'pontosExtras', 'registrosCaixas', 'registrosDespesas', 'metas'];
 
     // Define custom headers for better display
     const customHeaders = {

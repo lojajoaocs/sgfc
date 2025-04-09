@@ -1,5 +1,5 @@
 import React from 'react';
-import { FaEdit, FaTrash, FaChevronDown, FaChevronRight, FaMoneyBill, FaCreditCard, FaWallet } from 'react-icons/fa';
+import { FaEdit, FaTrash, FaChevronDown, FaChevronRight, FaMoneyBill, FaCreditCard, FaWallet, FaRobot, FaEye } from 'react-icons/fa';
 import { formatCurrency } from '../../utils/formattDateCurrency';
 
 export default function CaixaGroupItem({
@@ -11,7 +11,8 @@ export default function CaixaGroupItem({
     onEditItem,
     onDeleteItem,
     canEdit,
-    canDelete
+    canDelete,
+    isSystemRecord = false
 }) {
     // Get payment type icon based on name or type
     const getPaymentIcon = (registro) => {
@@ -33,8 +34,8 @@ export default function CaixaGroupItem({
     };
 
     return (
-        <div className="card bg-base-100 shadow-sm">
-          {/* Group Header - Modified to be smaller */}
+        <div className={`card ${isSystemRecord ? 'bg-info/5' : 'bg-base-100'} shadow-sm`}>
+            {/* Group Header - Modified to be smaller */}
             <div
                 className="p-2 flex justify-between items-center cursor-pointer hover:bg-base-200 transition-colors duration-150"
                 onClick={onToggle}
@@ -43,6 +44,11 @@ export default function CaixaGroupItem({
                     {isExpanded ? <FaChevronDown size={12} /> : <FaChevronRight size={12} />}
                     <div className="font-medium text-sm">{group.date}</div>
                     <div className="badge badge-sm badge-outline">{group.lojaNome}</div>
+                    {isSystemRecord && (
+                        <div className="badge badge-sm badge-info gap-1">
+                            <FaRobot size={10} /> Sistema
+                        </div>
+                    )}
                     <div className="text-xs text-gray-500">
                         {group.registros.length} {group.registros.length === 1 ? 'registro' : 'registros'}
                     </div>
@@ -53,7 +59,7 @@ export default function CaixaGroupItem({
                         {formatCurrency(group.total)}
                     </div>
 
-                    {canEdit && (
+                    {canEdit && onEdit && (
                         <button
                             className="btn btn-xs btn-ghost tooltip bg-primary/20 text-primary"
                             onClick={(e) => {
@@ -66,7 +72,7 @@ export default function CaixaGroupItem({
                         </button>
                     )}
 
-                    {canDelete && (
+                    {canDelete && onDelete && (
                         <button
                             className="btn btn-xs btn-ghost tooltip bg-error/20 text-error"
                             onClick={(e) => {
@@ -100,11 +106,14 @@ export default function CaixaGroupItem({
                                 {group.registros.map(registro => (
                                     <tr
                                         key={registro.id}
-                                        className="hover cursor-pointer"
-                                        onDoubleClick={() => canEdit && onEditItem(registro)}
-                                        title={canEdit ? "Duplo clique para editar" : ""}
+                                        className={`hover cursor-pointer ${registro.sistema ? 'bg-info/5' : ''}`}
+                                        onDoubleClick={() => onEditItem && onEditItem(registro)}
+                                        title={onEditItem ? (isSystemRecord ? "Clique para visualizar" : "Duplo clique para editar") : ""}
                                     >
-                                        <td className="text-xs">{registro.descricao || 'Sem descrição'}</td>
+                                        <td className="text-xs flex items-center gap-1">
+                                            {(registro.sistema || isSystemRecord) && <FaRobot size={10} className="text-info" />}
+                                            {registro.descricao || 'Sem descrição'}
+                                        </td>
                                         <td className="text-xs">
                                             <div className="flex items-center gap-1">
                                                 {getPaymentIcon(registro)}
@@ -119,18 +128,19 @@ export default function CaixaGroupItem({
                                         </td>
                                         <td>
                                             <div className="flex gap-1">
-                                                {canEdit && (
+                                                {onEditItem && (
                                                     <button
-                                                        className="btn btn-xs btn-ghost text-primary p-0"
+                                                        className={`btn btn-xs btn-ghost ${isSystemRecord ? 'text-info' : 'text-primary'} p-0`}
                                                         onClick={(e) => {
                                                             e.stopPropagation();
                                                             onEditItem(registro);
                                                         }}
+                                                        title={isSystemRecord ? "Visualizar" : "Editar"}
                                                     >
-                                                        <FaEdit size={12} />
+                                                        {isSystemRecord ? <FaEye size={12} /> : <FaEdit size={12} />}
                                                     </button>
                                                 )}
-                                                {canDelete && (
+                                                {canDelete && onDeleteItem && !isSystemRecord && !registro.sistema && (
                                                     <button
                                                         className="btn btn-xs btn-ghost text-error p-0"
                                                         onClick={(e) => {
@@ -153,3 +163,4 @@ export default function CaixaGroupItem({
         </div>
     );
 }
+
