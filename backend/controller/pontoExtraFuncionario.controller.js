@@ -12,14 +12,8 @@ export const getPontoExtraFuncionario = async (req, res, next) => {
             },
             include: {
                 user: {
-                    select: {
-                        id: true,
-                        username: true,
-                        fullName: true,
-                        email: true,
-                        display_name: true,
-                        profile_img: true,
-                        ativo: true
+                    omit:{
+                        password: true,
                     }
                 },
                 pontoExtra: true,
@@ -53,14 +47,8 @@ export const createPontoExtraFuncionario = async (req, res, next) => {
             },
             include: {
                 user: {
-                    select: {
-                        id: true,
-                        username: true,
-                        fullName: true,
-                        email: true,
-                        display_name: true,
-                        profile_img: true,
-                        ativo: true
+                   omit:{
+                        password: true,
                     }
                 },
                 pontoExtra: true,
@@ -125,14 +113,8 @@ export const updatePontoExtraFuncionario = async (req, res, next) => {
             },
             include: {
                 user: {
-                    select: {
-                        id: true,
-                        username: true,
-                        fullName: true,
-                        email: true,
-                        display_name: true,
-                        profile_img: true,
-                        ativo: true
+                   omit:{
+                        password: true,
                     }
                 },
                 pontoExtra: true,
@@ -154,14 +136,8 @@ export const getAllPontoExtraFuncionario = async (req, res, next) => {
         const pontoExtraFuncionarios = await prisma.pontoExtraFuncionario.findMany({
             include: {
                 user: {
-                    select: {
-                        id: true,
-                        username: true,
-                        fullName: true,
-                        email: true,
-                        display_name: true,
-                        profile_img: true,
-                        ativo: true
+                    omit:{
+                        password: true,
                     }
                 },
                 pontoExtra: true,
@@ -215,14 +191,8 @@ export const getPontoExtraFuncionariosByPontoExtra = async (req, res, next) => {
             },
             include: {
                 user: {
-                    select: {
-                        id: true,
-                        username: true,
-                        fullName: true,
-                        email: true,
-                        display_name: true,
-                        profile_img: true,
-                        ativo: true
+                   omit:{
+                        password: true,
                     }
                 },
                 funcao: true

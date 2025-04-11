@@ -1,0 +1,24 @@
+model Registro_Despesa_Ponto_Extra {
+    id          String   @id @default(uuid())
+    valor       Int      @default(0)
+    data        DateTime @default(now())
+    descricao   String?
+    comprovante String?
+
+    created_at DateTime @default(now())
+    updated_at DateTime @updatedAt
+
+    user_id              String
+    loja_id              String
+    categoria_despesa_id String
+    tipo_despesa_id      String
+    ponto_extra_id       String
+
+    usuario          User              @relation(fields: [user_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    tipoDespesa      Tipo_Despesa      @relation(fields: [tipo_despesa_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    categoriaDespesa Categoria_Despesa @relation(fields: [categoria_despesa_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    loja             Loja              @relation(fields: [loja_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    pontosExtras     Ponto_Extra       @relation(fields: [ponto_extra_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+
+    @@map("registros_despesas_pontos_extras")
+}

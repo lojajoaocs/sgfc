@@ -8,9 +8,9 @@ model Ponto_Extra {
     loja    Loja   @relation(fields: [loja_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
     loja_id String
 
-    colaboradores PontoExtraFuncionario[]
+    colaboradores                 PontoExtraFuncionario[]
+    registrosCaixasPontosExtras   Registro_Caixa_Ponto_Extra[]
+    registrosDespesasPontosExtras Registro_Despesa_Ponto_Extra[]
 
     @@map("pontos_extras")
 }
-
-// Compare this snippet from backend/prisma/schema/usuario.prisma:

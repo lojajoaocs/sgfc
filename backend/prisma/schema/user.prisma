@@ -15,13 +15,17 @@ model User {
     updated_at     DateTime @default(now()) @updatedAt
     loja_padrao_id String?
 
-    colaboradores                   LojaFuncionario[]
-    pontosExtrasColaboradores       PontoExtraFuncionario[]
-    capacidades                     Capacidade[]
-    vendasCorporativasColaboradores VendaCorporativaFuncionario[]
-    metaIndividual                  Meta_Individual[]
-    registrosCaixas                 Registro_Caixa[]
-    registrosDespesas               Registro_Despesa[]
+    colaboradores                       LojaFuncionario[]
+    pontosExtrasColaboradores           PontoExtraFuncionario[]
+    capacidades                         Capacidade[]
+    vendasCorporativasColaboradores     VendaCorporativaFuncionario[]
+    metaIndividual                      Meta_Individual[]
+    registrosCaixas                     Registro_Caixa[]
+    registrosDespesas                   Registro_Despesa[]
+    registrosCaixasVendasCorporativas   Registro_Caixa_Venda_Corporativa[]
+    registrosCaixasPontosExtras         Registro_Caixa_Ponto_Extra[]
+    registrosDespesasVendasCorporativas Registro_Despesa_Venda_Corporativa[]
+    registrosDespesasPontosExtras       Registro_Despesa_Ponto_Extra[]
 
     @@map("usuarios")
 }

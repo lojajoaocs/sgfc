@@ -6,8 +6,10 @@ model Venda_Corporativa {
     updated_at DateTime @updatedAt
     loja_id    String
 
-    vendasCorporativasColaboradores VendaCorporativaFuncionario[]
-    loja                            Loja                          @relation(fields: [loja_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    vendasCorporativasColaboradores     VendaCorporativaFuncionario[]
+    loja                                Loja                                 @relation(fields: [loja_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    registrosDespesasVendasCorporativas Registro_Despesa_Venda_Corporativa[]
+    registrosCaixasVendasCorporativas   Registro_Caixa_Venda_Corporativa[]
 
     @@map("vendas_diretas")
 }

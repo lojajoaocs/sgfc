@@ -16,8 +16,10 @@ model Tipo_Pagamento {
     created_at DateTime      @default(now())
     updated_at DateTime      @updatedAt
 
-    categoriasPagamentos Categoria_Pagamento[]
-    registrosCaixas      Registro_Caixa[]
+    categoriasPagamentos              Categoria_Pagamento[]
+    registrosCaixas                   Registro_Caixa[]
+    registrosCaixasVendasCorporativas Registro_Caixa_Venda_Corporativa[]
+    registrosCaixasPontosExtras       Registro_Caixa_Ponto_Extra[]
 
     @@map("tipos_pagamentos")
 }

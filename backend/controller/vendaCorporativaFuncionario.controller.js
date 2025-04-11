@@ -12,19 +12,13 @@ export const getVendaCorporativaFuncionario = async (req, res, next) => {
             },
             include: {
                 user: {
-                    select: {
-                        id: true,
-                        username: true,
-                        fullName: true,
-                        email: true,
-                        display_name: true,
-                        profile_img: true,
-                        ativo: true
-                    }
+                    omit: {
+                        password: true,
+                    },
                 },
                 vendaCorporativa: true,
                 funcao: true
-            }
+            }            
         });
         
         if (!vendaCorporativaFuncionario) {
@@ -37,30 +31,47 @@ export const getVendaCorporativaFuncionario = async (req, res, next) => {
     }
 };
 
-/**
- * Create a new VendaCorporativaFuncionario (associate a user with a venda direta and function)
- */
+
 export const createVendaCorporativaFuncionario = async (req, res, next) => {
     try {
-        const { user_id, venda_direta_id, funcao_id } = req.body;
+
+        const { user_id, venda_corporativa_id, funcao_id } = req.body;
         
-        // Create the new association
-        const newVendaCorporativaFuncionario = await prisma.vendaCorporativaFuncionario.create({
+
+
+        // Validate required fields
+        if (!user_id || !venda_corporativa_id || !funcao_id) {
+            return res.status(400).json({ 
+                error: "Missing required fields: user_id, venda_corporativa_id, and funcao_id are required" 
+            });
+        }
+        
+        // Check if relationship already exists
+        const existingRelation = await prisma.vendaCorporativaFuncionario.findFirst({
+            where: {
+                user_id: user_id,
+                venda_corporativa_id: venda_corporativa_id
+            }
+        });
+        
+        if (existingRelation) {
+            return res.status(400).json({ 
+                error: "This user is already assigned to this venda corporativa" 
+            });
+        }
+        
+        // Create the new relationship
+        const vendaCorporativaFuncionario = await prisma.vendaCorporativaFuncionario.create({
             data: {
                 user_id: user_id,
-                venda_direta_id: venda_direta_id,
+
+                venda_corporativa_id: venda_corporativa_id,
                 funcao_id: funcao_id
             },
             include: {
                 user: {
-                    select: {
-                        id: true,
-                        username: true,
-                        fullName: true,
-                        email: true,
-                        display_name: true,
-                        profile_img: true,
-                        ativo: true
+                    omit: {
+                        password: true,
                     }
                 },
                 vendaCorporativa: true,
@@ -68,15 +79,17 @@ export const createVendaCorporativaFuncionario = async (req, res, next) => {
             }
         });
 
-        return res.status(201).json(newVendaCorporativaFuncionario);
+
+        
+        return res.status(201).json(vendaCorporativaFuncionario);
     } catch (error) {
         next(error);
     }
+
+
 };
 
-/**
- * Delete a VendaCorporativaFuncionario by ID
- */
+
 export const deleteVendaCorporativaFuncionario = async (req, res, next) => {
     try {
         const { id } = req.body;
@@ -125,15 +138,9 @@ export const updateVendaCorporativaFuncionario = async (req, res, next) => {
             },
             include: {
                 user: {
-                    select: {
-                        id: true,
-                        username: true,
-                        fullName: true,
-                        email: true,
-                        display_name: true,
-                        profile_img: true,
-                        ativo: true
-                    }
+                   omit: {
+                       password: true,
+                   }
                 },
                 vendaCorporativa: true,
                 funcao: true
@@ -154,14 +161,8 @@ export const getAllVendaCorporativaFuncionario = async (req, res, next) => {
         const vendaCorporativaFuncionarios = await prisma.vendaCorporativaFuncionario.findMany({
             include: {
                 user: {
-                    select: {
-                        id: true,
-                        username: true,
-                        fullName: true,
-                        email: true,
-                        display_name: true,
-                        profile_img: true,
-                        ativo: true
+                    omit: {
+                        password: true,
                     }
                 },
                 vendaCorporativa: true,
@@ -215,14 +216,8 @@ export const getVendaCorporativaFuncionariosByVendaCorporativa = async (req, res
             },
             include: {
                 user: {
-                    select: {
-                        id: true,
-                        username: true,
-                        fullName: true,
-                        email: true,
-                        display_name: true,
-                        profile_img: true,
-                        ativo: true
+                    omit: {
+                        password: true,
                     }
                 },
                 funcao: true

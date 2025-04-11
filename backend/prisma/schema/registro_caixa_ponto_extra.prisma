@@ -1,0 +1,23 @@
+model Registro_Caixa_Ponto_Extra {
+    id         String   @id @default(uuid())
+    valor      Int      @default(0)
+    data       DateTime @default(now())
+    descricao  String?
+    sistema    Boolean? @default(false)
+    created_at DateTime @default(now())
+    updated_at DateTime @updatedAt
+
+    categoria_pagamento_id String
+    tipo_pagamento_id      String
+    user_id                String
+    loja_id                String
+    ponto_extra_id         String
+
+    loja               Loja                @relation(fields: [loja_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    categoriaPagamento Categoria_Pagamento @relation(fields: [categoria_pagamento_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    tipoPagamento      Tipo_Pagamento      @relation(fields: [tipo_pagamento_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    usuario            User                @relation(fields: [user_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    pontoExtra         Ponto_Extra         @relation(fields: [ponto_extra_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+
+    @@map("registros_caixas_pontos_extras")
+}
