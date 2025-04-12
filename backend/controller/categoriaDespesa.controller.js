@@ -13,7 +13,7 @@ export const getCategoriaDespesa = async (req, res, next) => {
             }
         });
         if (!categoria) {
-            return res.status(404).json({ error: "Categoria not found" });
+            return res.status(200).json([]);
         }  
         return res.status(200).json(categoria);
     } catch (error) {

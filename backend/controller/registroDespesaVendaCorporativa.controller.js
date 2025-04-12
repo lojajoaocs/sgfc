@@ -514,8 +514,10 @@ export const deleteManyRegistroDespesaVendaCorporativa = async (req, res, next) 
 // Get all registros despesa venda corporativa with filters
 export const getAllRegistroDespesaVendaCorporativa = async (req, res, next) => {
     try {
+        // Build where clause
+        const whereClause = {};
         // Get filter parameters from request body
-        const {
+       /*  const {
             venda_corporativa_id,
             loja_id,
             data_inicio,
@@ -524,9 +526,7 @@ export const getAllRegistroDespesaVendaCorporativa = async (req, res, next) => {
             categoria_despesa_id,
             user_id
         } = req.body || {};
-
-        // Build where clause
-        const whereClause = {};
+       
 
         // Filter by venda_corporativa if specified
         if (venda_corporativa_id) {
@@ -552,9 +552,9 @@ export const getAllRegistroDespesaVendaCorporativa = async (req, res, next) => {
         if (user_id) {
             whereClause.user_id = user_id;
         }
-
+ */
         // Filter by date range if specified
-        if (data_inicio || data_fim) {
+       /*  if (data_inicio || data_fim) {
             whereClause.data = {};
 
             if (data_inicio) {
@@ -564,7 +564,7 @@ export const getAllRegistroDespesaVendaCorporativa = async (req, res, next) => {
             if (data_fim) {
                 whereClause.data.lte = new Date(`${data_fim}T23:59:59-03:00`);
             }
-        }
+        } */
 
         const registros = await prisma.registro_Despesa_Venda_Corporativa.findMany({
             where: whereClause,
@@ -583,6 +583,9 @@ export const getAllRegistroDespesaVendaCorporativa = async (req, res, next) => {
                 data: 'desc' // Most recent first
             }
         });
+        if (!registros || registros.length === 0) {
+            return res.status(200).json([]);
+        }
 
         registros.forEach(registro => {
             registro.valor = centsToMoney(registro.valor);

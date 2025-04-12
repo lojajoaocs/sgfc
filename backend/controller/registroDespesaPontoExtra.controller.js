@@ -59,7 +59,7 @@ export const upload = multer({
 });
 
 // Get a single registro despesa ponto extra
-export const getRegistroDespesaPontoExtra = async (req, res, next) => {
+export const getRegistroDespesaPontoExtrabyId = async (req, res, next) => {
     try {
         const { id } = req.body;
 
@@ -583,6 +583,10 @@ export const getAllRegistroDespesaPontoExtra = async (req, res, next) => {
                 data: 'desc' // Most recent first
             }
         });
+
+        if (!registros || registros.length === 0) {
+            return res.status(200).json([]);
+        }
 
         registros.forEach(registro => {
             registro.valor = centsToMoney(registro.valor);

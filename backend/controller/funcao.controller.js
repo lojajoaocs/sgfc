@@ -13,8 +13,7 @@ export const getFuncao = async (req, res, next) => {
             include:objectIncludesFuncao,
         }).finally(async () => await prisma.$disconnect());
         if (!funcao) {
-            const error =  new Error('funcao not found');
-            next(error);
+            return res.status(200).json([]);
     
         }  
         return res.status(200).json(funcao);
@@ -74,7 +73,7 @@ export const updateFuncao = async (req, res, next) => {
         }).finally();
         
         if (!funcao) {
-            return res.status(404).json({ error: "funcao not found" });
+            return res.status(200).json([{ error: "funcao not found" }]);
         }
 
         funcao = await prisma.funcao.update({

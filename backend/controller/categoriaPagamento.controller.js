@@ -13,7 +13,7 @@ export const getCategoriaPagamento = async (req, res, next) => {
             }
         });
         if (!categoriaPagamento) {
-            return res.status(404).json({ error: "Categoria Pagamento not found" });
+            return res.status(200).json([]);
         }  
         return res.status(200).json(categoriaPagamento);
     } catch (error) {

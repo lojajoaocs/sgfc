@@ -131,7 +131,7 @@ export const getAllPontoExtra = async (req, res, next) => {
             }
         });
         if(pontoExtra.length === 0){
-            return res.status(200).json(['Nenhum ponto extra']);
+            return res.status(200).json([]);
         }
         res.status(200).json(pontoExtra);
         

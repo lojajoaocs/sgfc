@@ -23,7 +23,7 @@ export const getVendaCorporativa = async (req, res, next) => {
                 }
             });
             if (!vendaCorporativa) {
-                return res.status(404).json({ error: "Ponto Extra not found" });
+                return res.status(200).json([]);
             } 
             res.status(200).json(vendaCorporativa);
         } catch (error) {
@@ -132,7 +132,7 @@ export const getAllVendaCorporativa = async (req, res, next) => {
                }
            });
            if(vendaCorporativa.length === 0){
-               return res.status(200).json(['Nenhum ponto extra']);
+               return res.status(200).json([]);
            }
            res.status(200).json(vendaCorporativa);
            

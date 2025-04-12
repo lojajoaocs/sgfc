@@ -99,7 +99,7 @@ app.use('/api/tipo-pagamento', tipoPagamentoRoute);
 app.use('/api/meta-individual', metaIndividualRoute);
 app.use('/api/meta', metaRoute);
 app.use('/api/loja', lojaRoute);
-app.use('/api/venda-direta', vendaCorporativaRoute);
+app.use('/api/venda-corporativa', vendaCorporativaRoute);
 app.use('/api/ponto-extra', pontoExtraRoute);
 app.use('/api/campanha', campanhaRoute);
 app.use('/api/registro-caixa', registroCaixaRoute);

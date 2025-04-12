@@ -1,33 +1,22 @@
 import express from 'express';
-import { 
-  createRegistroDespesa, 
-  updateRegistroDespesa, 
-  deleteRegistroDespesa,
-  getComprovanteUrl,
-  upload,
-  createManyRegistroDespesa,
-  updateManyRegistroDespesa,
-  deleteManyRegistroDespesa,
-  getRegistroDespesa,
-  getAllRegistroDespesa
-} from '../controller/registroDespesa.controller.js';
+
 import { validateToken } from '../middleware/auth.js';
+import { createManyRegistroDespesaVendaCorporativa, createRegistroDespesaVendaCorporativa, deleteManyRegistroDespesaVendaCorporativa, deleteRegistroDespesaVendaCorporativa, getAllRegistroDespesaVendaCorporativa, getComprovanteVendaCorporativaUrl, getRegistroDespesaVendaCorporativa, updateManyRegistroDespesaVendaCorporativa, updateRegistroDespesaVendaCorporativa, upload } from '../controller/registroDespesaVendaCorporativa.controller.js';
 
 const router = express.Router();
 
-// Basic CRUD operations
-/* router.post("/get-by-id/id", validateToken, getRegistroDespesa);
-router.get("/all", validateToken, getAllRegistroDespesa);
-router.delete("/delete/id", validateToken, deleteRegistroDespesa);
+router.post("/get-by-id/id", validateToken, getRegistroDespesaVendaCorporativa);
+router.get("/all", validateToken, getAllRegistroDespesaVendaCorporativa);
+router.delete("/delete/id", validateToken, deleteRegistroDespesaVendaCorporativa);
 
 // Batch operations
-router.post("/create-many", validateToken, createManyRegistroDespesa);
-router.put("/update-many", validateToken, updateManyRegistroDespesa);
-router.delete("/delete-many", validateToken, deleteManyRegistroDespesa);
+router.post("/create-many", validateToken, createManyRegistroDespesaVendaCorporativa);
+router.put("/update-many", validateToken, updateManyRegistroDespesaVendaCorporativa);
+router.delete("/delete-many", validateToken, deleteManyRegistroDespesaVendaCorporativa);
 
 // File upload operations
-router.post('/create', validateToken, upload.single('comprovante'), createRegistroDespesa);
-router.put('/update/id', validateToken, upload.single('comprovante'), updateRegistroDespesa);
-router.post('/comprovante/publicId',validateToken, getComprovanteUrl); */
+router.post('/create', validateToken, upload.single('comprovante'), createRegistroDespesaVendaCorporativa);
+router.put('/update/id', validateToken, upload.single('comprovante'), updateRegistroDespesaVendaCorporativa);
+router.post('/comprovante/publicId',validateToken, getComprovanteVendaCorporativaUrl);
 
 export default router;

@@ -16,7 +16,7 @@ export const getCampanha = async (req, res, next) => {
 
         }).finally(async () => await prisma.$disconnect());
         if (!campanha) {
-            return res.status(404).json({ error: "campanha not found" });
+            return res.status(200).json([]);
         }
         return res.status(200).json(campanha);
     } catch (error) {

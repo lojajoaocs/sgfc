@@ -15,7 +15,7 @@ try{
         }
     }).finally(async () => await prisma.$disconnect());
     if (!capacidade) {
-        return res.status(404).json({ error: "Capacidade not found" });
+        return res.status(200).json([]);
     }  
     return res.status(200).json(capacidade);
 } catch (error) {
