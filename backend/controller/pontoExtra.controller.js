@@ -34,12 +34,12 @@ export const getPontoExtra = async (req, res, next) => {
 
 export const createPontoExtra = async (req, res, next) => {
     try {
-     const {nome, loja} = req.body;
+     const {nome, loja_id} = req.body;
 
      const newRegister = await prisma.ponto_Extra.create({
         data: {
             nome: nome,
-            loja: {connect: {id: loja}},
+            loja: {connect: {id: loja_id}},
         }
      });
     
@@ -71,12 +71,12 @@ export const deletePontoExtra = async (req, res, next) => {
 };
 
 export const updatePontoExtra = async (req, res, next) => {
-    const { nome, ativo, loja} = req.body;
+    const { nome, ativo, loja_id} = req.body;
     const {id} = req.body;
     let pontoExtraUpdate ={}
 
-    if(loja){
-        pontoExtraUpdate.connect = {id: loja}
+    if(loja_id){
+        pontoExtraUpdate.connect = {id: loja_id}
     }
 
     try {

@@ -8,7 +8,6 @@ import { errorToastObject } from '../utils/toastObject';
 const fetchVendasCorporativas = async () => {
   try {
     const response = await instance.get('venda-corporativa/all');
-    console.log('Vendas corporativas fetched successfully:', response.data);
     return response.data;
   } catch (error) {
     console.error('Error fetching vendas corporativas:', error);
@@ -134,14 +133,14 @@ export const useVendaCorporativa = () => {
     }
   });
 
-  // Filter vendas corporativas by name or description
+  // Filter vendas corporativas by name or loja
   const filterVendasCorporativas = useCallback((term) => {
     if (!term || !vendasCorporativas) return vendasCorporativas;
     
     const searchTerm = term.toLowerCase();
-    return vendasCorporativas.filter(venda =>
-      venda.nome?.toLowerCase().includes(searchTerm) ||
-      venda.descricao?.toLowerCase().includes(searchTerm)
+    return vendasCorporativas.filter(vendaCorporativa =>
+      vendaCorporativa.nome?.toLowerCase().includes(searchTerm) ||
+      vendaCorporativa.loja?.nome?.toLowerCase().includes(searchTerm)
     );
   }, [vendasCorporativas]);
 
@@ -164,7 +163,7 @@ export const useVendaCorporativa = () => {
     
     // Actions
     refetchVendasCorporativas,
-    useVendaCorporativaById, // Custom hook for fetching a specific venda
+    useVendaCorporativaById, // Custom hook for fetching a specific venda corporativa
     createVendaCorporativa: createMutation.mutateAsync,
     updateVendaCorporativa: updateMutation.mutateAsync,
     deleteVendaCorporativa: deleteMutation.mutateAsync,

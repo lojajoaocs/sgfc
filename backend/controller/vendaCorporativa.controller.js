@@ -34,12 +34,15 @@ export const getVendaCorporativa = async (req, res, next) => {
 
 export const createVendaCorporativa = async (req, res, next) => {
    try {
-       const {nome, loja} = req.body;
+       const {nome, loja_id} = req.body;
+         if (!nome || !loja_id) {
+            return res.status(400).json({error: "Nome e loja são obrigatórios"});
+         }
   
        const newRegister = await prisma.venda_Corporativa.create({
           data: {
               nome: nome,
-              loja: {connect: {id: loja}},
+              loja: {connect: {id: loja_id}},
           }
        });
       
@@ -71,12 +74,12 @@ export const deleteVendaCorporativa = async (req, res, next) => {
 };
 
 export const updateVendaCorporativa = async (req, res, next) => {
-    const { nome, ativo, loja} = req.body;
+    const { nome, ativo, loja_id} = req.body;
       const {id} = req.body;
       let vendaCorporativaUpdate ={}
   
-      if(loja){
-          vendaCorporativaUpdate.connect = {id: loja}
+      if(loja_id){
+          vendaCorporativaUpdate.connect = {id: loja_id}
       }
   
       try {

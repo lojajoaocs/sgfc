@@ -3,6 +3,8 @@ import { Route, Routes, Navigate, useNavigate } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
 import Loading from "./components/Loading";
 import { usePermissions } from "./hooks/usePermissions";
+import VendaCorporativaPage from "./pages/vendasCorporativas/VendaCorporativaPage";
+import PontoExtraPage from "./pages/pontosExtras/PontoExtraPage";
 
 // Lazy load components for better performance
 const LoginPage = lazy(() => import("./pages/loginPage/LoginPage"));
@@ -144,6 +146,16 @@ export default function App() {
             <Route path="categorias-pagamentos" element={
               <ProtectedRoute requiredPermission={['VIEW_CATEGORIAS_PAGAMENTOS', 'ADMIN']}>
                 <CategoriaPagamentoPage />
+              </ProtectedRoute>
+            } />
+             <Route path="pontos-extras" element={
+              <ProtectedRoute requiredPermission={['VIEW_PONTOS_EXTRAS', 'ADMIN']}>
+                <PontoExtraPage />
+              </ProtectedRoute>
+            } />
+             <Route path="vendas-corporativas" element={
+              <ProtectedRoute requiredPermission={['VIEW_VENDAS_CORPORATIVAS', 'ADMIN']}>
+                <VendaCorporativaPage />
               </ProtectedRoute>
             } />
             <Route path="registros-despesas" element={

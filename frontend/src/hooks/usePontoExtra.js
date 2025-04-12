@@ -8,7 +8,6 @@ import { errorToastObject } from '../utils/toastObject';
 const fetchPontosExtras = async () => {
   try {
     const response = await instance.get('ponto-extra/all');
-    console.log('Pontos extras fetched successfully:', response.data);
     return response.data;
   } catch (error) {
     console.error('Error fetching pontos extras:', error);
@@ -134,14 +133,14 @@ export const usePontoExtra = () => {
     }
   });
 
-  // Filter pontos extras by name or description
+  // Filter pontos extras by name or loja
   const filterPontosExtras = useCallback((term) => {
     if (!term || !pontosExtras) return pontosExtras;
-    
+
     const searchTerm = term.toLowerCase();
-    return pontosExtras.filter(ponto =>
-      ponto.nome?.toLowerCase().includes(searchTerm) ||
-      ponto.descricao?.toLowerCase().includes(searchTerm)
+    return pontosExtras.filter(pontoExtra =>
+      pontoExtra.nome?.toLowerCase().includes(searchTerm) ||
+      pontoExtra.loja?.nome?.toLowerCase().includes(searchTerm)
     );
   }, [pontosExtras]);
 
@@ -153,7 +152,7 @@ export const usePontoExtra = () => {
   return {
     // Data
     pontosExtras,
-    
+
     // Status
     isLoading,
     error,
@@ -161,14 +160,14 @@ export const usePontoExtra = () => {
     isCreating: createMutation.isPending,
     isUpdating: updateMutation.isPending,
     isDeleting: deleteMutation.isPending,
-    
+
     // Actions
     refetchPontosExtras,
-    usePontoExtraById, // Custom hook for fetching a specific ponto
+    usePontoExtraById, // Custom hook for fetching a specific ponto extra
     createPontoExtra: createMutation.mutateAsync,
     updatePontoExtra: updateMutation.mutateAsync,
     deletePontoExtra: deleteMutation.mutateAsync,
-    
+
     // Utility functions
     filterPontosExtras
   };
@@ -182,3 +181,4 @@ export const pontoExtraService = {
   updatePontoExtra,
   deletePontoExtra
 };
+
