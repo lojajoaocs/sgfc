@@ -1,44 +1,38 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import Loading from "../Loading";
 import { toast } from "react-toastify";
-import { FaTimes, FaEdit, FaKey, FaPlus, FaTrash, FaFileUpload, FaEye } from 'react-icons/fa';
+import { FaTimes, FaEdit, FaKey, FaPlus, FaTrash, FaFileUpload, FaEye, FaEyeSlash, FaCheck } from 'react-icons/fa';
 import { errorToastObject } from "../../utils/toastObject";
 import AuthorizationModal from "./AuthorizationModal";
 import ComprovanteModal from "./ComprovanteModal"; // Import the existing modal for image preview
 import { useLojas } from "../../hooks/useLojas";
 import { usePermissions } from "../../hooks/usePermissions";
 import useUsuarios from "../../hooks/useUsuarios";
-import avatar from '../../assets/avatar.jpg';
-import { instance } from "../../services/axios";
+import { useFuncoes } from "../../hooks/useFuncoes";
+import { usePontoExtra } from "../../hooks/usePontoExtra";
+import { useVendaCorporativa } from "../../hooks/useVendaCorporativa";
 import { haveUserRecordsChanged } from "../../utils/recordComparison";
+import ProfileImage from '../common/ProfileImage';
 
 export default function UserProfileModal({ userId = '', isOpen, onClose, onSave }) {
-  // Custom hooks
-  const { lojas: stores, isLoading: isLoadingStores } = useLojas();
-  const { isAdmin } = usePermissions();
   const {
     useUserById,
-    updateColaborador,
     createColaborador,
-    // uploadProfileImage,
-    deleteProfileImage,
-    useProfileImageUrl,
+    updateColaborador,
     updatePassword,
-    isUpdating,
-    isCreating,
-    isUploadingImage,
-    isDeletingImage,
-    isUpdatingPassword
+    deleteProfileImage,
+    useProfileImageUrl
   } = useUsuarios();
 
-  // Use the useUserById hook if userId is provided
-  const {
-    data: userData,
-    isLoading: isLoadingUserData,
-    refetch: refetchUserData
-  } = useUserById(userId);
+  const { lojas, isLoading: isLoadingStores } = useLojas();
+  const { funcoes, isLoading: isLoadingFunctions } = useFuncoes();
+  const { capacidades = [] } = usePermissions();
+  const { pontosExtras = [], isLoading: isLoadingPontosExtras } = usePontoExtra();
+  const { vendasCorporativas = [], isLoading: isLoadingVendasCorporativas } = useVendaCorporativa();
 
-  // Form state
+  // Active tab state
+  const [activeTab, setActiveTab] = useState('stores');
+
   const [formData, setFormData] = useState({
     username: '',
     email: '',
@@ -50,46 +44,61 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
     colaboradores: [],
   });
 
-  // Password state
-  const [passwordData, setPasswordData] = useState({
-    currentPassword: '',
-    newPassword: '',
-    confirmPassword: ''
-  });
-
-  // Store-Function state
-  const [userStores, setUserStores] = useState([]);
-  const [selectedStore, setSelectedStore] = useState('');
-  const [selectedFunction, setSelectedFunction] = useState('');
-
-  // UI state
-  const [functions, setFunctions] = useState([]);
-  const [isEditing, setIsEditing] = useState(false);
-  const [isLoadingFunctions, setIsLoadingFunctions] = useState(false);
+  const { data: userDataFromHook, isLoading: isLoadingUser, refetch: refetchUser } = useUserById(userId);
+  const [userData, setUserData] = useState(null);
+  const [isNewUser, setIsNewUser] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isNewUser, setIsNewUser] = useState(false);
-  const [newUserPassword, setNewUserPassword] = useState('');
-  const [confirmNewUserPassword, setConfirmNewUserPassword] = useState('');
-  const [showPasswordFields, setShowPasswordFields] = useState(false);
+  const [isUpdating, setIsUpdating] = useState(false);
+  const [isCreating, setIsCreating] = useState(false);
+  const [isDeletingImage, setIsDeletingImage] = useState(false);
+  const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
+
+  // Authorization modal state
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
-  const [profileImage, setProfileImage] = useState(null);
-  const [imagePreview, setImagePreview] = useState('');
-  const [rawColaboradores, setRawColaboradores] = useState([]);
-  const [profileImageId, setProfileImageId] = useState('');
 
   // Image preview modal state
   const [isImagePreviewModalOpen, setIsImagePreviewModalOpen] = useState(false);
 
-  // File input reference
+  // Password fields
+  const [showPasswordFields, setShowPasswordFields] = useState(false);
+  const [newUserPassword, setNewUserPassword] = useState('');
+  const [confirmNewUserPassword, setConfirmNewUserPassword] = useState('');
+  const [passwordData, setPasswordData] = useState({
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: '',
+  });
+  const [showPassword, setShowPassword] = useState({
+    current: false,
+    new: false,
+    confirm: false,
+    newUser: false,
+    confirmNewUser: false,
+  });
+
+  // Store assignments
+  const [userStores, setUserStores] = useState([]);
+  const [userPontosExtras, setUserPontosExtras] = useState([]);
+  const [userVendasCorporativas, setUserVendasCorporativas] = useState([]);
+  const [selectedStore, setSelectedStore] = useState('');
+  const [selectedFunction, setSelectedFunction] = useState('');
+  const [selectedPontoExtra, setSelectedPontoExtra] = useState('');
+  const [selectedVendaCorporativa, setSelectedVendaCorporativa] = useState('');
+  const [rawColaboradores, setRawColaboradores] = useState([]);
+  const [rawPontosExtrasColaboradores, setRawPontosExtrasColaboradores] = useState([]);
+  const [rawVendasCorporativasColaboradores, setRawVendasCorporativasColaboradores] = useState([]);
+
+  // Profile image
+  const [profileImage, setProfileImage] = useState(null);
+  const [imagePreview, setImagePreview] = useState('');
+  const [profileImageId, setProfileImageId] = useState('');
+  const { data: profileImageUrl } = useProfileImageUrl(profileImageId);
   const fileInputRef = useRef(null);
 
-  // Use the profile image hook to get the URL
-  const { data: profileImageUrl } = useProfileImageUrl(profileImageId);
-
   // Combined loading state
-  const isLoading = isLoadingStores || isLoadingFunctions || isLoadingUserData ||
-    isSubmitting || isUpdating || isCreating || isUploadingImage ||
-    isDeletingImage || isUpdatingPassword;
+  const isLoadingAll = isLoadingStores || isLoadingFunctions || isLoadingUser ||
+    isSubmitting || isUpdating || isCreating || isDeletingImage ||
+    isUpdatingPassword || isLoadingPontosExtras || isLoadingVendasCorporativas;
 
   // Reset form
   const resetForm = useCallback(() => {
@@ -104,13 +113,52 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
       colaboradores: [],
     });
     setUserStores([]);
+    setUserPontosExtras([]);
+    setUserVendasCorporativas([]);
     setRawColaboradores([]);
+    setRawPontosExtrasColaboradores([]);
+    setRawVendasCorporativasColaboradores([]);
     setImagePreview('');
     setProfileImage(null);
     setProfileImageId('');
     setNewUserPassword('');
     setConfirmNewUserPassword('');
+    setPasswordData({
+      currentPassword: '',
+      newPassword: '',
+      confirmPassword: '',
+    });
+    setShowPassword({
+      current: false,
+      new: false,
+      confirm: false,
+      newUser: false,
+      confirmNewUser: false,
+    });
+    setShowPasswordFields(false);
+    setActiveTab('stores');
   }, []);
+
+  // Fetch user data if userId is provided
+  useEffect(() => {
+    if (!userId) {
+      setIsNewUser(true);
+      resetForm();
+      return;
+    }
+
+    if (isOpen) {
+      // Trigger a refetch when the modal opens
+      refetchUser();
+    }
+  }, [userId, isOpen, refetchUser, resetForm]);
+
+  useEffect(() => {
+    if (userDataFromHook) {
+      setUserData(userDataFromHook);
+      setIsNewUser(false);
+    }
+  }, [userDataFromHook]);
 
   // Update form data when userData changes
   useEffect(() => {
@@ -137,22 +185,24 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
       }
 
       setRawColaboradores(userData.colaboradores || []);
+      setRawPontosExtrasColaboradores(userData.pontosExtrasColaboradores || []);
+      setRawVendasCorporativasColaboradores(userData.vendasCorporativasColaboradores || []);
     }
   }, [userData]);
 
-  // Update image preview when profile image URL is fetched
+  // Update image preview when profileImageUrl changes
   useEffect(() => {
     if (profileImageUrl) {
       setImagePreview(profileImageUrl);
     }
   }, [profileImageUrl]);
 
-  // Transform colaboradores data
+  // Transform raw colaboradores data into userStores format
   useEffect(() => {
-    if (rawColaboradores.length > 0 && stores.length > 0 && functions.length > 0) {
+    if (rawColaboradores.length > 0 && lojas.length > 0 && funcoes.length > 0) {
       const transformedStores = rawColaboradores.map(col => {
-        const store = stores.find(s => s.id === col.loja_id) || {};
-        const func = functions.find(f => f.id === col.funcao_id) || {};
+        const store = lojas.find(s => s.id === col.loja_id) || {};
+        const func = funcoes.find(f => f.id === col.funcao_id) || {};
 
         return {
           store_id: col.loja_id,
@@ -161,66 +211,147 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
           storeCode: store.codigo || '',
           functionName: func.nome || '',
           functionCode: func.codigo || '',
-          isDefault: col.loja_id === formData.loja_padrao_id
+          isDefault: col.loja_id === userData?.loja_padrao_id
         };
       });
 
       setUserStores(transformedStores);
     }
-  }, [stores, functions, rawColaboradores, formData.loja_padrao_id]);
+  }, [lojas, funcoes, rawColaboradores, userData]);
 
-  // Fetch functions
-  const fetchFunctions = useCallback(async () => {
-    setIsLoadingFunctions(true);
-    try {
-      const response = await instance.get('funcao/all');;
-      const data = await response.data;
-      console.log('Json Functions:', data);
-      setFunctions(data);
-    } catch (error) {
-      console.error('Error fetching functions:', error);
-      toast.error(error.message || 'Failed to fetch functions', errorToastObject);
-    } finally {
-      setIsLoadingFunctions(false);
-    }
-  }, []);
-
-  const formInitializedRef = useRef(false);
-
-  // Initialize modal
+  // Transform raw pontosExtrasColaboradores data into userPontosExtras format
   useEffect(() => {
-    if (isOpen) {
-      fetchFunctions();
+    if (rawPontosExtrasColaboradores.length > 0 && pontosExtras.length > 0 && funcoes.length > 0) {
+      const transformedPontosExtras = rawPontosExtrasColaboradores.map(col => {
+        const pontoExtra = pontosExtras.find(p => p.id === col.ponto_extra_id) || {};
+        const func = funcoes.find(f => f.id === col.funcao_id) || {};
 
-      if (userId) {
-        setIsNewUser(false);
-        setIsEditing(false);
-        setShowPasswordFields(false);
-        refetchUserData();
-        setPasswordData({
-          currentPassword: '',
-          newPassword: '',
-          confirmPassword: ''
-        });
-        formInitializedRef.current = true;
-      } else {
-        setIsNewUser(true);
-        setIsEditing(true);
+        return {
+          ponto_extra_id: col.ponto_extra_id,
+          function_id: col.funcao_id,
+          pontoExtraName: pontoExtra.nome || '',
+          functionName: func.nome || '',
+          functionCode: func.codigo || '',
+        };
+      });
 
-        // Only reset if the form hasn't been initialized yet
-        if (!formInitializedRef.current) {
-          resetForm();
-          formInitializedRef.current = true;
-        }
-      }
-    } else {
-      // Reset the initialization flag when modal closes
-      formInitializedRef.current = false;
+      setUserPontosExtras(transformedPontosExtras);
     }
-  }, [isOpen, userId, fetchFunctions, refetchUserData, resetForm]);
+  }, [pontosExtras, funcoes, rawPontosExtrasColaboradores]);
 
-  // Add store-function
-  const handleAddStoreFunction = () => {
+  // Transform raw vendasCorporativasColaboradores data into userVendasCorporativas format
+  useEffect(() => {
+    if (rawVendasCorporativasColaboradores.length > 0 && vendasCorporativas.length > 0 && funcoes.length > 0) {
+      const transformedVendasCorporativas = rawVendasCorporativasColaboradores.map(col => {
+        const vendaCorporativa = vendasCorporativas.find(v => v.id === col.venda_corporativa_id) || {};
+        const func = funcoes.find(f => f.id === col.funcao_id) || {};
+
+        return {
+          venda_corporativa_id: col.venda_corporativa_id,
+          function_id: col.funcao_id,
+          vendaCorporativaName: vendaCorporativa.nome || '',
+          functionName: func.nome || '',
+          functionCode: func.codigo || '',
+        };
+      });
+
+      setUserVendasCorporativas(transformedVendasCorporativas);
+    }
+  }, [vendasCorporativas, funcoes, rawVendasCorporativasColaboradores]);
+
+  // Handle form input changes
+  const handleChange = (e) => {
+    const { name, value, type, checked } = e.target;
+    setFormData(prev => ({
+      ...prev,
+      [name]: type === 'checkbox' ? checked : value
+    }));
+  };
+
+  // Handle password input changes
+  const handlePasswordChange = (e) => {
+    const { name, value } = e.target;
+    setPasswordData(prev => ({
+      ...prev,
+      [name]: value
+    }));
+  };
+
+  // Toggle password visibility
+  const togglePasswordVisibility = (field) => {
+    setShowPassword(prev => ({
+      ...prev,
+      [field]: !prev[field]
+    }));
+  };
+
+  // Handle file input change
+  const handleFileChange = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    // Validate file type
+    if (!file.type.startsWith('image/')) {
+      toast.error('Please upload an image file', errorToastObject);
+      return;
+    }
+
+    // Validate file size (max 2MB)
+    if (file.size > 2 * 1024 * 1024) {
+      toast.error('Image size should be less than 2MB', errorToastObject);
+      return;
+    }
+
+    setProfileImage(file);
+
+    // Create preview
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      setImagePreview(reader.result);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  // Handle file upload button click
+  const handleUploadClick = () => {
+    fileInputRef.current.click();
+  };
+
+  // Handle remove image
+  const handleRemoveImage = async () => {
+    if (isNewUser || !userData?.profile_img) {
+      // Just clear the preview for new users or users without an image
+      setProfileImage(null);
+      setImagePreview('');
+      setProfileImageId('');
+      return;
+    }
+
+    // For existing users with an image, delete it from the server
+    try {
+      setIsDeletingImage(true);
+      await deleteProfileImage(userId);
+      setProfileImage(null);
+      setImagePreview('');
+      setProfileImageId('');
+      toast.success('Profile image removed');
+    } catch (error) {
+      console.error('Error removing profile image:', error);
+      toast.error('Failed to remove profile image', errorToastObject);
+    } finally {
+      setIsDeletingImage(false);
+    }
+  };
+
+  // Handle view image
+  const handleViewImage = () => {
+    if (imagePreview || profileImageUrl) {
+      setIsImagePreviewModalOpen(true);
+    }
+  };
+
+  // Handle add store
+  const handleAddStore = () => {
     if (!selectedStore || !selectedFunction) {
       toast.error('Please select both a store and a function', errorToastObject);
       return;
@@ -232,122 +363,116 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
       return;
     }
 
-    const store = stores.find(s => s.id === selectedStore) || {};
-    const func = functions.find(f => f.id === selectedFunction) || {};
+    const store = lojas.find(s => s.id === selectedStore) || {};
+    const func = funcoes.find(f => f.id === selectedFunction) || {};
 
-    const isFirstStore = userStores.length === 0;
-
-    const newStoreFunction = {
+    const newStore = {
       store_id: selectedStore,
       function_id: selectedFunction,
       storeName: store.nome || '',
       storeCode: store.codigo || '',
       functionName: func.nome || '',
       functionCode: func.codigo || '',
-      isDefault: userStores.length === 0
+      isDefault: userStores.length === 0 // First store is default
     };
 
-    if (isFirstStore) {
-      setFormData(prev => ({
-        ...prev,
-        loja_padrao_id: selectedStore
-      }));
-    }
-
-    setUserStores(prev => [...prev, newStoreFunction]);
+    setUserStores(prev => [...prev, newStore]);
     setSelectedStore('');
     setSelectedFunction('');
   };
 
-  // Remove store
+  // Handle add ponto extra
+  const handleAddPontoExtra = () => {
+    if (!selectedPontoExtra || !selectedFunction) {
+      toast.error('Please select both a ponto extra and a function', errorToastObject);
+      return;
+    }
+
+    const pontoExtraExists = userPontosExtras.some(item => item.ponto_extra_id === selectedPontoExtra);
+    if (pontoExtraExists) {
+      toast.error('This ponto extra is already assigned to the user', errorToastObject);
+      return;
+    }
+
+    const pontoExtra = pontosExtras.find(p => p.id === selectedPontoExtra) || {};
+    const func = funcoes.find(f => f.id === selectedFunction) || {};
+
+    const newPontoExtra = {
+      ponto_extra_id: selectedPontoExtra,
+      function_id: selectedFunction,
+      pontoExtraName: pontoExtra.nome || '',
+      functionName: func.nome || '',
+      functionCode: func.codigo || '',
+    };
+
+    setUserPontosExtras(prev => [...prev, newPontoExtra]);
+    setSelectedPontoExtra('');
+    setSelectedFunction('');
+  };
+
+  // Handle add venda corporativa
+  const handleAddVendaCorporativa = () => {
+    if (!selectedVendaCorporativa || !selectedFunction) {
+      toast.error('Please select both a venda corporativa and a function', errorToastObject);
+      return;
+    }
+
+    const vendaCorporativaExists = userVendasCorporativas.some(item => item.venda_corporativa_id === selectedVendaCorporativa);
+    if (vendaCorporativaExists) {
+      toast.error('This venda corporativa is already assigned to the user', errorToastObject);
+      return;
+    }
+
+    const vendaCorporativa = vendasCorporativas.find(v => v.id === selectedVendaCorporativa) || {};
+    const func = funcoes.find(f => f.id === selectedFunction) || {};
+
+    const newVendaCorporativa = {
+      venda_corporativa_id: selectedVendaCorporativa,
+      function_id: selectedFunction,
+      vendaCorporativaName: vendaCorporativa.nome || '',
+      functionName: func.nome || '',
+      functionCode: func.codigo || '',
+    };
+
+    setUserVendasCorporativas(prev => [...prev, newVendaCorporativa]);
+    setSelectedVendaCorporativa('');
+    setSelectedFunction('');
+  };
+
+  // Handle remove store
   const handleRemoveStore = (storeId) => {
     const updatedStores = userStores.filter(item => item.store_id !== storeId);
 
-    if (updatedStores.length > 0 && userStores.find(s => s.store_id === storeId)?.isDefault) {
+    // If we removed the default store and there are other stores, make the first one default
+    if (userStores.find(s => s.store_id === storeId)?.isDefault && updatedStores.length > 0) {
       updatedStores[0].isDefault = true;
     }
 
     setUserStores(updatedStores);
   };
 
-  // Set default store
+  // Handle remove ponto extra
+  const handleRemovePontoExtra = (pontoExtraId) => {
+    setUserPontosExtras(prev => prev.filter(item => item.ponto_extra_id !== pontoExtraId));
+  };
+
+  // Handle remove venda corporativa
+  const handleRemoveVendaCorporativa = (vendaCorporativaId) => {
+    setUserVendasCorporativas(prev => prev.filter(item => item.venda_corporativa_id !== vendaCorporativaId));
+  };
+
+  // Handle set default store
   const handleSetDefaultStore = (storeId) => {
-    setUserStores(prev =>
-      prev.map(item => ({
-        ...item,
-        isDefault: item.store_id === storeId
-      }))
-    );
+    setUserStores(prev => prev.map(item => ({
+      ...item,
+      isDefault: item.store_id === storeId
+    })));
   };
 
-  // Handle file input click
-  const handleBrowseClick = () => {
-    if (fileInputRef.current) {
-      fileInputRef.current.click();
-    }
-  };
-
-  // Image upload - IMPROVED
-  const handleImageChange = (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-
-    console.log('Selected file:', file);
-
-    // Validate file type
-    if (!file.type.startsWith('image/')) {
-      toast.error('Please select an image file', errorToastObject);
-      return;
-    }
-
-    // Validate file size (5MB max)
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error('Image size should be less than 5MB', errorToastObject);
-      return;
-    }
-
-    setProfileImage(file);
-    console.log('Profile image set:', file);
-
-    // Create a preview
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setImagePreview(reader.result);
-    };
-    reader.readAsDataURL(file);
-  };
-
-  // Handle image removal - IMPROVED
-  const handleRemoveImage = async () => {
-    if (userId && !isNewUser && formData.profile_img) {
-      try {
-        await deleteProfileImage(userId);
-        toast.success('Profile image removed successfully');
-        setImagePreview('');
-        setProfileImage(null);
-        setProfileImageId('');
-        setFormData(prev => ({ ...prev, profile_img: '' }));
-      } catch (error) {
-        console.error('Error removing profile image:', error);
-        toast.error('Failed to remove profile image', errorToastObject);
-      }
-    } else {
-      // Just clear the local state for new users
-      setImagePreview('');
-      setProfileImage(null);
-    }
-  };
-
-  // Open image preview modal
-  const handleViewImage = () => {
-    if (imagePreview || profileImageUrl) {
-      setIsImagePreviewModalOpen(true);
-    }
-  };
-
+  // Check if form has changes
   const checkForChanges = () => {
     if (isNewUser) return true; // Always submit for new users
-    
+
     // Compare basic user data
     const originalData = {
       username: userData?.username || '',
@@ -356,7 +481,7 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
       ativo: userData?.ativo ?? true,
       loja_padrao_id: userData?.loja_padrao_id || '',
     };
-    
+
     const currentData = {
       username: formData.username,
       email: formData.email,
@@ -364,23 +489,29 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
       ativo: formData.ativo,
       loja_padrao_id: userStores.find(s => s.isDefault)?.store_id || '',
     };
-    
+
     // Check if basic user data has changed
     const basicDataChanged = haveUserRecordsChanged(currentData, originalData);
-    
+
     // Check if store assignments have changed
     const storeAssignmentsChanged = checkStoreAssignmentsChanged();
-    
-    return basicDataChanged || storeAssignmentsChanged;
+
+    // Check if ponto extra assignments have changed
+    const pontoExtraAssignmentsChanged = checkPontoExtraAssignmentsChanged();
+
+    // Check if venda corporativa assignments have changed
+    const vendaCorporativaAssignmentsChanged = checkVendaCorporativaAssignmentsChanged();
+
+    return basicDataChanged || storeAssignmentsChanged || pontoExtraAssignmentsChanged || vendaCorporativaAssignmentsChanged;
   };
-  
-  // Add this helper function to check store assignments
+
+  // Check if store assignments have changed
   const checkStoreAssignmentsChanged = () => {
     if (!userData?.colaboradores) return true;
-    
+
     // If number of stores changed
     if (userData.colaboradores.length !== userStores.length) return true;
-    
+
     // Create a map of original store assignments
     const originalStoreMap = new Map();
     userData.colaboradores.forEach(col => {
@@ -389,36 +520,92 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
         isDefault: col.loja_id === userData.loja_padrao_id
       });
     });
-    
+
     // Check if any store assignment changed
     for (const store of userStores) {
       const originalStore = originalStoreMap.get(store.store_id);
-      
+
       // If store wasn't originally assigned or function changed or default status changed
-      if (!originalStore || 
-          originalStore.funcao_id !== store.function_id || 
-          originalStore.isDefault !== store.isDefault) {
+      if (!originalStore ||
+        originalStore.funcao_id !== store.function_id ||
+        originalStore.isDefault !== store.isDefault) {
         return true;
       }
     }
-    
+
     return false;
   };
-  
 
+  // Check if ponto extra assignments have changed
+  const checkPontoExtraAssignmentsChanged = () => {
+    if (!userData?.pontosExtrasColaboradores) return userPontosExtras.length > 0;
+
+    // If number of pontos extras changed
+    if (userData.pontosExtrasColaboradores.length !== userPontosExtras.length) return true;
+
+    // Create a map of original ponto extra assignments
+    const originalPontoExtraMap = new Map();
+    userData.pontosExtrasColaboradores.forEach(col => {
+      originalPontoExtraMap.set(col.ponto_extra_id, {
+        funcao_id: col.funcao_id
+      });
+    });
+
+    // Check if any ponto extra assignment changed
+    for (const pontoExtra of userPontosExtras) {
+      const originalPontoExtra = originalPontoExtraMap.get(pontoExtra.ponto_extra_id);
+
+      // If ponto extra wasn't originally assigned or function changed
+      if (!originalPontoExtra || originalPontoExtra.funcao_id !== pontoExtra.function_id) {
+        return true;
+      }
+    }
+
+    return false;
+  };
+
+  // Check if venda corporativa assignments have changed
+  const checkVendaCorporativaAssignmentsChanged = () => {
+    if (!userData?.vendasCorporativasColaboradores) return userVendasCorporativas.length > 0;
+
+    // If number of vendas corporativas changed
+    if (userData.vendasCorporativasColaboradores.length !== userVendasCorporativas.length) return true;
+
+    // Create a map of original venda corporativa assignments
+    const originalVendaCorporativaMap = new Map();
+    userData.vendasCorporativasColaboradores.forEach(col => {
+      originalVendaCorporativaMap.set(col.venda_corporativa_id, {
+        funcao_id: col.funcao_id
+      });
+    });
+
+    // Check if any venda corporativa assignment changed
+    for (const vendaCorporativa of userVendasCorporativas) {
+      const originalVendaCorporativa = originalVendaCorporativaMap.get(vendaCorporativa.venda_corporativa_id);
+
+      // If venda corporativa wasn't originally assigned or function changed
+      if (!originalVendaCorporativa || originalVendaCorporativa.funcao_id !== vendaCorporativa.function_id) {
+        return true;
+      }
+    }
+
+    return false;
+  };
+
+  // Handle form submission
   const handleSubmit = async (e) => {
     e.preventDefault();
-  
+
     try {
       setIsSubmitting(true);
-  
+
       // Validate required fields
       if (!formData.username || !formData.email) {
         toast.error('Username and email are required', errorToastObject);
         setIsSubmitting(false);
         return;
       }
-  
+
       // Validate password for new users
       if (isNewUser) {
         if (!newUserPassword) {
@@ -426,14 +613,20 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
           setIsSubmitting(false);
           return;
         }
-  
+
         if (newUserPassword !== confirmNewUserPassword) {
           toast.error('Passwords do not match', errorToastObject);
           setIsSubmitting(false);
           return;
         }
+
+        if (newUserPassword.length < 6) {
+          toast.error('Password must be at least 6 characters long', errorToastObject);
+          setIsSubmitting(false);
+          return;
+        }
       }
-  
+
       // Validate store assignments
       if (userStores.length === 0) {
         toast.error('User must be assigned to at least one store', errorToastObject);
@@ -441,13 +634,14 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
         return;
       }
 
+      // Check if there are any changes for existing users
       if (!isNewUser) {
         const hasChanges = checkForChanges();
-        const hasPasswordChanges = showPasswordFields && 
-                                  passwordData.currentPassword && 
-                                  passwordData.newPassword;
+        const hasPasswordChanges = showPasswordFields &&
+          passwordData.currentPassword &&
+          passwordData.newPassword;
         const hasImageChanges = !!profileImage;
-        
+
         // If no changes at all, inform the user and exit
         if (!hasChanges && !hasPasswordChanges && !hasImageChanges) {
           toast.info('No changes detected');
@@ -455,148 +649,126 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
           onClose();
           return;
         }
-      }
-  
-      // Get default store
-      const defaultStoreId = userStores.find(s => s.isDefault)?.store_id || userStores[0].store_id;
-      
-      let updatedUserData;
-      
-      // STEP 1: Handle password update for existing users FIRST
-      if (!isNewUser && showPasswordFields &&
-          passwordData.currentPassword &&
-          passwordData.newPassword) {
-  
-        if (passwordData.newPassword !== passwordData.confirmPassword) {
-          toast.error('New passwords do not match', errorToastObject);
-          setIsSubmitting(false);
-          return;
-        }
-  
-        try {
-          
-          await updatePassword({
-            id: userId,
-            ativo:formData.ativo,
-            currentPassword: passwordData.currentPassword,
-            newPassword: passwordData.newPassword
-          });
-          toast.success('Password updated successfully');
-          if (!checkForChanges() && !profileImage) {
+
+        // Handle password update for existing users
+        if (showPasswordFields && passwordData.currentPassword && passwordData.newPassword) {
+          if (passwordData.newPassword !== passwordData.confirmPassword) {
+            toast.error('New passwords do not match', errorToastObject);
             setIsSubmitting(false);
-            onClose();
             return;
           }
-          return
-        } catch (passwordError) {
-          console.error('Error updating password:', passwordError);
-          toast.error(passwordError.response?.data?.error || 'Failed to update password', errorToastObject);
-          return;
+
+          if (passwordData.newPassword.length < 6) {
+            toast.error('Password must be at least 6 characters long', errorToastObject);
+            setIsSubmitting(false);
+            return;
+          }
+
+          try {
+            setIsUpdatingPassword(true);
+            await updatePassword({
+              id: userId,
+              ativo: formData.ativo,
+              currentPassword: passwordData.currentPassword,
+              newPassword: passwordData.newPassword
+            });
+            toast.success('Password updated successfully');
+          } catch (error) {
+            console.error('Error updating password:', error);
+            toast.error(error.response?.data?.error || 'Failed to update password', errorToastObject);
+            setIsSubmitting(false);
+            setIsUpdatingPassword(false);
+            return;
+          } finally {
+            setIsUpdatingPassword(false);
+          }
         }
       }
-  
-      // STEP 2: Handle user data update
+
+      // Get default store ID
+      const defaultStoreId = userStores.find(s => s.isDefault)?.store_id || userStores[0].store_id;
+
+      // Prepare form data for submission
+      const formDataToSubmit = new FormData();
+
+      // Add basic user data
+      formDataToSubmit.append('username', formData.username);
+      formDataToSubmit.append('email', formData.email);
+      formDataToSubmit.append('fullName', formData.fullName || '');
+      formDataToSubmit.append('ativo', formData.ativo);
+      formDataToSubmit.append('loja_padrao_id', defaultStoreId);
+
+      // Add ID for existing users
+      if (!isNewUser) {
+        formDataToSubmit.append('id', userId);
+      }
+
+      // Add password for new users
+      if (isNewUser) {
+        formDataToSubmit.append('password', newUserPassword);
+      }
+
+      // Add profile image if selected
       if (profileImage) {
-        // Create a FormData object for image upload
-        const formDataToSubmit = new FormData();
-  
-        // Add ID for existing users
-        if (!isNewUser) {
-          formDataToSubmit.append('id', userId);
-        }
-  
-        // Add basic user data
-        formDataToSubmit.append('username', formData.username);
-        formDataToSubmit.append('email', formData.email);
-        formDataToSubmit.append('fullName', formData.fullName);
-        formDataToSubmit.append('loja_padrao_id', defaultStoreId);
-        formDataToSubmit.append('ativo', Boolean(formData.ativo));
-  
-        // Add password for new users ONLY
-        if (isNewUser) {
-          formDataToSubmit.append('password', newUserPassword);
-        }
-  
-        // Add colaboradores as JSON string
-        const colaboradoresData = JSON.stringify(userStores.map(item => ({
-          loja_id: item.store_id,
-          funcao_id: item.function_id
-        })));
-        formDataToSubmit.append('colaboradores', colaboradoresData);
-  
-        // Add the profile image
         formDataToSubmit.append('profile_img', profileImage);
-  
-        // Create or update user with FormData
-        if (isNewUser) {
-          updatedUserData = await createColaborador(formDataToSubmit);
-        } else {
-          updatedUserData = await updateColaborador(formDataToSubmit);
-        }
-      } else {
-        // No profile image, use regular JSON object
-        const userData = {
-          username: formData.username,
-          email: formData.email,
-          fullName: formData.fullName,
-          loja_padrao_id: defaultStoreId,
-          ativo: Boolean(formData.ativo),
-          colaboradores: userStores.map(item => ({
-            loja_id: item.store_id,
-            funcao_id: item.function_id
-          }))
-        };
-  
-        // Add ID for existing users
-        if (!isNewUser) {
-          userData.id = userId;
-        }
-  
-        // Add password for new users ONLY
-        if (isNewUser) {
-          userData.password = newUserPassword;
-        }
-  
-        // Create or update user
-        if (isNewUser) {
-          updatedUserData = await createColaborador(userData);
-        } else {
-          updatedUserData = await updateColaborador(userData);
-        }
       }
-  
-      // Call onSave with the updated user data before closing
-      console.log('Updated User Data:', updatedUserData);
-      if (onSave) onSave(updatedUserData);
-  
+
+      // Add store assignments
+      const colaboradoresData = userStores.map(store => ({
+        loja_id: store.store_id,
+        funcao_id: store.function_id
+      }));
+      formDataToSubmit.append('colaboradores', JSON.stringify(colaboradoresData));
+
+      // Add ponto extra assignments
+      if (userPontosExtras.length > 0) {
+        const pontosExtrasData = userPontosExtras.map(pontoExtra => ({
+          ponto_extra_id: pontoExtra.ponto_extra_id,
+          funcao_id: pontoExtra.function_id
+        }));
+        formDataToSubmit.append('pontosExtrasFuncionarios', JSON.stringify(pontosExtrasData));
+      }
+
+      // Add venda corporativa assignments
+      if (userVendasCorporativas.length > 0) {
+        const vendasCorporativasData = userVendasCorporativas.map(vendaCorporativa => ({
+          venda_corporativa_id: vendaCorporativa.venda_corporativa_id,
+          funcao_id: vendaCorporativa.function_id
+        }));
+        formDataToSubmit.append('vendasCorporativasFuncionarios', JSON.stringify(vendasCorporativasData));
+      }
+
+      // Create or update user
+      let result;
+      if (isNewUser) {
+        setIsCreating(true);
+        result = await createColaborador(formDataToSubmit);
+        toast.success('User created successfully');
+      } else {
+        setIsUpdating(true);
+        result = await updateColaborador(formDataToSubmit);
+        toast.success('User updated successfully');
+      }
+
+      // Call onSave callback with the result
+      if (onSave) {
+        onSave(result);
+      }
+
       // Close modal
       onClose();
     } catch (error) {
       console.error('Error saving user:', error);
-      toast.error(error.response?.data?.message || 'Failed to save user', errorToastObject);
+      toast.error(error.response?.data?.error || 'Failed to save user', errorToastObject);
     } finally {
       setIsSubmitting(false);
+      setIsCreating(false);
+      setIsUpdating(false);
     }
   };
 
-  // Form field changes
-  const handleChange = (e) => {
-    const { name, value, type, checked } = e.target;
-    setFormData(prev => ({
-      ...prev,
-      [name]: type === 'checkbox' ? checked : (value ?? '')
-    }));
-  };
-  // Password field changes
-  const handlePasswordChange = (e) => {
-    const { name, value } = e.target;
-    setPasswordData(prev => ({
-      ...prev,
-      [name]: value
-    }));
-  };
-
-  // Permission check
+  // Check if user has admin permissions
+  const isAdmin = capacidades.some(cap => cap.codigo === 'ADMIN');
   const canEdit = isAdmin || formData.capacidades?.some(cap => cap.codigo === 'ADMIN');
 
   // If modal is not open, don't render anything
@@ -605,10 +777,7 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
   return (
     <div className="fixed inset-0 z-50 overflow-hidden">
       {/* Backdrop */}
-      <div
-        className="fixed inset-0 bg-black bg-opacity-50"
-        onClick={onClose}
-      ></div>
+      <div className="fixed inset-0 bg-black bg-opacity-50" onClick={onClose}></div>
 
       {/* Modal */}
       <div className="flex items-center justify-center min-h-screen p-4">
@@ -616,7 +785,7 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
           className="relative bg-base-100 rounded-lg shadow-xl w-full max-w-md max-h-[90vh] overflow-y-auto text-sm"
           onClick={(e) => e.stopPropagation()}
         >
-          {isLoading && <Loading />}
+          {isLoadingAll && <Loading />}
 
           <div className="p-4">
             {/* Header */}
@@ -644,11 +813,18 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
                 )}
                 <div className="avatar">
                   <div className="w-16 h-16 rounded-full ring ring-primary ring-offset-base-100 ring-offset-2 relative group">
-                    <img
-                      src={imagePreview || formData.profile_img || avatar}
-                      alt="Profile"
-                      className="object-cover"
-                    />
+                    {imagePreview ? (
+                      <img
+                        src={imagePreview}
+                        alt="Profile"
+                        className="object-cover w-full h-full"
+                      />
+                    ) : (
+                      <ProfileImage
+                        publicId={formData.profile_img}
+                        size="w-16 h-16"
+                      />
+                    )}
                     {(imagePreview || formData.profile_img) && (
                       <div
                         className="absolute inset-0 bg-black bg-opacity-50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity rounded-full cursor-pointer"
@@ -660,144 +836,129 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
                   </div>
                 </div>
 
-                {isEditing && (
-                  <div className="form-control mt-1 w-full">
-                    <label className="label py-0">
-                      <span className="label-text text-xs">Profile Picture</span>
-                    </label>
-                    <div className="flex gap-2 items-center">
-                      {/* Hidden file input */}
-                      <input
-                        type="file"
-                        ref={fileInputRef}
-                        onChange={handleImageChange}
-                        accept="image/*"
-                        className="hidden"
-                      />
+                <div className="form-control mt-1 w-full">
+                  <div className="flex gap-2 items-center justify-center">
+                    {/* Hidden file input */}
+                    <input
+                      type="file"
+                      ref={fileInputRef}
+                      onChange={handleFileChange}
+                      accept="image/*"
+                      className="hidden"
+                    />
 
-                      {/* Custom upload button */}
+                    {/* Upload button */}
+                    <button
+                      type="button"
+                      onClick={handleUploadClick}
+                      className="btn btn-outline btn-xs"
+                      disabled={isLoadingAll}
+                    >
+                      <FaFileUpload className="mr-1 text-xs" /> Choose File
+                    </button>
+
+                    {/* View button - only show if there's an image */}
+                    {(imagePreview || formData.profile_img) && (
                       <button
                         type="button"
-                        onClick={handleBrowseClick}
-                        className="btn btn-outline btn-xs"
+                        onClick={handleViewImage}
+                        className="btn btn-outline btn-info btn-xs"
+                        disabled={isLoadingAll}
                       >
-                        <FaFileUpload className="mr-1 text-xs" /> Choose File
+                        <FaEye className="mr-1 text-xs" /> View
                       </button>
+                    )}
 
-                      {/* View button - only show if there's an image */}
-                      {(imagePreview || formData.profile_img) && (
-                        <button
-                          type="button"
-                          onClick={handleViewImage}
-                          className="btn btn-outline btn-info btn-xs"
-                        >
-                          <FaEye className="mr-1 text-xs" /> View
-                        </button>
-                      )}
-
-                      {/* Remove button - only show if there's an image */}
-                      {(imagePreview || formData.profile_img) && (
-                        <button
-                          type="button"
-                          onClick={handleRemoveImage}
-                          className="btn btn-outline btn-error btn-xs"
-                        >
-                          <FaTrash className="text-xs" />
-                        </button>
-                      )}
-                    </div>
-
-                    {/* Show selected file name */}
-                    {profileImage && (
-                      <div className="mt-1 text-xs">
-                        Selected: {profileImage.name.length > 20
-                          ? profileImage.name.substring(0, 20) + '...'
-                          : profileImage.name}
-                      </div>
+                    {/* Remove button - only show if there's an image */}
+                    {(imagePreview || formData.profile_img) && (
+                      <button
+                        type="button"
+                        onClick={handleRemoveImage}
+                        className="btn btn-outline btn-error btn-xs"
+                        disabled={isLoadingAll}
+                      >
+                        <FaTrash className="text-xs" />
+                      </button>
                     )}
                   </div>
-                )}
-              </div>
 
-              {/* Edit/Active Toggle */}
-              {!isNewUser && (
-                <div className="flex justify-between items-center mb-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (isEditing) {
-                        setIsEditing(false);
-                        refetchUserData();
-                      } else {
-                        setIsEditing(true);
-                      }
-                    }}
-                    className="btn btn-primary btn-xs"
-                    disabled={!canEdit || isLoading}
-                  >
-                    {isEditing ? <FaTimes className="mr-1" /> : <FaEdit className="mr-1" />}
-                    {isEditing ? 'Cancel' : 'Edit'}
-                  </button>
-
-                  <label className="label cursor-pointer">
-                    <span className="label-text mr-2 text-xs">Active</span>
-                    <input
-                      type="checkbox"
-                      name="ativo"
-                      className="toggle toggle-primary toggle-xs"
-                      checked={formData.ativo}
-                      onChange={handleChange}
-                      disabled={!isEditing || !canEdit || isLoading}
-                    />
-                  </label>
+                  {/* Show selected file name */}
+                  {profileImage && (
+                    <div className="mt-1 text-xs text-center">
+                      Selected: {profileImage.name.length > 20
+                        ? profileImage.name.substring(0, 20) + '...'
+                        : profileImage.name}
+                    </div>
+                  )}
                 </div>
-              )}
+              </div>
 
               {/* Basic Info */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                 <div className="form-control">
                   <label className="label py-0">
-                    <span className="label-text text-xs">Username</span>
+                    <span className="label-text text-xs">Username <span className="text-error">*</span></span>
                   </label>
                   <input
                     type="text"
                     name="username"
                     className="input input-bordered input-sm w-full"
-                    value={formData.username || ""}
+                    value={formData.username}
                     onChange={handleChange}
-                    disabled={!isEditing || isLoading}
+                    disabled={isLoadingAll}
                     required
                   />
                 </div>
 
                 <div className="form-control">
                   <label className="label py-0">
-                    <span className="label-text text-xs">Email</span>
+                    <span className="label-text text-xs">Email <span className="text-error">*</span></span>
                   </label>
                   <input
                     type="email"
                     name="email"
                     className="input input-bordered input-sm w-full"
-                    value={formData.email || ''}
+                    value={formData.email}
                     onChange={handleChange}
-                    disabled={!isEditing || isLoading}
+                    disabled={isLoadingAll}
                     required
                   />
                 </div>
               </div>
 
-              <div className="form-control">
-                <label className="label py-0">
-                  <span className="label-text text-xs">Full Name</span>
-                </label>
-                <input
-                  type="text"
-                  name="fullName"
-                  className="input input-bordered input-sm w-full"
-                  value={formData.fullName || ''}
-                  onChange={handleChange}
-                  disabled={!isEditing || isLoading}
-                />
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                <div className="form-control">
+                  <label className="label py-0">
+                    <span className="label-text text-xs">Full Name</span>
+                  </label>
+                  <input
+                    type="text"
+                    name="fullName"
+                    className="input input-bordered input-sm w-full"
+                    value={formData.fullName}
+                    onChange={handleChange}
+                    disabled={isLoadingAll}
+                  />
+                </div>
+
+                {!isNewUser && (
+                  <div className="form-control">
+                    <label className="label py-0">
+                      <span className="label-text text-xs">Status</span>
+                    </label>
+                    <label className="label cursor-pointer justify-start gap-2">
+                      <input
+                        type="checkbox"
+                        name="ativo"
+                        className="toggle toggle-primary toggle-sm"
+                        checked={formData.ativo}
+                        onChange={handleChange}
+                        disabled={isLoadingAll}
+                      />
+                      <span className="label-text">Active</span>
+                    </label>
+                  </div>
+                )}
               </div>
 
               {/* Password fields for new users */}
@@ -807,34 +968,52 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
                     <label className="label py-0">
                       <span className="label-text text-xs">Password <span className="text-error">*</span></span>
                     </label>
-                    <input
-                      type="password"
-                      className="input input-bordered input-sm w-full"
-                      value={newUserPassword || ''}
-                      onChange={(e) => setNewUserPassword(e.target.value)}
-                      disabled={isLoading}
-                      required
-                    />
+                    <div className="relative">
+                      <input
+                        type={showPassword.newUser ? "text" : "password"}
+                        className="input input-bordered input-sm w-full pr-10"
+                        value={newUserPassword}
+                        onChange={(e) => setNewUserPassword(e.target.value)}
+                        disabled={isLoadingAll}
+                        required
+                      />
+                      <button
+                        type="button"
+                        className="absolute inset-y-0 right-0 pr-3 flex items-center"
+                        onClick={() => togglePasswordVisibility('newUser')}
+                      >
+                        {showPassword.newUser ? <FaEyeSlash className="text-gray-400" /> : <FaEye className="text-gray-400" />}
+                      </button>
+                    </div>
                   </div>
 
                   <div className="form-control">
                     <label className="label py-0">
                       <span className="label-text text-xs">Confirm Password <span className="text-error">*</span></span>
                     </label>
-                    <input
-                      type="password"
-                      className="input input-bordered input-sm w-full"
-                      value={confirmNewUserPassword || ''}
-                      onChange={(e) => setConfirmNewUserPassword(e.target.value)}
-                      disabled={isLoading}
-                      required
-                    />
+                    <div className="relative">
+                      <input
+                        type={showPassword.confirmNewUser ? "text" : "password"}
+                        className="input input-bordered input-sm w-full pr-10"
+                        value={confirmNewUserPassword}
+                        onChange={(e) => setConfirmNewUserPassword(e.target.value)}
+                        disabled={isLoadingAll}
+                        required
+                      />
+                      <button
+                        type="button"
+                        className="absolute inset-y-0 right-0 pr-3 flex items-center"
+                        onClick={() => togglePasswordVisibility('confirmNewUser')}
+                      >
+                        {showPassword.confirmNewUser ? <FaEyeSlash className="text-gray-400" /> : <FaEye className="text-gray-400" />}
+                      </button>
+                    </div>
                   </div>
                 </div>
               )}
 
               {/* Password change option for existing users */}
-              {!isNewUser && isEditing && (
+              {!isNewUser && (
                 <div className="form-control">
                   <label className="cursor-pointer label justify-start gap-2 py-0">
                     <input
@@ -842,7 +1021,7 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
                       className="checkbox checkbox-primary checkbox-xs"
                       checked={showPasswordFields}
                       onChange={() => setShowPasswordFields(!showPasswordFields)}
-                      disabled={isLoading}
+                      disabled={isLoadingAll}
                     />
                     <span className="label-text text-xs">Change Password</span>
                   </label>
@@ -853,15 +1032,24 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
                         <label className="label py-0">
                           <span className="label-text text-xs">Current Password <span className="text-error">*</span></span>
                         </label>
-                        <input
-                          type="password"
-                          name="currentPassword"
-                          className="input input-bordered input-sm w-full"
-                          value={passwordData.currentPassword || ''}
-                          onChange={handlePasswordChange}
-                          disabled={isLoading}
-                          required={showPasswordFields}
-                        />
+                        <div className="relative">
+                          <input
+                            type={showPassword.current ? "text" : "password"}
+                            name="currentPassword"
+                            className="input input-bordered input-sm w-full pr-10"
+                            value={passwordData.currentPassword}
+                            onChange={handlePasswordChange}
+                            disabled={isLoadingAll}
+                            required={showPasswordFields}
+                          />
+                          <button
+                            type="button"
+                            className="absolute inset-y-0 right-0 pr-3 flex items-center"
+                            onClick={() => togglePasswordVisibility('current')}
+                          >
+                            {showPassword.current ? <FaEyeSlash className="text-gray-400" /> : <FaEye className="text-gray-400" />}
+                          </button>
+                        </div>
                       </div>
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
@@ -869,30 +1057,48 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
                           <label className="label py-0">
                             <span className="label-text text-xs">New Password <span className="text-error">*</span></span>
                           </label>
-                          <input
-                            type="password"
-                            name="newPassword"
-                            className="input input-bordered input-sm w-full"
-                            value={passwordData.newPassword || ''}
-                            onChange={handlePasswordChange}
-                            disabled={isLoading}
-                            required={showPasswordFields}
-                          />
+                          <div className="relative">
+                            <input
+                              type={showPassword.new ? "text" : "password"}
+                              name="newPassword"
+                              className="input input-bordered input-sm w-full pr-10"
+                              value={passwordData.newPassword}
+                              onChange={handlePasswordChange}
+                              disabled={isLoadingAll}
+                              required={showPasswordFields}
+                            />
+                            <button
+                              type="button"
+                              className="absolute inset-y-0 right-0 pr-3 flex items-center"
+                              onClick={() => togglePasswordVisibility('new')}
+                            >
+                              {showPassword.new ? <FaEyeSlash className="text-gray-400" /> : <FaEye className="text-gray-400" />}
+                            </button>
+                          </div>
                         </div>
 
                         <div className="form-control">
                           <label className="label py-0">
                             <span className="label-text text-xs">Confirm New Password <span className="text-error">*</span></span>
                           </label>
-                          <input
-                            type="password"
-                            name="confirmPassword"
-                            className="input input-bordered input-sm w-full"
-                            value={passwordData.confirmPassword || ''}
-                            onChange={handlePasswordChange}
-                            disabled={isLoading}
-                            required={showPasswordFields}
-                          />
+                          <div className="relative">
+                            <input
+                              type={showPassword.confirm ? "text" : "password"}
+                              name="confirmPassword"
+                              className="input input-bordered input-sm w-full pr-10"
+                              value={passwordData.confirmPassword}
+                              onChange={handlePasswordChange}
+                              disabled={isLoadingAll}
+                              required={showPasswordFields}
+                            />
+                            <button
+                              type="button"
+                              className="absolute inset-y-0 right-0 pr-3 flex items-center"
+                              onClick={() => togglePasswordVisibility('confirm')}
+                            >
+                              {showPassword.confirm ? <FaEyeSlash className="text-gray-400" /> : <FaEye className="text-gray-400" />}
+                            </button>
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -900,58 +1106,78 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
                 </div>
               )}
 
-              {/* Store Assignments Section */}
-              <div className="form-control mt-2">
-                <h3 className="text-sm font-semibold mb-1">Store Assignments</h3>
+              {/* Tabs for different assignments */}
+              <div className="tabs tabs-boxed">
+                <a
+                  className={`tab ${activeTab === 'stores' ? 'tab-active' : ''}`}
+                  onClick={() => setActiveTab('stores')}
+                >
+                  Stores
+                </a>
+                <a
+                  className={`tab ${activeTab === 'pontosExtras' ? 'tab-active' : ''}`}
+                  onClick={() => setActiveTab('pontosExtras')}
+                >
+                  Pontos Extras
+                </a>
+                <a
+                  className={`tab ${activeTab === 'vendasCorporativas' ? 'tab-active' : ''}`}
+                  onClick={() => setActiveTab('vendasCorporativas')}
+                >
+                  Vendas Corp.
+                </a>
+              </div>
 
-                {/* Current store assignments */}
-                {userStores.length > 0 && (
-                  <div className="overflow-x-auto mb-2">
-                    <table className="table table-xs w-full">
-                      <thead>
-                        <tr>
-                          <th>Store</th>
-                          <th>Function</th>
-                          <th>Default</th>
-                          <th>Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {userStores.map((item) => (
-                          <tr key={item.store_id}>
-                            <td>{item.storeName} ({item.storeCode})</td>
-                            <td>{item.functionName} ({item.functionCode})</td>
-                            <td>
-                              <input
-                                type="radio"
-                                name="defaultStore"
-                                className="radio radio-primary radio-xs"
-                                checked={item.isDefault}
-                                onChange={() => handleSetDefaultStore(item.store_id)}
-                                disabled={!isEditing || userStores.length === 1}
-                              />
-                            </td>
-                            <td>
-                              {isEditing && (
+              {/* Store Assignments Tab */}
+              {activeTab === 'stores' && (
+                <div className="form-control mt-2">
+                  <h3 className="text-sm font-semibold mb-1">Store Assignments <span className="text-error">*</span></h3>
+
+                  {/* Current store assignments */}
+                  {userStores.length > 0 && (
+                    <div className="overflow-x-auto mb-2">
+                      <table className="table table-xs w-full">
+                        <thead>
+                          <tr>
+                            <th>Store</th>
+                            <th>Function</th>
+                            <th>Default</th>
+                            <th>Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {userStores.map((item) => (
+                            <tr key={item.store_id}>
+                              <td>{item.storeName} ({item.storeCode})</td>
+                              <td>{item.functionName} ({item.functionCode})</td>
+                              <td>
+                                <input
+                                  type="radio"
+                                  name="defaultStore"
+                                  className="radio radio-primary radio-xs"
+                                  checked={item.isDefault}
+                                  onChange={() => handleSetDefaultStore(item.store_id)}
+                                  disabled={isLoadingAll || userStores.length === 1}
+                                />
+                              </td>
+                              <td>
                                 <button
                                   type="button"
                                   className="btn btn-error btn-xs btn-square"
                                   onClick={() => handleRemoveStore(item.store_id)}
-                                  disabled={userStores.length === 1} // Can't remove the last store
+                                  disabled={isLoadingAll || userStores.length === 1} // Can't remove the last store
                                 >
                                   <FaTrash className="w-3 h-3" />
                                 </button>
-                              )}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
 
-                {/* Add new store assignment (only in edit mode) */}
-                {isEditing && (
+                  {/* Add new store assignment */}
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-2 p-2 bg-base-200 rounded-lg">
                     <div className="form-control">
                       <label className="label py-0">
@@ -961,10 +1187,10 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
                         className="select select-bordered select-sm w-full"
                         value={selectedStore}
                         onChange={(e) => setSelectedStore(e.target.value)}
-                        disabled={isLoading}
+                        disabled={isLoadingAll}
                       >
                         <option value="">Select Store</option>
-                        {stores.map(store => (
+                        {lojas.map(store => (
                           <option
                             key={store.id}
                             value={store.id}
@@ -984,10 +1210,10 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
                         className="select select-bordered select-sm w-full"
                         value={selectedFunction}
                         onChange={(e) => setSelectedFunction(e.target.value)}
-                        disabled={isLoading || !selectedStore}
+                        disabled={isLoadingAll || !selectedStore}
                       >
                         <option value="">Select Function</option>
-                        {functions.map(func => (
+                        {funcoes.map(func => (
                           <option key={func.id} value={func.id}>
                             {func.nome} - {func.codigo}
                           </option>
@@ -1002,15 +1228,213 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
                       <button
                         type="button"
                         className="btn btn-primary btn-sm"
-                        onClick={handleAddStoreFunction}
-                        disabled={!selectedStore || !selectedFunction || isLoading}
+                        onClick={handleAddStore}
+                        disabled={!selectedStore || !selectedFunction || isLoadingAll}
                       >
                         <FaPlus className="mr-1" /> Add
                       </button>
                     </div>
                   </div>
-                )}
-              </div>
+                </div>
+              )}
+
+              {/* Ponto Extra Assignments Tab */}
+              {activeTab === 'pontosExtras' && (
+                <div className="form-control mt-2">
+                  <h3 className="text-sm font-semibold mb-1">Ponto Extra Assignments</h3>
+
+                  {/* Current ponto extra assignments */}
+                  {userPontosExtras.length > 0 && (
+                    <div className="overflow-x-auto mb-2">
+                      <table className="table table-xs w-full">
+                        <thead>
+                          <tr>
+                            <th>Ponto Extra</th>
+                            <th>Function</th>
+                            <th>Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {userPontosExtras.map((item) => (
+                            <tr key={item.ponto_extra_id}>
+                              <td>{item.pontoExtraName}</td>
+                              <td>{item.functionName} ({item.functionCode})</td>
+                              <td>
+                                <button
+                                  type="button"
+                                  className="btn btn-error btn-xs btn-square"
+                                  onClick={() => handleRemovePontoExtra(item.ponto_extra_id)}
+                                  disabled={isLoadingAll}
+                                >
+                                  <FaTrash className="w-3 h-3" />
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+
+                  {/* Add new ponto extra assignment */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-2 p-2 bg-base-200 rounded-lg">
+                    <div className="form-control">
+                      <label className="label py-0">
+                        <span className="label-text text-xs">Ponto Extra</span>
+                      </label>
+                      <select
+                        className="select select-bordered select-sm w-full"
+                        value={selectedPontoExtra}
+                        onChange={(e) => setSelectedPontoExtra(e.target.value)}
+                        disabled={isLoadingAll}
+                      >
+                        <option value="">Select Ponto Extra</option>
+                        {pontosExtras.map(pontoExtra => (
+                          <option
+                            key={pontoExtra.id}
+                            value={pontoExtra.id}
+                            disabled={userPontosExtras.some(item => item.ponto_extra_id === pontoExtra.id)}
+                          >
+                            {pontoExtra.nome}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="form-control">
+                      <label className="label py-0">
+                        <span className="label-text text-xs">Function</span>
+                      </label>
+                      <select
+                        className="select select-bordered select-sm w-full"
+                        value={selectedFunction}
+                        onChange={(e) => setSelectedFunction(e.target.value)}
+                        disabled={isLoadingAll || !selectedPontoExtra}
+                      >
+                        <option value="">Select Function</option>
+                        {funcoes.map(func => (
+                          <option key={func.id} value={func.id}>
+                            {func.nome} - {func.codigo}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="form-control justify-end">
+                      <label className="label py-0 opacity-0">
+                        <span className="label-text text-xs">Add</span>
+                      </label>
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        onClick={handleAddPontoExtra}
+                        disabled={!selectedPontoExtra || !selectedFunction || isLoadingAll}
+                      >
+                        <FaPlus className="mr-1" /> Add
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Venda Corporativa Assignments Tab */}
+              {activeTab === 'vendasCorporativas' && (
+                <div className="form-control mt-2">
+                  <h3 className="text-sm font-semibold mb-1">Venda Corporativa Assignments</h3>
+
+                  {/* Current venda corporativa assignments */}
+                  {userVendasCorporativas.length > 0 && (
+                    <div className="overflow-x-auto mb-2">
+                      <table className="table table-xs w-full">
+                        <thead>
+                          <tr>
+                            <th>Venda Corporativa</th>
+                            <th>Function</th>
+                            <th>Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {userVendasCorporativas.map((item) => (
+                            <tr key={item.venda_corporativa_id}>
+                              <td>{item.vendaCorporativaName}</td>
+                              <td>{item.functionName} ({item.functionCode})</td>
+                              <td>
+                                <button
+                                  type="button"
+                                  className="btn btn-error btn-xs btn-square"
+                                  onClick={() => handleRemoveVendaCorporativa(item.venda_corporativa_id)}
+                                  disabled={isLoadingAll}
+                                >
+                                  <FaTrash className="w-3 h-3" />
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+
+                  {/* Add new venda corporativa assignment */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-2 p-2 bg-base-200 rounded-lg">
+                    <div className="form-control">
+                      <label className="label py-0">
+                        <span className="label-text text-xs">Venda Corporativa</span>
+                      </label>
+                      <select
+                        className="select select-bordered select-sm w-full"
+                        value={selectedVendaCorporativa}
+                        onChange={(e) => setSelectedVendaCorporativa(e.target.value)}
+                        disabled={isLoadingAll}
+                      >
+                        <option value="">Select Venda Corporativa</option>
+                        {vendasCorporativas.map(vendaCorporativa => (
+                          <option
+                            key={vendaCorporativa.id}
+                            value={vendaCorporativa.id}
+                            disabled={userVendasCorporativas.some(item => item.venda_corporativa_id === vendaCorporativa.id)}
+                          >
+                            {vendaCorporativa.nome}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="form-control">
+                      <label className="label py-0">
+                        <span className="label-text text-xs">Function</span>
+                      </label>
+                      <select
+                        className="select select-bordered select-sm w-full"
+                        value={selectedFunction}
+                        onChange={(e) => setSelectedFunction(e.target.value)}
+                        disabled={isLoadingAll || !selectedVendaCorporativa}
+                      >
+                        <option value="">Select Function</option>
+                        {funcoes.map(func => (
+                          <option key={func.id} value={func.id}>
+                            {func.nome} - {func.codigo}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="form-control justify-end">
+                      <label className="label py-0 opacity-0">
+                        <span className="label-text text-xs">Add</span>
+                      </label>
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        onClick={handleAddVendaCorporativa}
+                        disabled={!selectedVendaCorporativa || !selectedFunction || isLoadingAll}
+                      >
+                        <FaPlus className="mr-1" /> Add
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* Form Actions */}
               <div className="pt-2 border-t mt-2 flex justify-end gap-2">
@@ -1019,22 +1443,26 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
                     <button
                       type="submit"
                       className="btn btn-primary btn-sm"
-                      disabled={isLoading}
+                      disabled={isLoadingAll}
                     >
                       {isSubmitting ? (
                         <span className="loading loading-spinner loading-xs"></span>
-                      ) : 'Create User'}
+                      ) : (
+                        <>
+                          <FaCheck className="mr-1" /> Create User
+                        </>
+                      )}
                     </button>
                     <button
                       type="button"
                       className="btn btn-ghost btn-sm"
                       onClick={onClose}
-                      disabled={isLoading}
+                      disabled={isLoadingAll}
                     >
                       Cancel
                     </button>
                   </>
-                ) : !isEditing ? (
+                ) : (
                   <>
                     <button
                       type="button"
@@ -1042,40 +1470,30 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
                       onClick={() => {
                         setIsAuthModalOpen(true);
                       }}
-                      disabled={!canEdit || isLoading}
+                      disabled={!canEdit || isLoadingAll}
                     >
                       <FaKey className="mr-1" />
                       Manage Authorizations
                     </button>
 
                     <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      onClick={onClose}
-                      disabled={isLoading}
-                    >
-                      Close
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <button
                       type="submit"
                       className="btn btn-primary btn-sm"
-                      disabled={isLoading}
+                      disabled={isLoadingAll}
                     >
                       {isSubmitting ? (
                         <span className="loading loading-spinner loading-xs"></span>
-                      ) : 'Save Changes'}
+                      ) : (
+                        <>
+                          <FaCheck className="mr-1" /> Save Changes
+                        </>
+                      )}
                     </button>
                     <button
                       type="button"
                       className="btn btn-ghost btn-sm"
-                      onClick={() => {
-                        setIsEditing(false);
-                        refetchUserData();
-                      }}
-                      disabled={isLoading}
+                      onClick={onClose}
+                      disabled={isLoadingAll}
                     >
                       Cancel
                     </button>
@@ -1093,19 +1511,16 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
           isOpen={isAuthModalOpen}
           onClose={() => setIsAuthModalOpen(false)}
           userId={userId}
-          // Pass the complete user data object
           userData={{
             username: formData.username,
             email: formData.email,
             fullName: formData.fullName,
             profile_img: formData.profile_img || imagePreview
           }}
-          // Pass the user's capacidades
           userCapacidades={formData.capacidades || []}
-          // Pass the admin status
           isCurrentUserAdmin={isAdmin}
           onSave={() => {
-            refetchUserData();
+            refetchUser();
             setIsAuthModalOpen(false);
           }}
         />
@@ -1124,3 +1539,5 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
     </div>
   );
 }
+
+

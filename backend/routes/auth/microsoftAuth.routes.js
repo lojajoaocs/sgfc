@@ -6,13 +6,42 @@ import { generateToken } from '../../middleware/auth.js';
 
 const router = express.Router();
 
-router.get('/',(req,res) => {
-    return res.send('<a href="/api/ma/auth/microsoft">Authenticate with Microsoft</a>');
+router.get('/', (req, res) => {
+  return res.send('<a href="/api/ma/auth/microsoft">Authenticate with Microsoft</a>');
 });
 
 router.get('/auth/microsoft', passport.authenticate('microsoft'));
-  
-router.get('/auth/microsoft/callback', passport.authenticate('microsoft',{
+
+router.get('/auth/microsoft/callback', passport.authenticate('microsoft', {
+  failureRedirect: "/api/ma/failure",
+}),
+  async (req, res) => {
+    try {
+      const email = req.user.emails[0].value;
+      const user = await prisma.user.findUnique({
+        where: {
+          email: email,
+        },
+      }).finally(async () => await prisma.$disconnect());
+
+      if (!user) {
+        userReturn = await registerUser(req, res);
+        req.user = userReturn
+      } else {
+        req.user.id = user.id;
+      }
+
+      const token = generateToken(req.user.id);
+
+      // Redirect to frontend with token
+      res.redirect(`${process.env.CLIENT_URL}/callback?token=${token}`);
+    } catch (error) {
+      next(error);
+    };
+  });
+
+
+/* router.get('/auth/microsoft/callback', passport.authenticate('microsoft',{
     //successRedirect:"/protected",
     failureRedirect:"/failure",
 }),
@@ -46,10 +75,10 @@ router.get('/auth/microsoft/callback', passport.authenticate('microsoft',{
             //next(error);
         };
     }
-);
+); */
 
-router.get('/api/ma/failure', (req,res)=>{
-   res.send('Something wrong happen', res);
+router.get('/api/ma/failure', (req, res) => {
+  res.send('Something wrong happen', res);
 });
 
 export default router;

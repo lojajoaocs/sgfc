@@ -5,6 +5,7 @@ import Loading from "./components/Loading";
 import { usePermissions } from "./hooks/usePermissions";
 import VendaCorporativaPage from "./pages/vendasCorporativas/VendaCorporativaPage";
 import PontoExtraPage from "./pages/pontosExtras/PontoExtraPage";
+import CallbackPage from "./pages/CallbackPage";
 
 // Lazy load components for better performance
 const LoginPage = lazy(() => import("./pages/loginPage/LoginPage"));
@@ -82,6 +83,7 @@ export default function App() {
         <Routes>
           {/* Public route */}
           <Route path='/' element={<LoginPage />} />
+          <Route path="/callback" element={<CallbackPage />} />
           
           {/* Protected routes - Regular user */}
           <Route 

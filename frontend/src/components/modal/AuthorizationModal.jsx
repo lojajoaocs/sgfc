@@ -1,10 +1,10 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { instance } from '../../services/axios';
 import { toast } from 'react-toastify';
 import { errorToastObject, successToastObject } from '../../utils/toastObject';
 import Loading from '../../components/Loading';
 import CapacidadesCard from '../../components/CapacidadesCard';
-import avatar from '../../assets/avatar.jpg';
+import ProfileImage from '../common/ProfileImage';
 
 export default function AuthorizationModal({ 
   userId, 
@@ -27,7 +27,8 @@ export default function AuthorizationModal({
     [initialUserAuths]
   );
 
-  const fetchData = async () => {
+  // Use useCallback to memoize the fetchData function
+  const fetchData = useCallback(async () => {
     setIsLoading(true);
     try {
       // Only fetch auth types - we already have user data and admin status
@@ -44,13 +45,13 @@ export default function AuthorizationModal({
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [userCapacidades]); // Include userCapacidades as a dependency
 
   useEffect(() => {
     if (isOpen && userId) {
       fetchData();
     }
-  }, [isOpen, userId, userCapacidades]);
+  }, [isOpen, userId, fetchData]); // Now fetchData is included in the dependency array
 
   useEffect(() => {
     if (!isOpen) {
@@ -138,8 +139,6 @@ export default function AuthorizationModal({
     }
   };
 
-  const userImg = userData.profile_img || avatar;
-
   return (
     <>
       {isLoading && <Loading />}
@@ -151,10 +150,10 @@ export default function AuthorizationModal({
       >
         <div className="modal-box w-11/12 max-w-5xl h-[85vh] flex flex-col">
           <div className="flex items-center gap-4 p-4 bg-base-200 rounded-lg">
-            <img
-              src={userImg}
-              alt={userData.fullName || userData.username || 'User'}
-              className="w-16 h-16 rounded-full object-cover border-2 border-primary"
+            <ProfileImage
+              publicId={userData.profile_img}
+              size="w-16 h-16"
+              className="border-2 border-primary"
             />
             <div className="flex-grow">
               <h3 id="auth-modal-title" className="font-bold text-lg">
