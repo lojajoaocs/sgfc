@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { FaTimes, FaSave, FaRobot, FaUser, FaExchangeAlt, FaCheck, FaPlus, FaTrash, FaExclamationTriangle, FaArrowRight, FaSync } from 'react-icons/fa';
+import { FaTimes, FaSave, FaRobot, FaUser, FaExchangeAlt, FaCheck, FaPlus, FaTrash, FaExclamationTriangle, FaArrowRight, FaSync, FaStore } from 'react-icons/fa';
 import Loading from '../Loading';
 import { formatCurrency, formatDateForDisplay } from '../../utils/formattDateCurrency';
 
@@ -11,6 +11,7 @@ export default function ReconciliationModal({
     isLoading = false
 }) {
     const [resolutions, setResolutions] = useState([]);
+    const [selectedStore, setSelectedStore] = useState('all');
 
     // Initialize resolutions when discrepancies change
     useEffect(() => {
@@ -27,6 +28,43 @@ export default function ReconciliationModal({
             setResolutions([]);
         }
     }, [discrepancies]);
+
+    // Group discrepancies by store
+    const groupedByStore = React.useMemo(() => {
+        return discrepancies.reduce((acc, discrepancy) => {
+            const record = discrepancy.systemRecord || discrepancy.userRecord;
+            if (!record || !record.loja) return acc;
+
+            const lojaId = record.loja.id;
+            if (!acc[lojaId]) {
+                acc[lojaId] = {
+                    id: lojaId,
+                    nome: record.loja.nome || 'Loja Desconhecida',
+                    discrepancies: []
+                };
+            }
+
+            acc[lojaId].discrepancies.push(discrepancy);
+            return acc;
+        }, {});
+    }, [discrepancies]);
+
+    // Get list of unique stores for the filter
+    const storeOptions = React.useMemo(() => {
+        return Object.values(groupedByStore);
+    }, [groupedByStore]);
+
+    // Filter discrepancies based on selected store
+    const filteredDiscrepancies = React.useMemo(() => {
+        if (selectedStore === 'all') {
+            return discrepancies;
+        }
+
+        return discrepancies.filter(discrepancy => {
+            const record = discrepancy.systemRecord || discrepancy.userRecord;
+            return record.loja?.id === selectedStore;
+        });
+    }, [discrepancies, selectedStore]);
 
     // Handle action change for a resolution
     const handleActionChange = (id, action) => {
@@ -142,14 +180,40 @@ export default function ReconciliationModal({
                             </p>
                         </div>
 
+                        {/* Store Filter - Only show if we have multiple stores */}
+                        {storeOptions.length > 1 && (
+                            <div className="form-control mb-3">
+                                <label className="label py-0">
+                                    <span className="label-text text-xs">Filtrar por Loja</span>
+                                </label>
+                                <select
+                                    value={selectedStore}
+                                    onChange={(e) => setSelectedStore(e.target.value)}
+                                    className="select select-bordered select-sm"
+                                >
+                                    <option value="all">Todas as Lojas</option>
+                                    {storeOptions.map(store => (
+                                        <option key={store.id} value={store.id}>
+                                            {store.nome} ({store.discrepancies.length})
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                        )}
+
                         <form onSubmit={handleSubmit} className="space-y-2">
                             {/* Compact view for mobile */}
                             <div className="block md:hidden">
-                                {resolutions.map((resolution) => {
-                                    const { id, type, systemRecord, userRecord, action } = resolution;
+                                {filteredDiscrepancies.map((discrepancy) => {
+                                    const { id, type, systemRecord, userRecord } = discrepancy;
+                                    const resolution = resolutions.find(r => r.id === id) || { action: 'ignore' };
+
                                     const systemValue = systemRecord ? parseFloat(String(systemRecord.valor).replace(/\./g, '').replace(',', '.')) : 0;
                                     const userValue = userRecord ? parseFloat(String(userRecord.valor).replace(/\./g, '').replace(',', '.')) : 0;
                                     const difference = systemValue - userValue;
+
+                                    // Get store name
+                                    const lojaNome = systemRecord?.loja?.nome || userRecord?.loja?.nome || 'Loja Desconhecida';
 
                                     return (
                                         <div key={id} className="card bg-base-100 shadow-sm mb-3">
@@ -157,6 +221,11 @@ export default function ReconciliationModal({
                                                 <div className="flex justify-between items-start">
                                                     <div>
                                                         {getTypeBadge(type)}
+                                                        {/* Add store name here */}
+                                                        <h4 className="text-xs font-medium mt-1">
+                                                            <FaStore className="inline mr-1" size={10} />
+                                                            {lojaNome}
+                                                        </h4>
                                                         <h4 className="text-xs font-medium mt-1">
                                                             {userRecord?.descricao || systemRecord?.descricao || 'Sem descrição'}
                                                         </h4>
@@ -188,7 +257,7 @@ export default function ReconciliationModal({
                                                 <div className="mt-2">
                                                     <label className="text-xs font-medium">Ação:</label>
                                                     <select
-                                                        value={action}
+                                                        value={resolution.action}
                                                         onChange={(e) => handleActionChange(id, e.target.value)}
                                                         className="select select-bordered select-xs w-full mt-1"
                                                     >
@@ -211,6 +280,9 @@ export default function ReconciliationModal({
                                     <thead>
                                         <tr>
                                             <th className="text-xs">Tipo</th>
+                                            <th className="text-xs">Loja</th>
+                                            <th className="text-xs">Data</th>
+                                            <th className="text-xs">Descrição</th>
                                             <th className="text-xs">Sistema</th>
                                             <th className="text-xs">Manual</th>
                                             <th className="text-xs">Diferença</th>
@@ -218,8 +290,9 @@ export default function ReconciliationModal({
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        {resolutions.map((resolution) => {
-                                            const { id, type, systemRecord, userRecord, action } = resolution;
+                                        {filteredDiscrepancies.map((discrepancy) => {
+                                            const { id, type, systemRecord, userRecord } = discrepancy;
+                                            const resolution = resolutions.find(r => r.id === id) || { action: 'ignore' };
 
                                             // Safely parse values to handle different formats
                                             const systemValue = systemRecord
@@ -235,14 +308,25 @@ export default function ReconciliationModal({
                                                 : 0;
 
                                             const difference = systemValue - userValue;
-                                            console.log("System value:", systemValue);
-                                            console.log("User value:", userValue);
-                                            console.log("Difference:", difference);
+                                            const lojaNome = systemRecord?.loja?.nome || userRecord?.loja?.nome || 'Desconhecida';
 
                                             return (
                                                 <tr key={id} className="hover:bg-base-200">
                                                     <td className="text-xs">
                                                         {getTypeBadge(type)}
+                                                    </td>
+                                                    <td className="text-xs font-medium">
+                                                        {/* Make store name more prominent */}
+                                                        <div className="flex items-center gap-1">
+                                                            <FaStore size={10} className="text-secondary" />
+                                                            {lojaNome}
+                                                        </div>
+                                                    </td>
+                                                    <td className="text-xs">
+                                                        {formatDateForDisplay(userRecord?.data || systemRecord?.data)}
+                                                    </td>
+                                                    <td className="text-xs">
+                                                        {userRecord?.descricao || systemRecord?.descricao || 'Sem descrição'}
                                                     </td>
                                                     <td className="text-xs">
                                                         {systemRecord ? (
@@ -287,7 +371,7 @@ export default function ReconciliationModal({
                                                     </td>
                                                     <td className="text-xs">
                                                         <select
-                                                            value={action}
+                                                            value={resolution.action}
                                                             onChange={(e) => handleActionChange(id, e.target.value)}
                                                             className="select select-bordered select-xs w-full max-w-xs"
                                                         >
@@ -305,26 +389,38 @@ export default function ReconciliationModal({
                                 </table>
                             </div>
 
-                            <div className="modal-action mt-3 flex-wrap gap-1">
-                                <button
-                                    type="button"
-                                    className="btn btn-outline btn-sm"
-                                    onClick={onClose}
-                                    disabled={isLoading}
-                                >
-                                    <span className="text-xs">Cancelar</span>
-                                </button>
-
-                                <button
-                                    type="submit"
-                                    className="btn btn-primary btn-sm"
-                                    disabled={isLoading}
-                                >
-                                    <FaCheck size={12} className="mr-1" />
-                                    <span className="text-xs">
-                                        {isLoading ? 'Processando...' : 'Aplicar Resoluções'}
-                                    </span>
-                                </button>
+                            {/* Summary and Actions */}
+                            <div className="flex flex-col sm:flex-row justify-between items-center gap-2 mt-4">
+                                <div className="text-xs">
+                                    <span className="font-medium">Total de discrepâncias:</span> {filteredDiscrepancies.length}
+                                </div>
+                                <div className="flex gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={onClose}
+                                        className="btn btn-sm btn-outline"
+                                        disabled={isLoading}
+                                    >
+                                        Cancelar
+                                    </button>
+                                    <button
+                                        type="submit"
+                                        className="btn btn-sm btn-primary"
+                                        disabled={isLoading || resolutions.every(r => r.action === 'ignore')}
+                                    >
+                                        {isLoading ? (
+                                            <>
+                                                <span className="loading loading-spinner loading-xs"></span>
+                                                Processando...
+                                            </>
+                                        ) : (
+                                            <>
+                                                <FaSave className="mr-1" />
+                                                Aplicar Resoluções
+                                            </>
+                                        )}
+                                    </button>
+                                </div>
                             </div>
                         </form>
                     </>
@@ -334,3 +430,4 @@ export default function ReconciliationModal({
         </dialog>
     );
 }
+

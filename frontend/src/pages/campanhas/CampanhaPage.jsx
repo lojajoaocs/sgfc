@@ -1,225 +1,355 @@
-import React, { useState } from 'react';
-import { FaPlus, FaTrashAlt } from 'react-icons/fa';
-import Table from '../../components/Table';
-import Loading from '../../components/Loading';
-import { toast } from "react-toastify";
-import CampanhaModal from '../../components/modal/CampanhaModal';
-import DeleteModal from '../../components/modal/DeleteModal';
+import React, { useState, useMemo, useCallback } from 'react';
+import { FaPlus, FaSearch, FaEye, FaEyeSlash, FaCalendarAlt } from 'react-icons/fa';
+import { toast } from 'react-toastify';
 import { useCampanhas } from '../../hooks/useCampanhas';
+import CampanhaModal from '../../components/modal/CampanhaModal';
+import EnhancedDataTable from '../../components/common/EnhancedDataTable';
 import { usePermissions } from '../../hooks/usePermissions';
+import { confirmToastObject } from '../../utils/toastObject';
 import { formatDate } from '../../utils/formattDateCurrency';
+import { getCampaignIconComponent } from '../../utils/campaignIcons';
 
 export default function CampanhaPage() {
-  // Use the useCampanhas hook
-  const { 
-    filteredCampanhas, 
-    isLoading, 
-    error,
-    searchField, 
-    searchQuery, 
-    showActive,
-    setSearchField,
-    setSearchQuery,
-    setShowActive,
-    updateCampanhaStatus,
-    deleteCampanha,
-    refetchCampanhas
-  } = useCampanhas();
-
-  // Use the usePermissions hook - only destructure what we need
-  const { checkPermission } = usePermissions();
-
+  // State for modal
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedCampanhaId, setSelectedCampanhaId] = useState(null);
-  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
-  const [campaignToDelete, setCampaignToDelete] = useState(null);
-  const [campaignNameToDelete, setCampaignNameToDelete] = useState("");
+  const [searchQuery, setSearchQuery] = useState('');
+  const [showOnlyActive, setShowOnlyActive] = useState(true);
 
-  // Show error toast if campanhas fetch fails
-  if (error) {
-    toast.error('Falha ao carregar campanhas');
-  }
+  // Get permissions
+  const { checkPermission, user } = usePermissions();
 
-  const handleActiveChange = async (id, ativo) => {
-    if (!checkPermission('ADMIN')) {
-      toast.warning('Apenas administradores podem alterar o status');
+  // Get campanhas data and functions
+  const {
+    campanhas,
+    isLoading,
+    isUpdating,
+    isDeleting,
+    refetchCampanhas,
+    updateCampanha,
+    deleteCampanha
+  } = useCampanhas();
+
+  // Check permissions
+  const canCreate = useMemo(() => checkPermission(['CREATE_CAMPANHA', 'ADMIN']), [checkPermission]);
+  const canEdit = useMemo(() => checkPermission(['EDIT_CAMPANHA', 'ADMIN']), [checkPermission]);
+  const canDelete = useMemo(() => checkPermission(['DELETE_CAMPANHA', 'ADMIN']), [checkPermission]);
+  const canToggleActive = useMemo(() => checkPermission(['TOGGLE_CAMPANHA', 'ADMIN']), [checkPermission]);
+  const hasFullAccess = useMemo(() => checkPermission(['ALL-CAMPANHAS', 'ADMIN']), [checkPermission]);
+
+  // Filter campanhas based on user permissions
+  const filteredCampanhas = useMemo(() => {
+    if (!campanhas) return [];
+
+    // First filter by user permissions
+    let filtered = campanhas;
+
+    // If user doesn't have full access, filter by their assigned stores' campaigns
+    if (!hasFullAccess && user && user.lojaFuncionarios) {
+      const userStoreIds = user.lojaFuncionarios.map(lf => lf.loja_id);
+      filtered = filtered.filter(campanha =>
+        campanha.lojaCampanhas &&
+        campanha.lojaCampanhas.some(lc => userStoreIds.includes(lc.loja_id))
+      );
+    }
+
+    // Then apply UI filters
+    return filtered.filter(campanha => {
+      // Filter by active status
+      const matchesActive = !showOnlyActive || campanha.ativo;
+
+      // Filter by search query
+      const matchesSearch = !searchQuery ||
+        (campanha.nome && campanha.nome.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        (campanha.descricao && campanha.descricao.toLowerCase().includes(searchQuery.toLowerCase()));
+
+      return matchesActive && matchesSearch;
+    });
+  }, [campanhas, showOnlyActive, searchQuery, hasFullAccess, user]);
+
+  // Handle row click
+  const handleRowClick = useCallback((campanha) => {
+    if (!canEdit) {
+      toast.warning('Você não tem permissão para editar campanhas');
       return;
     }
-    
+
+    // Check if user has permission for this campaign
+    if (!hasFullAccess && user && user.lojaFuncionarios) {
+      const userStoreIds = user.lojaFuncionarios.map(lf => lf.loja_id);
+      const userHasAccessToCampanha = campanha.lojaCampanhas &&
+        campanha.lojaCampanhas.some(lc => userStoreIds.includes(lc.loja_id));
+
+      if (!userHasAccessToCampanha) {
+        toast.warning('Você não tem permissão para editar esta campanha');
+        return;
+      }
+    }
+
+    setSelectedCampanhaId(campanha.id);
+    setIsModalOpen(true);
+  }, [canEdit, hasFullAccess, user]);
+
+  // Handle add button click
+  const handleAddClick = useCallback(() => {
+    if (!canCreate) {
+      toast.warning('Você não tem permissão para criar campanhas');
+      return;
+    }
+
+    setSelectedCampanhaId(null);
+    setIsModalOpen(true);
+  }, [canCreate]);
+
+  // Handle toggle active
+  const handleToggleActive = useCallback(async (campanha) => {
+    if (!canToggleActive) {
+      toast.warning('Você não tem permissão para alterar o status de campanhas');
+      return;
+    }
+
+    // Check if user has permission for this campaign
+    if (!hasFullAccess && user && user.lojaFuncionarios) {
+      const userStoreIds = user.lojaFuncionarios.map(lf => lf.loja_id);
+      const userHasAccessToCampanha = campanha.lojaCampanhas &&
+        campanha.lojaCampanhas.some(lc => userStoreIds.includes(lc.loja_id));
+
+      if (!userHasAccessToCampanha) {
+        toast.warning('Você não tem permissão para alterar o status desta campanha');
+        return;
+      }
+    }
+
     try {
-      await updateCampanhaStatus({ id, ativo });
+      await updateCampanha({
+        id: campanha.id,
+        ativo: !campanha.ativo
+      });
+      toast.success(`Campanha ${!campanha.ativo ? 'ativada' : 'desativada'} com sucesso`);
+      refetchCampanhas();
     } catch (error) {
-      console.error('Failed to update status:', error);
-      toast.error('Falha ao atualizar status');
+      toast.error('Erro ao alterar status da campanha', error);
     }
-  };
+  }, [canToggleActive, updateCampanha, refetchCampanhas, hasFullAccess, user]);
 
-  const openDeleteModal = (id, name) => {
-    if (!checkPermission('ADMIN')) {
-      toast.warning('Apenas administradores podem excluir campanhas');
-      return;
-    }
-    
-    setCampaignToDelete(id);
-    setCampaignNameToDelete(name);
-    setIsDeleteModalOpen(true);
-  };
-
-  const handleDeleteCampanha = async () => {
-    if (!checkPermission('ADMIN')) {
-      toast.warning('Apenas administradores podem excluir campanhas');
-      return;
-    }
-    
+  // Confirm delete function using toast
+  const confirmDelete = useCallback(async (id) => {
     try {
-      await deleteCampanha(campaignToDelete);
-      setIsDeleteModalOpen(false);
+      await deleteCampanha(id);
+      toast.success('Campanha excluída com sucesso');
+      refetchCampanhas();
     } catch (error) {
       console.error('Failed to delete campanha:', error);
       toast.error('Falha ao excluir campanha');
     }
-  };
-    
-  const columns = [
+  }, [deleteCampanha, refetchCampanhas]);
+
+  // Handle delete
+  const handleDeleteCampanha = useCallback((campanha) => {
+    if (!canDelete) {
+      toast.warning('Você não tem permissão para excluir campanhas');
+      return;
+    }
+
+    // Check if user has permission for this campaign
+    if (!hasFullAccess && user && user.lojaFuncionarios) {
+      const userStoreIds = user.lojaFuncionarios.map(lf => lf.loja_id);
+      const userHasAccessToCampanha = campanha.lojaCampanhas &&
+        campanha.lojaCampanhas.some(lc => userStoreIds.includes(lc.loja_id));
+
+      if (!userHasAccessToCampanha) {
+        toast.warning('Você não tem permissão para excluir esta campanha');
+        return;
+      }
+    }
+
+    // Use toast for confirmation instead of modal
+    toast.warn(
+      <div>
+        <p>Tem certeza que deseja excluir a campanha "{campanha.nome}"?</p>
+        <p className="text-xs mt-1">Esta ação não pode ser desfeita.</p>
+        <div className="flex justify-end mt-2 gap-2">
+          <button
+            className="btn btn-xs btn-outline"
+            onClick={() => toast.dismiss()}
+          >
+            Cancelar
+          </button>
+          <button
+            className="btn btn-xs btn-error"
+            onClick={() => {
+              toast.dismiss(); // Dismiss the toast first
+              confirmDelete(campanha.id); // Then call the delete function
+            }}
+          >
+            Excluir
+          </button>
+        </div>
+      </div>,
+      confirmToastObject
+    );
+  }, [canDelete, confirmDelete, hasFullAccess, user]);
+
+  // Handle modal close
+  const handleCloseModal = useCallback(() => {
+    setIsModalOpen(false);
+    setSelectedCampanhaId(null);
+  }, []);
+
+  // Handle save
+  const handleSave = useCallback(() => {
+    refetchCampanhas();
+    setIsModalOpen(false);
+    setSelectedCampanhaId(null);
+  }, [refetchCampanhas]);
+
+  // Define columns for the data table
+  const columns = useMemo(() => [
+    {
+      header: '',
+      accessor: 'icon',
+      className: 'w-10',
+      render: (campanha) => getCampaignIconComponent(campanha.nome, 18)
+    },
     {
       header: 'Nome',
       accessor: 'nome',
+      className: 'min-w-[150px]',
+      render: (campanha) => (
+        <div className="font-medium text-primary">
+          {campanha.nome}
+          {!campanha.ativo && (
+            <span className="ml-2 badge badge-sm badge-ghost">Inativo</span>
+          )}
+        </div>
+      )
     },
     {
       header: 'Descrição',
       accessor: 'descricao',
-    },
-    {
-      header: 'Data Inicial',
-      accessor: 'data_inicial',
-      render: (row) => formatDate(row.data_inicial)
-    },
-    {
-      header: 'Data Final',
-      accessor: 'data_final',
-      render: (row) => formatDate(row.data_final)
-    },
-    {
-      header: 'Status',
-      accessor: 'ativo',
-      cellClassName: 'text-center',
-      render: (row) => (
-        <div className="flex items-center gap-2 justify-left w-[100px]">
-          <span className={`px-2 py-1 rounded-full text-xs min-w-[60px] text-center ${row.ativo ? 'bg-success/20 text-success' : 'bg-error/20 text-error'}`}>
-            {row.ativo ? 'Ativo' : 'Inativo'}
-          </span>
-          <input
-            type="checkbox"
-            className={`toggle ${row.ativo ? 'toggle-success' : 'toggle-error'}`}
-            checked={row.ativo}
-            onChange={() => handleActiveChange(row.id, !row.ativo)}
-            onClick={(e) => e.stopPropagation()}
-            disabled={!checkPermission('ADMIN')}
-          />
+      className: 'min-w-[200px]',
+      render: (campanha) => (
+        <div className="text-sm text-gray-600 truncate max-w-xs">
+          {campanha.descricao || 'Sem descrição'}
         </div>
       )
     },
     {
-      header: 'Ações',
-      accessor: 'actions',
-      cellClassName: 'text-center',
-      render: (row) => (
-        <div className="flex gap-2" onClick={(e) => e.stopPropagation()}>
-          <button
-            className={`btn btn-xs btn-ghost tooltip bg-error/20 text-error ${!checkPermission('ADMIN') ? 'opacity-50 cursor-not-allowed' : ''}`}
-            data-tip="Deletar"
-            onClick={() => openDeleteModal(row.id, row.nome)}
-            disabled={!checkPermission('ADMIN') && !checkPermission('COD2')}
-          >
-            <FaTrashAlt className="w-4 h-4 text-error"/>
-          </button>
-        </div>
-      )
+      header: 'Data Início',
+      accessor: 'data_inicio',
+      className: 'w-28',
+      render: (campanha) => formatDate(campanha.data_inicio)
+    },
+    {
+      header: 'Data Fim',
+      accessor: 'data_fim',
+      className: 'w-28',
+      render: (campanha) => formatDate(campanha.data_fim)
+    },
+    {
+      header: 'Lojas',
+      accessor: 'lojaCampanhas',
+      className: 'w-20',
+      render: (campanha) => {
+        const count = campanha.lojaCampanhas?.length || 0;
+        return (
+          <div className="text-center">
+            <span className="badge badge-info badge-sm">{count}</span>
+          </div>
+        );
+      }
     }
-  ];
+  ], []);
 
-  const handleSearch = (e) => {
-    setSearchQuery(e.target.value);
-  };
-
-  const handleRowClick = (row) => {
-    setSelectedCampanhaId(row.id);
-    setIsModalOpen(true);
-  };
- 
-  return (
-    <div className="flex flex-col items-center justify-center mt-4 my-4">
-      <h2 className="text-2xl font-bold my-4">Campanhas</h2>
-      <button
-        onClick={() => {
-          setSelectedCampanhaId(null);
-          setIsModalOpen(true);
-        }}
-        className="btn btn-primary mb-4 md:mb-0 bg-base-200 border-white hover:bg-white hover:border-base-200 hover:text-base-200"
-      >
-        <FaPlus className="mr-2" />
-        Nova Campanha
-      </button>
-
-      <div className="flex flex-col md:flex-row gap-2 w-full md:w-auto my-4">
-        <select
-          value={searchField}
-          onChange={(e) => setSearchField(e.target.value)}
-          className="select select-bordered w-full md:w-32"
-        >
-          <option value="nome">Nome</option>
-          <option value="descricao">Descrição</option>
-        </select>
-
+  // Create custom search and filters
+  const customSearchAndFilters = useMemo(() => (
+    <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2 w-full">
+      {/* Search input */}
+      <div className="relative flex-grow w-full sm:w-auto">
+        <div className="absolute inset-y-0 left-0 pl-2 flex items-center pointer-events-none">
+          <FaSearch className="text-gray-400 text-sm" />
+        </div>
         <input
           type="text"
-          value={searchQuery}
-          onChange={handleSearch}
-          placeholder="Buscar..."
-          className="input input-bordered w-full md:w-64"
+          placeholder="Buscar campanhas..."
+          className="input input-sm input-bordered w-full pl-7"
+          onChange={(e) => setSearchQuery(e.target.value)}
         />
-
-        <label className="label cursor-pointer justify-start gap-2">
-          <span className="label-text">Mostrar apenas ativos</span>
-          <input
-            type="checkbox"
-            checked={showActive}
-            onChange={(e) => setShowActive(e.target.checked)}
-            className="checkbox checkbox-primary"
-          />
-        </label>
       </div>
 
-      {isLoading ? (
-        <Loading />
-      ) : (
-        <div className="overflow-x-auto">
-          <Table
-            columns={columns}
+      {/* Active filter toggle */}
+      <button
+        className={`btn btn-sm ${showOnlyActive ? 'btn-primary' : 'btn-outline'} whitespace-nowrap`}
+        onClick={() => setShowOnlyActive(!showOnlyActive)}
+      >
+        {showOnlyActive ? (
+          <>
+            <FaEye className="mr-1" size={12} />
+            Somente Ativas
+          </>
+        ) : (
+          <>
+            <FaEyeSlash className="mr-1" size={12} />
+            Todas
+          </>
+        )}
+      </button>
+    </div>
+  ), [showOnlyActive]);
+
+  return (
+    <>
+      <div className="flex justify-center px-2">
+        <div className="overflow-hidden">
+          <EnhancedDataTable
             data={filteredCampanhas}
+            columns={columns}
+            isLoading={isLoading}
+            title="Campanhas"
+            titleIcon={<FaCalendarAlt size={24} />}
+            subtitle="Gerencie as campanhas do sistema"
+            emptyMessage="Nenhuma campanha encontrada. Crie uma nova campanha para começar."
             onRowClick={handleRowClick}
-            className="w-full"
+            showActiveFilter={false} // We're handling this in customSearchAndFilters
+            canCreate={canCreate}
+            onCreateClick={handleAddClick}
+            createButtonLabel="Nova Campanha"
+            searchPlaceholder="Buscar campanhas..."
+            containerWidth="max-w-5xl w-full"
+            createButtonPosition="top"
+            customSearchAndFilters={customSearchAndFilters}
+            actions={{
+              canToggleActive,
+              onToggleActive: handleToggleActive,
+              isUpdatingStatus: isUpdating,
+              activeField: 'ativo',
+
+              canEdit,
+              onEdit: handleRowClick,
+              editLabel: 'Editar',
+
+              canDelete,
+              onDelete: handleDeleteCampanha,
+              isDeleting,
+              deleteLabel: 'Excluir'
+            }}
           />
         </div>
-      )}
+      </div>
 
-      <CampanhaModal
-        isOpen={isModalOpen}
-        onClose={() => {
-          setIsModalOpen(false);
-          setSelectedCampanhaId(null);
-        }}
-        campanhaId={selectedCampanhaId}
-        onSave={refetchCampanhas}
-      />
-      
-      <DeleteModal
-        isOpen={isDeleteModalOpen}
-        onClose={() => setIsDeleteModalOpen(false)}
-        onConfirm={handleDeleteCampanha}
-        title="Excluir Campanha"
-        message={`Tem certeza que deseja excluir a campanha "${campaignNameToDelete}"? Esta ação não pode ser desfeita.`}
-      />
-    </div>
+      {/* Modal for creating/editing campanhas */}
+      {isModalOpen && (
+        <CampanhaModal
+          isOpen={isModalOpen}
+          onClose={handleCloseModal}
+          campanhaId={selectedCampanhaId}
+          onSave={handleSave}
+          canCreate={canCreate}
+          canEdit={canEdit}
+          hasFullAccess={hasFullAccess}
+          userStoreIds={hasFullAccess ? [] : (user?.lojaFuncionarios?.map(lf => lf.loja_id) || [])}
+        />
+      )}
+    </>
   );
 }

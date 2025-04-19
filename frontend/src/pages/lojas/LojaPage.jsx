@@ -1,448 +1,416 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { FaPlus, FaTrashAlt, FaEdit } from 'react-icons/fa';
-import Table from '../../components/common/DataTable';
-import Loading from '../../components/Loading';
-import { toast } from "react-toastify";
-import LojaModal from '../../components/modal/LojaModal';
-import DeleteModal from '../../components/modal/DeleteModal';
+import React, { useState, useMemo, useCallback } from 'react';
+import { FaInfoCircle, FaMapMarkerAlt, FaStore, FaBuilding, FaCalendarAlt } from 'react-icons/fa';
+import { toast } from 'react-toastify';
 import { useLojas } from '../../hooks/useLojas';
-import { instance } from '../../services/axios';
-import { userService } from '../../services/userService';
-import { capacidades } from '../../utils/capacidades';
-import { useDebounce } from '../../hooks/useDebounce';
-import { buildRelatedItemsColumn } from '../../utils/columnBuilder.jsx';
+import { useCampanhas } from '../../hooks/useCampanhas';
+import LojaModal from '../../components/modal/LojaModal';
+import EnhancedDataTable from '../../components/common/EnhancedDataTable';
+import { usePermissions } from '../../hooks/usePermissions';
+import { confirmToastObject } from '../../utils/toastObject';
+import { getCampaignIconComponent } from '../../utils/campaignIcons';
 
 export default function LojaPage() {
-  // Destructure hook values for better readability
+  // State for UI controls
+  const [searchQuery, setSearchQuery] = useState('');
+  const [showOnlyActive, setShowOnlyActive] = useState(true);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [selectedLojaId, setSelectedLojaId] = useState(null);
+  const [expandedRowId, setExpandedRowId] = useState(null);
+
+  // Get permissions
+  const { checkPermission, user } = usePermissions();
+
+  // Get lojas data and functions
   const {
     lojas,
     isLoading,
-    updateLojaStatus,
-    deleteLoja,
-    refetchLojas,
-    isUpdatingStatus,
+    isUpdating,
     isDeleting,
+    refetchLojas,
+    updateLoja,
+    deleteLoja
   } = useLojas();
 
-  // Group related state together with a reducer or custom hook
-  const [filters, setFilters] = useState({
-    searchField: 'nome',
-    searchQuery: '',
-    showActive: false,
-    selectedRegiao: '',
-  });
+  // Get campanhas data
+  const { campanhas, isLoading: isLoadingCampanhas } = useCampanhas();
 
-  const [filteredLojas, setFilteredLojas] = useState([]);
+  // Check permissions
+  const canCreate = useMemo(() =>
+    checkPermission(['CREATE_LOJA', 'ADMIN']),
+    [checkPermission]
+  );
 
-  // Group modal-related state
-  const [modalState, setModalState] = useState({
-    isModalOpen: false,
-    selectedLojaId: null,
-    isDeleteModalOpen: false,
-    lojaToDelete: null,
-    lojaNameToDelete: "",
-  });
+  const canEdit = useMemo(() =>
+    checkPermission(['EDIT_LOJA', 'ADMIN']),
+    [checkPermission]
+  );
 
-  const [userPermissions, setUserPermissions] = useState({
-    isAdmin: false,
-    capacidadesArray: [],
-  });
+  const canDelete = useMemo(() =>
+    checkPermission(['DELETE_LOJA', 'ADMIN']),
+    [checkPermission]
+  );
 
-  const [campanhas, setCampanhas] = useState([]);
+  const canToggleActive = useMemo(() =>
+    checkPermission(['TOGGLE_LOJA', 'ADMIN']),
+    [checkPermission]
+  );
 
-  // Define the Regiao enum values - move to constants file
-  const regioes = [
-    { value: '', label: 'Todas as Regiões' },
-    { value: 'Norte', label: 'Norte' },
-    { value: 'Nordeste', label: 'Nordeste' },
-    { value: 'Centro_Oeste', label: 'Centro-Oeste' },
-    { value: 'Sudeste', label: 'Sudeste' },
-    { value: 'Sul', label: 'Sul' }
-  ];
+  const hasFullAccess = useMemo(() =>
+    checkPermission(['ALL-STORES', 'ADMIN']),
+    [checkPermission]
+  );
 
-  // Initial data loading
-  useEffect(() => {
-    const loadInitialData = async () => {
-      await checkAdminStatus();
-      await fetchCampanhas();
-    };
+  // Filter lojas based on user permissions and UI filters
+  const filteredLojas = useMemo(() => {
+    if (!lojas) return [];
 
-    loadInitialData();
-  }, []);
+    // First filter by user permissions
+    let filtered = lojas;
 
-  // Initialize filteredLojas when lojas data is first loaded
-  useEffect(() => {
-    if (lojas?.length > 0) {
-      setFilteredLojas(lojas);
-    }
-  }, [lojas]);
-
-  // Apply filters when dependencies change
-  const applyFilters = useCallback(() => {
-    if (!lojas?.length) return;
-
-    const { searchQuery, searchField, showActive, selectedRegiao } = filters;
-
-    let filtered = [...lojas];
-
-    // Apply search filter
-    if (searchQuery) {
-      filtered = filtered.filter(loja =>
-        String(loja[searchField] || '').toLowerCase().includes(searchQuery.toLowerCase())
-      );
+    // If user doesn't have full access, filter by their assigned stores
+    if (!hasFullAccess && user && user.lojaFuncionarios) {
+      const userStoreIds = user.lojaFuncionarios.map(lf => lf.loja_id);
+      filtered = filtered.filter(loja => userStoreIds.includes(loja.id));
     }
 
-    // Apply active filter
-    if (showActive) {
-      filtered = filtered.filter(loja => loja.ativo);
-    }
+    // Then apply UI filters
+    return filtered.filter(loja => {
+      // Filter by active status
+      const matchesActive = !showOnlyActive || loja.ativo;
 
-    // Apply region filter
-    if (selectedRegiao) {
-      filtered = filtered.filter(loja => loja.regiao === selectedRegiao);
-    }
+      // Filter by search query
+      const matchesSearch = !searchQuery ||
+        (loja.nome && loja.nome.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        (loja.codigo && loja.codigo.toString().includes(searchQuery)) ||
+        (loja.cidade && loja.cidade.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        (loja.estado && loja.estado.toLowerCase().includes(searchQuery.toLowerCase()));
 
-    setFilteredLojas(filtered);
-  }, [lojas, filters]);
+      return matchesActive && matchesSearch;
+    });
+  }, [lojas, showOnlyActive, searchQuery, hasFullAccess, user]);
 
-  // Separate useEffect for filter changes
-  useEffect(() => {
-    if (lojas?.length > 0) {
-      applyFilters();
-    }
-  }, [filters, applyFilters, lojas]);
-
-  const checkAdminStatus = async () => {
+  // Handle confirmed deletion
+  const confirmDelete = useCallback(async (id) => {
     try {
-      const response = await userService.checkIsAdmin();
-      const isAdmin = response.data?.isAdmin || false;
-      const userCapacidades = response.data?.user?.capacidades
-        ? capacidades(response.data.user.capacidades)
-        : [];
-
-      setUserPermissions({
-        isAdmin,
-        capacidadesArray: userCapacidades
-      });
+      await deleteLoja(id);
+      toast.success('Loja excluída com sucesso');
+      refetchLojas();
     } catch (error) {
-      console.error('Failed to check admin status:', error);
-      toast.error('Falha ao verificar permissões');
+      console.error('Failed to delete loja:', error);
+      toast.error('Falha ao excluir loja');
     }
-  };
+  }, [deleteLoja, refetchLojas]);
 
-  const fetchCampanhas = async () => {
-    try {
-      const response = await instance.get('campanha/all');
-      setCampanhas(response.data);
-    } catch (error) {
-      console.error('Failed to fetch campanhas:', error);
-      toast.error('Falha ao carregar campanhas');
-    }
-  };
-
-  // Check permissions helper
-  const hasPermission = useCallback((requiredCapability) => {
-    return userPermissions.isAdmin || userPermissions.capacidadesArray.includes(requiredCapability);
-  }, [userPermissions]);
-
-  const handleActiveChange = useCallback(async (id, ativo) => {
-    if (!hasPermission('COD2')) {
+  // Handle active status change
+  const handleActiveChange = useCallback(async (loja) => {
+    if (!canToggleActive) {
       toast.warning('Você não tem permissão para alterar o status');
       return;
     }
 
     try {
-      await updateLojaStatus({ id, ativo: !ativo });
+      await updateLoja({
+        id: loja.id,
+        ativo: !loja.ativo
+      });
+      toast.success('Status atualizado com sucesso');
+      refetchLojas();
     } catch (error) {
       console.error('Failed to update status:', error);
       toast.error('Falha ao atualizar status');
     }
-  }, [hasPermission, updateLojaStatus]);
+  }, [canToggleActive, updateLoja, refetchLojas]);
 
-  const openDeleteModal = useCallback((id, nome) => {
-    if (!hasPermission('COD2')) {
+  // Handle edit loja
+  const handleEditClick = useCallback((loja) => {
+    if (!canEdit) {
+      toast.warning('Você não tem permissão para editar lojas');
+      return;
+    }
+
+    setSelectedLojaId(loja.id);
+    setIsModalOpen(true);
+  }, [canEdit]);
+
+  // Handle new loja
+  const handleNewLoja = useCallback(() => {
+    if (!canCreate) {
+      toast.warning('Você não tem permissão para criar lojas');
+      return;
+    }
+
+    if (isLoadingCampanhas) {
+      toast.info('Carregando dados de campanhas, aguarde um momento...');
+      return;
+    }
+
+    setSelectedLojaId(null);
+    setIsModalOpen(true);
+  }, [canCreate, isLoadingCampanhas]);
+
+  // Handle delete click to open confirmation toast
+  const handleDeleteClick = useCallback((loja) => {
+    if (!canDelete) {
       toast.warning('Você não tem permissão para excluir lojas');
       return;
     }
 
-    setModalState(prev => ({
-      ...prev,
-      isDeleteModalOpen: true,
-      lojaToDelete: id,
-      lojaNameToDelete: nome
-    }));
-  }, [hasPermission]);
-
-  const handleDeleteLoja = async () => {
-    if (!hasPermission('COD2')) {
-      toast.warning('Você não tem permissão para excluir lojas');
-      return;
-    }
-
-    try {
-      await deleteLoja(modalState.lojaToDelete);
-      setModalState(prev => ({
-        ...prev,
-        isDeleteModalOpen: false
-      }));
-    } catch (error) {
-      console.error('Failed to delete loja:', error);
-      toast.error('Falha ao excluir loja');
-    }
-  };
-
-  // Memoized column definitions
-  const columns = useMemo(() => {
-    // Define the region display mapping
-    const regionDisplay = {
-      Norte: 'Norte',
-      Nordeste: 'Nordeste',
-      Centro_Oeste: 'Centro-Oeste',
-      Sudeste: 'Sudeste',
-      Sul: 'Sul'
-    };
-
-    if (!lojas.length) return [];
-
-    // Define fields to hide from the table
-    const hiddenFields = ['id', 'created_at', 'updated_at', 'endereco', 'cidade', 'estado', 'colaboradores', 'vendasCorporativas', 'pontosExtras', 'registrosCaixas', 'registrosDespesas', 'metas'];
-
-    // Define custom headers for better display
-    const customHeaders = {
-      codigo: 'Código',
-      nome: 'Nome',
-      regiao: 'Região',
-      lojaCampanhas: 'Campanhas',
-      ativo: 'Status',
-    };
-
-    // Generate columns dynamically from the data
-    const dynamicColumns = Object.keys(lojas[0])
-      .filter(key => !hiddenFields.includes(key))
-      .map(key => {
-        if (key === 'regiao') {
-          return {
-            header: customHeaders[key] || key.charAt(0).toUpperCase() + key.slice(1),
-            accessor: key,
-            render: (row) => regionDisplay[row.regiao] || 'N/A'
-          };
-        } else if (key === 'lojaCampanhas') {
-          return buildRelatedItemsColumn('lojaCampanhas', 'Campanhas', {
-            nameField: 'campanha.nome',
-            relationField: 'campanha',
-            emptyText: 'Sem campanhas',
-            badgeColorClass: 'badge-soft badge-primary',
-            maxItems: 6
-          });
-        } else if (key === 'ativo') {
-          return {
-            header: customHeaders[key] || key.charAt(0).toUpperCase() + key.slice(1),
-            accessor: key,
-            cellClassName: 'text-center',
-            render: (row) => (
-              <div className="flex items-center gap-2 justify-left w-[100px]">
-                <span className={`px-2 py-1 rounded-full text-xs min-w-[60px] text-center ${row.ativo ? 'bg-success/20 text-success' : 'bg-error/20 text-error'}`}>
-                  {row.ativo ? 'Ativo' : 'Inativo'}
-                </span>
-                <input
-                  type="checkbox"
-                  className={`toggle toggle-sm ${row.ativo ? 'toggle-success' : 'toggle-error'}`}
-                  checked={row.ativo}
-                  onChange={() => handleActiveChange(row.id, row.ativo)}
-                  onClick={(e) => e.stopPropagation()}
-                  disabled={!hasPermission('COD2') || isUpdatingStatus}
-                />
-              </div>
-            )
-          };
-        } else {
-          return {
-            header: customHeaders[key] || key.charAt(0).toUpperCase() + key.slice(1),
-            accessor: key,
-          };
-        }
-      });
-
-    // Define the desired column order
-    const desiredOrder = ['codigo', 'nome', 'regiao', 'lojaCampanhas', 'ativo'];
-
-    // Reorder the columns
-    const orderedColumns = [];
-    desiredOrder.forEach(accessor => {
-      const column = dynamicColumns.find(col => col.accessor === accessor);
-      if (column) {
-        orderedColumns.push(column);
-      }
-    });
-
-    // Add any remaining columns not in the desired order
-    dynamicColumns.forEach(column => {
-      if (!desiredOrder.includes(column.accessor)) {
-        orderedColumns.push(column);
-      }
-    });
-
-    // Add actions column
-    const actionsColumn = {
-      header: 'Ações',
-      accessor: 'actions',
-      cellClassName: 'text-center',
-      render: (row) => (
-        <div className="flex gap-2 justify-center" onClick={(e) => e.stopPropagation()}>
+    // Use toast confirmation instead of modal
+    toast.warn(
+      <div>
+        <p>Tem certeza que deseja excluir a loja "{loja.nome}"?</p>
+        <p className="text-xs mt-2">Esta ação não pode ser desfeita.</p>
+        <div className="flex justify-end gap-2 mt-3">
           <button
-            className={`btn btn-xs btn-ghost tooltip bg-info/20 text-info ${!hasPermission('COD2') ? 'opacity-50 cursor-not-allowed' : ''}`}
-            data-tip="Editar"
-            onClick={() => handleRowClick(row)}
-            disabled={!hasPermission('COD2')}
+            className="btn btn-sm btn-outline"
+            onClick={() => toast.dismiss()}
           >
-            <FaEdit />
+            Cancelar
           </button>
           <button
-            className={`btn btn-xs btn-ghost tooltip bg-error/20 text-error ${!hasPermission('COD2') ? 'opacity-50 cursor-not-allowed' : ''}`}
-            data-tip="Deletar"
-            onClick={() => openDeleteModal(row.id, row.nome)}
-            disabled={!hasPermission('COD2') || isDeleting}
+            className="btn btn-sm btn-error"
+            onClick={() => {
+              toast.dismiss(); // Dismiss the confirmation toast first
+              confirmDelete(loja.id);
+            }}
           >
-            <FaTrashAlt />
+            Excluir
           </button>
         </div>
+      </div>,
+      confirmToastObject
+    );
+  }, [canDelete, confirmDelete]);
+
+  // Handle row click to expand/collapse details
+  const handleRowClick = useCallback((loja) => {
+    setExpandedRowId(expandedRowId === loja.id ? null : loja.id);
+  }, [expandedRowId]);
+
+  // Handle close modal
+  const handleCloseModal = useCallback(() => {
+    setIsModalOpen(false);
+    setSelectedLojaId(null);
+    // No need to call refetchLojas here if it's already being invalidated in the mutation
+  }, []);
+
+  // Define columns for the data table
+  const columns = useMemo(() => [
+    {
+      header: 'Código',
+      accessor: 'codigo',
+      className: 'min-w-[50px]',
+      render: (loja) => loja.codigo || 'N/A'
+    },
+    {
+      header: 'Nome',
+      accessor: 'nome',
+      className: 'min-w-[150px]',
+      render: (loja) => (
+        <div className="font-medium text-primary">
+          {loja.nome}
+          {!loja.ativo && (
+            <span className="ml-2 badge badge-sm badge-ghost">Inativo</span>
+          )}
+        </div>
       )
-    };
+    },
+    {
+      header: 'Cidade/UF',
+      accessor: 'cidade',
+      className: 'min-w-[150px]',
+      render: (loja) => (
+        <div className="flex items-center">
+          <FaMapMarkerAlt className="text-secondary mr-1" size={12} />
+          <span>{loja.cidade ? `${loja.cidade}/${loja.estado}` : 'N/A'}</span>
+        </div>
+      )
+    },
+    {
+      header: 'Campanhas',
+      accessor: 'campanhasCount',
+      className: 'min-w-[50px]',
+      render: (loja) => {
+        const activeCampanhasCount = loja.lojaCampanhas
+          ? loja.lojaCampanhas.filter(lc => lc.campanha && lc.campanha.ativo).length
+          : 0;
 
-    return [...orderedColumns, actionsColumn];
-  }, [lojas, handleActiveChange, hasPermission, isUpdatingStatus, isDeleting, openDeleteModal]);
+        return (
+          <div className="flex items-center justify-center">
+            <span className="badge badge-info badge-md">{activeCampanhasCount}</span>
+          </div>
+        );
+      }
+    }
+  ], []);
 
-  // Use the custom hook with the memoized search function
-  const debouncedSearch = useDebounce((query) => {
-    setFilters(prev => ({ ...prev, searchQuery: query }));
-  }, 300);
+  // Define expandable row configuration
+  const expandableConfig = useMemo(() => ({
+    isRowExpanded: (row) => row.id === expandedRowId,
+    onRowClick: handleRowClick,
+    renderExpandedContent: (loja) => {
+      // Use the lojaCampanhas directly from the loja object
+      // Filter active campaigns from the loja's own lojaCampanhas array
+      const activeCampanhas = loja.lojaCampanhas
+        ?.filter(lc => lc.campanha && lc.campanha.ativo)
+        .map(lc => lc.campanha) || [];
+      // Force the component to use the latest data by adding a key
+      const renderKey = `${loja.id}-${loja.updated_at}-${activeCampanhas.length}`;
 
-  const handleSearch = (e) => {
-    const query = e.target.value;
-    debouncedSearch(query);
-  };
+      return (
+        <div key={renderKey} className="bg-base-200/30 p-3 rounded-md text-xs">
+          <h4 className="font-medium text-base-content mb-1 flex items-center text-sm">
+            <FaInfoCircle className="mr-1 text-primary" size={14} /> Detalhes da Loja
+          </h4>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+            <div>
+              <p className="text-xs"><span className="font-medium">Nome:</span> {loja.nome}</p>
+              <p className="text-xs"><span className="font-medium">Código:</span> {loja.codigo || 'N/A'}</p>
+              <p className="text-xs"><span className="font-medium">Endereço:</span> {loja.endereco || 'N/A'}</p>
+              <p className="text-xs"><span className="font-medium">Cidade/UF:</span> {loja.cidade ? `${loja.cidade}/${loja.estado}` : 'N/A'}</p>
+              <p className="text-xs"><span className="font-medium">CEP:</span> {loja.cep || 'N/A'}</p>
+            </div>
+            <div>
+              <p className="text-xs"><span className="font-medium">Telefone:</span> {loja.telefone || 'N/A'}</p>
+              <p className="text-xs"><span className="font-medium">Região:</span> {loja.regiao || 'N/A'}</p>
+              <p className="text-xs"><span className="font-medium">Gerente:</span> {loja.gerente || 'N/A'}</p>
+              <p className="text-xs"><span className="font-medium">Status:</span> <span className={loja.ativo ? 'text-success' : 'text-error'}>{loja.ativo ? 'Ativo' : 'Inativo'}</span></p>
+              <p className="text-xs"><span className="font-medium">Data de Criação:</span> {loja.created_at ? new Date(loja.created_at).toLocaleDateString('pt-BR') : 'N/A'}</p>
+              <p className="text-xs"><span className="font-medium">Última Atualização:</span> {loja.updated_at ? new Date(loja.updated_at).toLocaleDateString('pt-BR') : 'N/A'}</p>
+            </div>
+          </div>
 
-  const handleRowClick = (row) => {
-    setModalState(prev => ({
-      ...prev,
-      selectedLojaId: row.id,
-      isModalOpen: true
-    }));
-  };
+          {/* Campanhas Ativas - Log before rendering */}
+          {activeCampanhas.length > 0 && (
+            <div className="mt-2">
+              <h4 className="font-medium text-base-content mb-1 flex items-center text-sm">
+                <FaCalendarAlt className="mr-1 text-primary" size={14} /> Campanhas Ativas ({activeCampanhas.length})
+              </h4>
+              <div className="overflow-x-auto">
+                <table className="table table-xs table-compact">
+                  <thead>
+                    <tr className="text-xs">
+                      <th className="py-1 min-w-[30]"></th>
+                      <th className="py-1">Nome</th>
+                      <th className="py-1">Início</th>
+                      <th className="py-1">Fim</th>
+                      <th className="py-1">Descrição</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {activeCampanhas.map(campanha => {
+                      // Safely format dates to prevent "Invalid Date" display
+                      const formatDate = (dateString) => {
+                        try {
+                          const date = new Date(dateString);
+                          return isNaN(date.getTime()) ? 'Data inválida' : date.toLocaleDateString('pt-BR');
+                        } catch (error) {
+                          console.error('Error formatting date:', error);
+                          return 'Data inválida';
+                        }
+                      };
+
+                      // Use the correct property names: data_inicial and data_final
+                      const inicioFormatted = formatDate(campanha.data_inicial);
+                      const fimFormatted = formatDate(campanha.data_final);
+
+                      return (
+                        <tr key={campanha.id} className="hover text-xs">
+                          <td className="py-1">
+                            {getCampaignIconComponent(campanha.nome, 14)}
+                          </td>
+                          <td className="py-1 font-medium">{campanha.nome}</td>
+                          <td className="py-1">{inicioFormatted}</td>
+                          <td className="py-1">{fimFormatted}</td>
+                          <td className="py-1 truncate max-w-[150px]">{campanha.descricao || 'N/A'}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+  }), [expandedRowId, handleRowClick]); // Remove campanhas dependency since we're using loja.lojaCampanhas
+
+
+  const handleSaveLoja = useCallback((updatedData) => {
+    // Refetch all necessary data
+    refetchLojas();
+
+    // If we have the updated data, update the expanded row if it's the same loja
+    if (updatedData && expandedRowId === updatedData.id) {
+      // Force a re-render of the expanded content by toggling and then setting back
+      setExpandedRowId(null);
+
+      // Use a slightly longer timeout to ensure data is refreshed
+      setTimeout(() => {
+        setExpandedRowId(updatedData.id);
+      }, 100);
+    }
+  }, [refetchLojas, expandedRowId]);
+
 
   return (
-    <div className="flex flex-col items-center justify-center mt-4 my-4">
-      <h2 className="text-2xl font-bold my-4">Lojas</h2>
+    <>
+      <div className="flex justify-center">
+        <div className="overflow-x-auto">
+          <EnhancedDataTable
+            data={filteredLojas}
+            columns={columns}
+            isLoading={isLoading || isLoadingCampanhas}
+            title="Lojas"
+            titleIcon={<FaStore size={24} />}
+            subtitle="Gerencie as lojas do sistema"
+            emptyMessage="Nenhuma loja encontrada. Crie uma nova loja para começar."
+            onSearch={setSearchQuery}
+            showActiveFilter={true}
+            activeFilterValue={showOnlyActive}
+            onActiveFilterChange={setShowOnlyActive}
+            canCreate={canCreate}
+            onCreateClick={handleNewLoja}
+            createButtonLabel="Nova Loja"
+            expandableConfig={expandableConfig}
+            searchPlaceholder="Buscar lojas..."
+            containerWidth="max-w-4xl"
+            createButtonPosition="top"
+            actions={{
+              canToggleActive,
+              onToggleActive: handleActiveChange,
+              isUpdatingStatus: isUpdating,
+              activeField: 'ativo',
 
-      <button
-        onClick={() => {
-          setModalState(prev => ({
-            ...prev,
-            selectedLojaId: null,
-            isModalOpen: true
-          }));
-        }}
-        className="btn btn-primary mb-4 md:mb-0 bg-base-200 border-white hover:bg-white hover:border-base-200 hover:text-base-200"
-      >
-        <FaPlus className="mr-2" />
-        Nova Loja
-      </button>
+              canEdit,
+              onEdit: handleEditClick,
+              editLabel: 'Editar',
 
-      {/* Filter Section */}
-      <div className="w-full max-w-6xl px-4 mb-4 mt-4">
-        <div className="flex flex-wrap gap-2 items-center justify-center bg-base-200 p-3 rounded-lg">
-          {/* Field Selector */}
-          <div className="form-control">
-            <select
-              value={filters.searchField}
-              onChange={(e) => setFilters(prev => ({ ...prev, searchField: e.target.value }))}
-              className="select select-bordered select-sm min-w-[120px]"
-            >
-              <option value="codigo">Código</option>
-              <option value="nome">Nome</option>
-            </select>
-          </div>
-
-          {/* Search Input */}
-          <div className="form-control">
-            <input
-              type="text"
-              onChange={handleSearch}
-              placeholder="Buscar..."
-              className="input input-bordered input-sm min-w-[180px]"
-            />
-          </div>
-
-          {/* Region Filter */}
-          <div className="form-control">
-            <select
-              value={filters.selectedRegiao}
-              onChange={(e) => setFilters(prev => ({ ...prev, selectedRegiao: e.target.value }))}
-              className="select select-bordered select-sm min-w-[150px]"
-            >
-              {regioes.map(regiao => (
-                <option key={regiao.value} value={regiao.value}>
-                  {regiao.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Status Checkbox */}
-          <div className="form-control">
-            <label className="label cursor-pointer py-0 gap-2">
-              <span className="label-text">Apenas ativos</span>
-              <input
-                type="checkbox"
-                checked={filters.showActive}
-                onChange={() => setFilters(prev => ({ ...prev, showActive: !prev.showActive }))}
-                className="checkbox checkbox-success checkbox-sm"
-              />
-            </label>
-          </div>
+              canDelete,
+              onDelete: handleDeleteClick,
+              isDeleting,
+              deleteLabel: 'Excluir'
+            }}
+          />
         </div>
       </div>
 
-      {isLoading ? (
-        <Loading />
-      ) : (
-        <div className="flex justify-center">
-          <div className="overflow-x-auto">
-            <Table
-              columns={columns}
-              data={filteredLojas}
-              onRowClick={handleRowClick}
-              className="table-auto"
-              searchable={false}
-              emptyMessage="Nenhuma loja encontrada"
-            />
-          </div>
-        </div>
+      {/* Modal for creating/editing lojas */}
+      {isModalOpen && (
+        <LojaModal
+          isOpen={isModalOpen}
+          onClose={handleCloseModal}
+          lojaId={selectedLojaId}
+          onSave={handleSaveLoja}
+          campanhas={campanhas}
+          isLoadingCampanhas={isLoadingCampanhas}
+          canCreate={canCreate}
+          canEdit={canEdit}
+          userStoreIds={hasFullAccess ? [] : (user?.lojaFuncionarios?.map(lf => lf.loja_id) || [])}
+        />
       )}
-
-      <LojaModal
-        isOpen={modalState.isModalOpen}
-        onClose={(shouldRefresh) => {
-          if (shouldRefresh) {
-            refetchLojas();
-          }
-          setModalState(prev => ({
-            ...prev,
-            isModalOpen: false,
-            selectedLojaId: null
-          }));
-        }}
-        lojaId={modalState.selectedLojaId}
-        campanhas={campanhas}
-      />
-
-      <DeleteModal
-        isOpen={modalState.isDeleteModalOpen}
-        onClose={() => setModalState(prev => ({ ...prev, isDeleteModalOpen: false }))}
-        onConfirm={handleDeleteLoja}
-        title="Excluir Loja"
-        message={`Tem certeza que deseja excluir a loja "${modalState.lojaNameToDelete}"? Esta ação não pode ser desfeita.`}
-      />
-    </div>
+    </>
   );
 }
+

@@ -18,11 +18,10 @@ export default function DespesaGroupItem({
     onViewComprovante,
     canEdit,
     canDelete,
-   // comprovanteThumbnails = {}
 }) {
     return (
         <div className="card bg-base-100 shadow-sm">
-            {/* Group Header - Styled like CaixaGroupItem */}
+            {/* Group Header */}
             <div
                 className="p-2 flex justify-between items-center cursor-pointer hover:bg-base-200 transition-colors duration-150"
                 onClick={onToggle}

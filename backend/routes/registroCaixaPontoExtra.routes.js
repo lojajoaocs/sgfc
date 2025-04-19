@@ -1,21 +1,20 @@
 import express from 'express';
-//import { authMiddleware } from '../middleware/authMiddleware.js';
-import { createManyRegistroCaixa, createRegistroCaixa, deleteManyRegistroCaixa, deleteRegistroCaixa, getAllRegistroCaixa, getRegistroCaixa, getSystemRegistroCaixa, reconcileSystemRegistros, resolveDiscrepancies, updateManyRegistroCaixa, updateRegistroCaixa } from '../controller/registroCaixa.controller.js';
 import { validateToken } from '../middleware/auth.js';
+import { createManyRegistroCaixaPontoExtra, createRegistroCaixaPontoExtra, deleteManyRegistroCaixaPontoExtra, deleteRegistroCaixaPontoExtra, getAllRegistroCaixaPontoExtra, getRegistroCaixaPontoExtra, getSystemRegistroCaixaPontoExtra, reconcileSystemRegistros, resolveDiscrepancies, updateManyRegistroCaixaPontoExtra, updateRegistroCaixaPontoExtra } from '../controller/registroCaixaPontoExtra.controller.js';
 
 
 const router = express.Router();
 
-/* router.post("/get-by-id/id", validateToken, getRegistroCaixa);
-router.post("/all", validateToken, getAllRegistroCaixa);
-router.post("/system", validateToken, getSystemRegistroCaixa);
+router.post("/get-by-id/id", validateToken, getRegistroCaixaPontoExtra);
+router.post("/all", validateToken, getAllRegistroCaixaPontoExtra);
+router.post("/system", validateToken, getSystemRegistroCaixaPontoExtra);
 router.post("/reconcile", validateToken, reconcileSystemRegistros);
 router.post("/resolve-discrepancies", validateToken, resolveDiscrepancies);
-router.post("/create", validateToken, createRegistroCaixa);
-router.post("/create-many", validateToken, createManyRegistroCaixa);
-router.put("/update/id", validateToken, updateRegistroCaixa);
-router.put("/update-many", validateToken, updateManyRegistroCaixa);
-router.delete("/delete/id", validateToken, deleteRegistroCaixa);
-router.delete("/delete-many", validateToken, deleteManyRegistroCaixa); */
+router.post("/create", validateToken, createRegistroCaixaPontoExtra);
+router.post("/create-many", validateToken, createManyRegistroCaixaPontoExtra);
+router.put("/update/id", validateToken, updateRegistroCaixaPontoExtra);
+router.put("/update-many", validateToken, updateManyRegistroCaixaPontoExtra);
+router.delete("/delete/id", validateToken, deleteRegistroCaixaPontoExtra);
+router.delete("/delete-many", validateToken, deleteManyRegistroCaixaPontoExtra);
 
 export default router;

@@ -5,8 +5,8 @@ import Loading from '../Loading';
 import { formatCurrencyInput, formatDateForBackend, formatDateForDisplay, formatDateForDateInput, formatCurrency } from '../../utils/formattDateCurrency';
 import { errorToastObject } from '../../utils/toastObject';
 import { useRegistroDespesa } from '../../hooks/useRegistroDespesa';
-import { haveDespesaRecordsChanged } from '../../utils/recordComparison';
 import ComprovanteModal from './ComprovanteModal';
+import { usePermissions } from '../../hooks/usePermissions';
 
 export default function RegistroDespesaModal({
   isOpen,
@@ -20,6 +20,25 @@ export default function RegistroDespesaModal({
   lojas,
   userId
 }) {
+  // Add permission check
+  const { checkPermission, user } = usePermissions();
+  const hasFullAccess = useMemo(() => {
+    return checkPermission('ADMIN') || checkPermission('ALL-DESPESAS');
+  }, [checkPermission]);
+
+  // Filter available stores based on permissions
+  const availableLojas = useMemo(() => {
+    if (!lojas) return [];
+
+    if (hasFullAccess) {
+      return lojas;
+    } else {
+      // Filter stores based on user's assigned stores
+      const userStoreIds = user?.colaboradores?.map(col => col.loja_id) || [];
+      return lojas.filter(loja => userStoreIds.includes(loja.id));
+    }
+  }, [lojas, hasFullAccess, user]);
+
   const {
     createRegistroDespesa,
     updateRegistroDespesa,
@@ -41,6 +60,8 @@ export default function RegistroDespesaModal({
   const [comprovanteUrl, setComprovanteUrl] = useState('');
   const [currentComprovanteId, setCurrentComprovanteId] = useState(null);
   const { data: comprovanteUrlData } = useComprovanteUrl(currentComprovanteId);
+  const [imageModified, setImageModified] = useState(false);
+
 
   const fileInputRef = useRef(null);
 
@@ -64,6 +85,17 @@ export default function RegistroDespesaModal({
     }
     return parseFloat(formData.valor) || 0;
   }, [multipleEntries, registros, formData.valor]);
+
+  const fetchComprovanteUrl = useCallback((publicId) => {
+    if (!publicId) {
+      setComprovantePreview('');
+      setComprovanteUrl('');
+      return;
+    }
+
+    // Set the ID to trigger the hook
+    setCurrentComprovanteId(publicId);
+  }, []);
 
   useEffect(() => {
     if (formData.tipo_despesa_id && categoriasDespesa) {
@@ -110,6 +142,17 @@ export default function RegistroDespesaModal({
         setOriginalData(null);
         setComprovanteFile(null);
         setComprovantePreview('');
+        setComprovanteUrl('');
+
+        // Check if any of the initial registros have comprovantes
+        const hasComprovante = initialRegistros.some(reg => reg.comprovante);
+        if (hasComprovante) {
+          // Get the first registro with a comprovante
+          const registroWithComprovante = initialRegistros.find(reg => reg.comprovante);
+          if (registroWithComprovante) {
+            fetchComprovanteUrl(registroWithComprovante.comprovante);
+          }
+        }
       }
       else if (registroDespesa) {
         const formattedData = {
@@ -119,6 +162,7 @@ export default function RegistroDespesaModal({
 
         setFormData(formattedData);
         setOriginalData(formattedData);
+        setImageModified(false);
 
         if (typeof registroDespesa.valor === 'number') {
           setFormData(prev => ({ ...prev, valor: registroDespesa.valor }));
@@ -154,7 +198,7 @@ export default function RegistroDespesaModal({
         setComprovanteUrl('');
       }
     }
-  }, [isOpen, registroDespesa, getInitialFormState, initialMultipleEntries, initialRegistros]);
+  }, [isOpen, registroDespesa, getInitialFormState, initialMultipleEntries, initialRegistros, fetchComprovanteUrl]);
 
   useEffect(() => {
     if (comprovanteUrlData) {
@@ -162,17 +206,6 @@ export default function RegistroDespesaModal({
       setComprovanteUrl(comprovanteUrlData);
     }
   }, [comprovanteUrlData]);
-
-  const fetchComprovanteUrl = (publicId) => {
-    if (!publicId) {
-      setComprovantePreview('');
-      setComprovanteUrl('');
-      return;
-    }
-
-    // Set the ID to trigger the hook
-    setCurrentComprovanteId(publicId);
-  };
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -224,6 +257,13 @@ export default function RegistroDespesaModal({
     }
 
     setComprovanteFile(file);
+    setComprovantePreview(URL.createObjectURL(file));
+
+    // Only set imageModified to true when editing an existing record
+    // For new records, this should not be considered a "modification"
+    if (formData.id) {
+      setImageModified(true);
+    }
 
     const reader = new FileReader();
     reader.onloadend = () => {
@@ -237,6 +277,11 @@ export default function RegistroDespesaModal({
     setComprovantePreview('');
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
+    }
+
+    // Only set imageModified when removing an image from an existing record
+    if (formData.id && comprovanteUrl) {
+      setImageModified(true);
     }
   };
 
@@ -300,45 +345,78 @@ export default function RegistroDespesaModal({
 
   const handleEditListItem = (index) => {
     const registro = registros[index];
+    if (!registro) {
+      console.error('No registro found at index:', index);
+      return;
+    }
 
+    // Set form data with all necessary fields
     setFormData({
       ...registro,
+      id: registro.id || '',
       tipo_despesa_id: registro.tipo_despesa_id,
       categoria_despesa_id: registro.categoria_despesa_id,
       loja_id: registro.loja_id
     });
 
-    setDisplayValue(registro.displayValue ||
-      registro.valor.toLocaleString('pt-BR', {
+    // Set display value using the displayValue property if available
+    setDisplayValue(registro.displayValue || (typeof registro.valor === 'number'
+      ? registro.valor.toLocaleString('pt-BR', {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2
       })
+      : '0,00')
     );
 
+    // Handle comprovante if present
+    if (registro.comprovanteFile) {
+      // If it's a new file that hasn't been uploaded yet
+      setComprovanteFile(registro.comprovanteFile);
+      setComprovantePreview(registro.comprovantePreview);
+      setComprovanteUrl('');
+    } else if (registro.comprovante) {
+      // If it's an existing comprovante from the database
+      fetchComprovanteUrl(registro.comprovante);
+      setComprovanteFile(null);
+    } else {
+      setComprovantePreview('');
+      setComprovanteUrl('');
+      setComprovanteFile(null);
+    }
+
+    // Remove from registros
     removeFromRegistros(index);
 
-    // Scroll to the form
+    // Scroll to the form for better UX
     setTimeout(() => {
-      document.querySelector('form').scrollIntoView({ behavior: 'smooth' });
+      const formElement = document.querySelector('form');
+      if (formElement) {
+        formElement.scrollIntoView({ behavior: 'smooth' });
+      }
     }, 100);
   };
 
+  const removeFromRegistros = (index) => {
+    setRegistros(prev => prev.filter((_, i) => i !== index));
+  };
   const addToRegistros = () => {
-    if (!validateForm()) {
-      return;
-    }
+    if (!validateForm()) return;
 
     const newRegistro = {
       ...formData,
+      id: formData.id || '',
       data: formData.data,
       valor: formData.valor,
       displayValue: displayValue,
       userId: userId || formData.userId,
-      comprovante: comprovanteFile ? true : (comprovanteUrl ? comprovanteUrl : null)
+      // Store the actual file object and its preview
+      comprovanteFile: comprovanteFile,
+      comprovantePreview: comprovantePreview || comprovanteUrl
     };
 
     setRegistros(prev => [...prev, newRegistro]);
 
+    // Reset form but keep loja, tipo and categoria
     const initialState = getInitialFormState();
     setFormData({
       ...initialState,
@@ -346,376 +424,336 @@ export default function RegistroDespesaModal({
       tipo_despesa_id: formData.tipo_despesa_id,
       categoria_despesa_id: formData.categoria_despesa_id
     });
+
     setDisplayValue('0,00');
     setComprovanteFile(null);
     setComprovantePreview('');
+    setComprovanteUrl('');
+
+    // Clear file input
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
 
     toast.success('Registro adicionado à lista');
   };
 
-  const removeFromRegistros = (index) => {
-    setRegistros(prev => prev.filter((_, i) => i !== index));
+
+  // Check if records have changed
+  const hasRecordChanged = (current, original) => {
+    if (!original) return true;
+
+    if (current.descricao !== original.descricao) return true;
+    if (current.loja_id !== original.loja_id) return true;
+    if (current.tipo_despesa_id !== original.tipo_despesa_id) return true;
+    if (current.categoria_despesa_id !== original.categoria_despesa_id) return true;
+
+    const currentDate = formatDateForBackend(current.data);
+    const originalDate = original.data ? formatDateForBackend(original.data) : '';
+    if (currentDate !== originalDate) return true;
+
+    const currentValor = typeof current.valor === 'string'
+      ? parseFloat(current.valor.replace(/\./g, '').replace(',', '.'))
+      : current.valor;
+    const originalValor = typeof original.valor === 'string'
+      ? parseFloat(original.valor.replace(/\./g, '').replace(',', '.'))
+      : original.valor;
+
+    if (Math.abs(currentValor - originalValor) > 0.01) return true;
+
+    if (comprovanteFile) return true;
+
+    return false;
   };
 
-  const hasUnsavedChanges = () => {
-    // For multiple entries mode
-    if (multipleEntries && registros.length > 0) {
-      // If we have no original registros but have current ones, there are changes
-      if (originalRegistros.length === 0) {
-        return true;
-      }
+  const haveRegistrosChanged = () => {
+    if (registros.length !== originalRegistros.length) return true;
 
-      // If the count is different, there are changes
-      if (registros.length !== originalRegistros.length) {
-        return true;
-      }
+    for (let i = 0; i < registros.length; i++) {
+      const current = registros[i];
+      const original = originalRegistros.find(r => r.id === current.id);
 
-      try {
-        // Create a deep copy of both arrays for comparison
-        // and normalize the data formats to ensure consistent comparison
-        const normalizedOriginal = originalRegistros.map(record => {
-          // Safely extract values with fallbacks
-          const valor = typeof record.valor === 'string'
-            ? parseFloat(record.valor.replace(/\./g, '').replace(',', '.'))
-            : parseFloat(record.valor) || 0;
-
-          // Handle date more safely
-          let dateStr = '';
-          try {
-            if (record.data) {
-              // If it's already a date string in YYYY-MM-DD format
-              if (typeof record.data === 'string' && /^\d{4}-\d{2}-\d{2}/.test(record.data)) {
-                dateStr = record.data.split('T')[0];
-              }
-              // If it's in DD-MM-YYYY format
-              else if (typeof record.data === 'string' && /^\d{2}-\d{2}-\d{4}/.test(record.data)) {
-                const [day, month, year] = record.data.split('-');
-                dateStr = `${year}-${month}-${day}`;
-              }
-              // Otherwise try to parse as date
-              else {
-                dateStr = new Date(record.data).toISOString().split('T')[0];
-              }
-            }
-          } catch (e) {
-            console.error("Error parsing date:", e, record.data);
-          }
-
-          return {
-            id: record.id || '',
-            descricao: record.descricao || '',
-            valor: valor,
-            data: dateStr,
-            tipo_despesa_id: record.tipo_despesa_id || record.tipoDespesa?.id || '',
-            categoria_despesa_id: record.categoria_despesa_id || record.categoriaDespesa?.id || '',
-            loja_id: record.loja_id || record.loja?.id || ''
-          };
-        });
-
-        const normalizedCurrent = registros.map(record => {
-          // Same safe extraction for current records
-          const valor = typeof record.valor === 'string'
-            ? parseFloat(record.valor.replace(/\./g, '').replace(',', '.'))
-            : parseFloat(record.valor) || 0;
-
-          // Handle date more safely
-          let dateStr = '';
-          try {
-            if (record.data) {
-              // If it's already a date string in YYYY-MM-DD format
-              if (typeof record.data === 'string' && /^\d{4}-\d{2}-\d{2}/.test(record.data)) {
-                dateStr = record.data.split('T')[0];
-              }
-              // If it's in DD-MM-YYYY format
-              else if (typeof record.data === 'string' && /^\d{2}-\d{2}-\d{4}/.test(record.data)) {
-                const [day, month, year] = record.data.split('-');
-                dateStr = `${year}-${month}-${day}`;
-              }
-              // Otherwise try to parse as date
-              else {
-                dateStr = new Date(record.data).toISOString().split('T')[0];
-              }
-            }
-          } catch (e) {
-            console.error("Error parsing date:", e, record.data);
-          }
-
-          return {
-            id: record.id || '',
-            descricao: record.descricao || '',
-            valor: valor,
-            data: dateStr,
-            tipo_despesa_id: record.tipo_despesa_id || record.tipoDespesa?.id || '',
-            categoria_despesa_id: record.categoria_despesa_id || record.categoriaDespesa?.id || '',
-            loja_id: record.loja_id || record.loja?.id || ''
-          };
-        });
-
-        // For simplicity, let's just compare the stringified versions
-        // This is a simpler approach that might work better
-        const originalJson = JSON.stringify(normalizedOriginal.sort((a, b) => (a.id || '').localeCompare(b.id || '')));
-        const currentJson = JSON.stringify(normalizedCurrent.sort((a, b) => (a.id || '').localeCompare(b.id || '')));
-
-        const hasChanges = originalJson !== currentJson;
-        console.log("Has changes:", hasChanges);
-
-        return hasChanges;
-      } catch (error) {
-        console.error("Error in hasUnsavedChanges comparison:", error);
-        // If there's an error in comparison, assume there are changes to be safe
-        return true;
-      }
+      if (!original || hasRecordChanged(current, original)) return true;
     }
 
-    // For single entry mode
-    if (originalData) {
-      // For single record mode, use the existing haveDespesaRecordsChanged utility
-      const hasChanges = haveDespesaRecordsChanged(formData, originalData) || comprovanteFile !== null;
-      return hasChanges;
-    }
-
-    // For new entries, check if user has entered anything
-    const hasEnteredData = formData.descricao !== '' ||
-      formData.valor !== 0 ||
-      formData.categoria_despesa_id !== '' ||
-      formData.tipo_despesa_id !== '' ||
-      comprovanteFile !== null;
-
-    return hasEnteredData;
+    return false;
   };
-
 
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (multipleEntries && registros.length > 0) {
-      setIsLoading(true);
-      try {
-        const recordsToUpdate = [];
-        const recordsToCreate = [];
-
-        for (const registro of registros) {
-          if (registro.id && !registro.id.toString().startsWith('temp-')) {
-            const originalRecord = originalRegistros.find(r => r.id === registro.id);
-
-            if (originalRecord && haveDespesaRecordsChanged(registro, originalRecord)) {
-              const cleanRegistro = { ...registro };
-              delete cleanRegistro.displayValue;
-
-              recordsToUpdate.push({
-                ...cleanRegistro,
-                ...cleanRegistro,
-                data: formatDateForBackend(registro.data),
-                valor: registro.valor,
-                userId: userId || registro.userId,
-                loja_id: registro.loja_id,
-                categoria_despesa_id: registro.categoria_despesa_id,
-                tipo_despesa_id: registro.tipo_despesa_id
-              });
-            }
-          } else {
-            const cleanRegistro = { ...registro };
-            delete cleanRegistro.displayValue;
-
-            recordsToCreate.push({
-              ...cleanRegistro,
-              data: formatDateForBackend(registro.data),
-              valor: registro.valor,
-              userId: userId || registro.userId || '',
-              loja_id: registro.loja_id,
-              categoria_despesa_id: registro.categoria_despesa_id,
-              tipo_despesa_id: registro.tipo_despesa_id
-            });
-          }
-        }
-
-        if (recordsToUpdate.length > 0) {
-          for (const record of recordsToUpdate) {
-            await updateRegistroDespesa(record);
-          }
-          toast.success(`${recordsToUpdate.length} registros atualizados com sucesso!`);
-        }
-
-        if (recordsToCreate.length > 0) {
-          const recordsWithUserId = recordsToCreate.map(record => ({
-            ...record,
-            userId: userId || record.userId || '' // Ensure userId is always included
-          }));
-
-          await createManyRegistrosDespesa({ registros: recordsWithUserId });
-          toast.success(`${recordsToCreate.length} novos registros criados com sucesso!`);
-        }
-
-        if (recordsToUpdate.length === 0 && recordsToCreate.length === 0) {
-          toast.info('Nenhuma alteração detectada nos registros');
-        }
-
-        if (onSave) onSave();
-        onClose();
-      } catch (error) {
-        console.error('Failed to save batch registro despesa:', error);
-        toast.error(error.response?.data?.message || 'Falha ao salvar registros de despesa', errorToastObject);
-      } finally {
-        setIsLoading(false);
-      }
-      return;
-    }
-
-    if (!validateForm()) {
-      return;
-    }
-
-    if (originalData && !haveDespesaRecordsChanged(formData, originalData) && !comprovanteFile) {
-      toast.info('Nenhuma alteração detectada');
-      onClose();
-      return;
-    }
-
-    setIsLoading(true);
-
     try {
-      const formDataToSubmit = new FormData();
+      // Check if there are changes before saving
+      if (!multipleEntries && !hasRecordChanged(formData, originalData)) {
+        toast.info('Nenhuma alteração detectada');
+        onClose();
+        return;
+      }
 
-      Object.keys(formData).forEach(key => {
-        if (key === 'data') {
-          formDataToSubmit.append(key, formatDateForBackend(formData[key]));
-        } else if (key !== 'comprovante') {
-          formDataToSubmit.append(key, formData[key]);
+      if (multipleEntries && !haveRegistrosChanged()) {
+        toast.info('Nenhuma alteração detectada');
+        onClose();
+        return;
+      }
+
+      setIsLoading(true);
+
+      if (multipleEntries) {
+        if (registros.length === 0) {
+          toast.error('Adicione pelo menos um registro');
+          setIsLoading(false);
+          return;
         }
-      });
 
-      if (comprovanteFile) {
-        formDataToSubmit.append('comprovante', comprovanteFile);
-      }
+        // Check if any registro has a file
+        const hasFiles = registros.some(r => r.comprovanteFile);
 
-      if (formData.id) {
-        await updateRegistroDespesa(formDataToSubmit);
-        toast.success('Registro de despesa atualizado com sucesso!');
+        if (hasFiles) {
+          // Show a progress toast for better UX
+          const progressToastId = toast.info('Iniciando upload de registros com comprovantes...', {
+            autoClose: false,
+            closeButton: false
+          });
+
+          // Process each registro individually
+          let successCount = 0;
+          let errorCount = 0;
+
+          for (let i = 0; i < registros.length; i++) {
+            const registro = registros[i];
+
+            try {
+              // Update progress toast
+              toast.update(progressToastId, {
+                render: `Processando registro ${i + 1} de ${registros.length}...`,
+                autoClose: false
+              });
+
+              if (registro.comprovanteFile) {
+                // Create FormData for this registro
+                const formDataToSubmit = new FormData();
+
+                // Append all form fields to the FormData
+                Object.keys(registro).forEach(key => {
+                  if (key === 'data') {
+                    formDataToSubmit.append(key, formatDateForBackend(registro[key]));
+                  } else if (key !== 'comprovanteFile' && key !== 'comprovantePreview' && key !== 'displayValue') {
+                    formDataToSubmit.append(key, registro[key]);
+                  }
+                });
+
+                // Append the file
+                formDataToSubmit.append('comprovante', registro.comprovanteFile);
+
+                // Use the single record creation endpoint
+                await createRegistroDespesa(formDataToSubmit);
+              } else {
+                // For registros without files, use the regular create endpoint
+                const formattedRegistro = {
+                  ...registro,
+                  data: formatDateForBackend(registro.data),
+                  userId: userId || registro.userId
+                };
+
+                // Remove unnecessary properties
+                delete formattedRegistro.comprovantePreview;
+                delete formattedRegistro.displayValue;
+                delete formattedRegistro.comprovanteFile;
+
+                await createRegistroDespesa(formattedRegistro);
+              }
+
+              successCount++;
+            } catch (error) {
+              console.error(`Error processing registro ${i + 1}:`, error);
+              errorCount++;
+            }
+          }
+
+          // Close the progress toast
+          toast.dismiss(progressToastId);
+
+          // Show final result toast
+          if (errorCount === 0) {
+            toast.success(`${successCount} registros de despesa criados com sucesso!`);
+          } else {
+            toast.warning(`${successCount} registros criados com sucesso, ${errorCount} falhas. Verifique o console para detalhes.`);
+          }
+        } else {
+          // No files - use the existing batch creation
+          const formattedRegistros = registros.map(registro => {
+            // Instead of destructuring and not using the variables, directly exclude the properties
+            return {
+              ...registro,
+              data: formatDateForBackend(registro.data),
+              userId: userId || registro.userId,
+              // Remove UI-specific properties
+              comprovantePreview: undefined,
+              displayValue: undefined,
+              comprovanteFile: undefined
+            };
+          });
+
+          await createManyRegistrosDespesa(formattedRegistros);
+          toast.success('Registros de despesa criados com sucesso');
+        }
+
+        onSave && onSave();
+        onClose();
       } else {
-        await createRegistroDespesa(formDataToSubmit);
-        toast.success('Registro de despesa criado com sucesso!');
-      }
+        // Single record creation
+        if (!validateForm()) {
+          setIsLoading(false);
+          return;
+        }
 
-      if (onSave) onSave();
-      onClose();
+        // Create a FormData object for file upload
+        const formDataToSubmit = new FormData();
+
+        // Append all form fields to the FormData
+        Object.keys(formData).forEach(key => {
+          if (key === 'data') {
+            formDataToSubmit.append(key, formatDateForBackend(formData[key]));
+          } else if (key !== 'comprovante') {
+            formDataToSubmit.append(key, formData[key]);
+          }
+        });
+
+        // Append the file if it exists
+        if (comprovanteFile) {
+          formDataToSubmit.append('comprovante', comprovanteFile);
+        }
+
+        if (formData.id) {
+          // Update existing record
+          await updateRegistroDespesa(formDataToSubmit);
+          toast.success('Registro de despesa atualizado com sucesso');
+        } else {
+          // Create new record
+          await createRegistroDespesa(formDataToSubmit);
+          toast.success('Registro de despesa criado com sucesso');
+        }
+
+        onSave && onSave();
+        onClose();
+      }
     } catch (error) {
-      console.error('Failed to save registro despesa:', error);
-      toast.error(error.response?.data?.message || 'Falha ao salvar registro de despesa', errorToastObject);
+      console.error('Error saving registro despesa:', error);
+      toast.error('Erro ao salvar registro de despesa: ' + (error.response?.data?.error || error.message));
     } finally {
       setIsLoading(false);
-    }
-  };
-
-  const handleCloseModal = () => {
-    if (!hasUnsavedChanges()) {
-      onClose();
-      return;
-    }
-
-    toast.info(
-      <div>
-        <p className="mb-2">Você tem alterações não salvas. Deseja descartar?</p>
-        <div className="flex justify-end gap-2">
-          <button
-            className="btn btn-xs btn-ghost"
-            onClick={() => toast.dismiss()}
-          >
-            Cancelar
-          </button>
-          <button
-            className="btn btn-xs btn-error"
-            onClick={() => {
-              toast.dismiss();
-              onClose();
-            }}
-          >
-            Descartar
-          </button>
-        </div>
-      </div>,
-      {
-        position: "top-center",
-        autoClose: false,
-        closeOnClick: false,
-        draggable: false,
-        closeButton: false,
-        toastId: "discard-changes-confirm"
-      }
-    );
-  };
-
-  const handleBackdropClick = (e) => {
-    if (e.target === e.currentTarget) {
-      e.stopPropagation();
-      handleCloseModal();
     }
   };
 
   if (!isOpen) return null;
 
   return (
-    <>
-      <dialog open={isOpen} className="modal modal-bottom sm:modal-middle">
-        <div className="modal-box max-w-md p-3 bg-base-100 rounded-lg shadow-xl">
-          <div className="flex justify-between items-center border-b border-base-200 pb-2">
-            <h3 className="text-lg font-bold text-base-content">
-              {formData.id ? 'Editar Despesa' : 'Nova Despesa'}
-            </h3>
-            <button
-              onClick={handleCloseModal}
-              className="btn btn-circle btn-ghost btn-xs"
-              type="button"
-            >
-              <FaTimes className="w-4 h-4" />
-            </button>
+    <dialog open={isOpen} className="modal modal-bottom sm:modal-middle">
+      <div className="modal-box max-w-sm p-3 bg-base-100 rounded-lg shadow-xl">
+        <div className="flex justify-between items-center border-b border-base-200 pb-2">
+          <h3 className="text-lg font-bold text-base-content">
+            {multipleEntries
+              ? 'Nova Despesa'
+              : (formData.id
+                ? 'Editar Despesa'
+                : 'Nova Despesa')}
+          </h3>
+          <button
+            onClick={onClose}
+            className="btn btn-circle btn-ghost btn-xs"
+            type="button"
+          >
+            <FaTimes className="w-4 h-4" />
+          </button>
+        </div>
+
+        {isLoading ? (
+          <div className="flex justify-center items-center h-40">
+            <Loading />
           </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="mt-3 space-y-2">
+            {/* Multiple entries toggle */}
+            {!formData.id && (
+              <div className="form-control">
+                <label className="label cursor-pointer justify-start gap-2 py-1">
+                  <span className="label-text text-xs">Múltiplos lançamentos</span>
+                  <input
+                    type="checkbox"
+                    checked={multipleEntries}
+                    onChange={() => setMultipleEntries(!multipleEntries)}
+                    className="checkbox checkbox-primary checkbox-xs"
+                  />
+                </label>
+              </div>
+            )}
 
-          {isLoading ? (
-            <div className="flex justify-center items-center h-40">
-              <Loading />
-            </div>
-          ) : (
-            <form onSubmit={handleSubmit} className="mt-3 space-y-2">
-              {/* Multiple entries toggle */}
-              {!formData.id && (
-                <div className="form-control">
-                  <label className="label cursor-pointer justify-start gap-2 py-1">
-                    <span className="label-text text-xs">Múltiplos lançamentos</span>
-                    <input
-                      type="checkbox"
-                      checked={multipleEntries}
-                      onChange={() => setMultipleEntries(!multipleEntries)}
-                      className="checkbox checkbox-primary checkbox-xs"
-                    />
-                  </label>
-                </div>
-              )}
+            {/* Multiple entries list */}
+            {multipleEntries && registros.length > 0 && (
+              <div className="mb-2">
+                <h4 className="text-xs font-medium mb-1">Registros a serem salvos ({registros.length})</h4>
+                <div className="overflow-x-auto max-h-40">
+                  <table className="table table-xs w-full">
+                    <thead>
+                      <tr>
+                        <th className="text-xs">Descrição</th>
+                        <th className="text-xs">Valor</th>
+                        <th className="text-xs">Data</th>
+                        <th className="text-xs">Loja</th>
+                        <th className="text-xs">Ações</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {registros.map((registro, index) => {
+                        // Find the loja name
+                        const lojaNome = availableLojas.find(l => l.id === registro.loja_id)?.nome || '';
 
-              {/* Multiple entries list */}
-              {multipleEntries && registros.length > 0 && (
-                <div className="mb-2">
-                  <h4 className="text-xs font-medium mb-1">Registros a serem salvos ({registros.length})</h4>
-                  <div className="overflow-x-auto max-h-40">
-                    <table className="table table-xs w-full">
-                      <thead>
-                        <tr>
-                          <th className="text-xs">Descrição</th>
-                          <th className="text-xs">Valor</th>
-                          <th className="text-xs">Data</th>
-                          <th className="text-xs">Ações</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {registros.map((registro, index) => (
+                        return (
                           <tr
                             key={registro.id || index}
                             className="text-xs hover:bg-base-200 cursor-pointer transition-colors duration-150"
                             onDoubleClick={() => handleEditListItem(index)}
                             title="Duplo clique para editar"
                           >
-                            <td>{registro.descricao}</td>
+                            <td className="relative group">
+                              {registro.descricao}
+                              {(registro.comprovanteFile || registro.comprovante) && (
+                                <>
+                                  <span className="badge badge-xs badge-success ml-1">
+                                    <FaFileImage size={8} className="mr-1" />
+                                    Comprovante
+                                  </span>
+
+                                  {/* Fixed image preview on hover */}
+                                  <div className="fixed group-hover:block hidden z-[9999] top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 p-2 bg-base-100 shadow-xl rounded-md border-2 border-primary">
+                                    <div className="relative">
+                                      <img
+                                        src={registro.comprovantePreview || comprovanteUrl}
+                                        alt="Comprovante"
+                                        className="max-w-xs max-h-96 object-contain"
+                                        onError={(e) => {
+                                          e.target.onerror = null;
+                                          e.target.src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath fill='%23ccc' d='M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-1 16H6c-.55 0-1-.45-1-1V6c0-.55.45-1 1-1h12c.55 0 1 .45 1 1v12c0 .55-.45 1-1 1zm-4.44-6.44l-2.35 3.02-1.56-1.88c-.2-.25-.58-.24-.78.01l-1.74 2.23c-.2.25-.02.61.29.61h8.98c.28 0 .48-.34.28-.59l-2.55-3.21c-.19-.24-.55-.24-.75-.02z'/%3E%3C/svg%3E";
+                                        }}
+                                      />
+                                      <button
+                                        className="absolute top-1 right-1 btn btn-circle btn-xs btn-error"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          const previewDiv = e.target.closest('div.fixed');
+                                          if (previewDiv) previewDiv.style.display = 'none';
+                                        }}
+                                      >
+                                        <FaTimes size={8} />
+                                      </button>
+                                    </div>
+                                  </div>
+                                </>
+                              )}
+                            </td>
                             <td>R$ {registro.displayValue || formatCurrency(registro.valor)}</td>
                             <td>{formatDateForDisplay(registro.data)}</td>
+                            <td>{lojaNome}</td>
                             <td>
                               <div className="flex gap-1">
                                 <button
@@ -737,273 +775,298 @@ export default function RegistroDespesaModal({
                               </div>
                             </td>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
 
-                  {/* Compact Total Card */}
-                  <div className="card bg-base-200 shadow-sm mt-2 p-2">
-                    <div className="flex justify-between items-center">
+                {/* Compact Total Card */}
+                <div className="card bg-base-200 shadow-sm mt-2 p-2">
+                  <div className="flex justify-between items-center">
+                    <div className="flex items-center gap-1">
+                      <FaCalculator size={12} className="text-primary" />
+                      <span className="text-xs font-medium">Resumo</span>
+                    </div>
+                    <div className="flex flex-col items-end">
                       <div className="flex items-center gap-1">
-                        <FaCalculator size={12} className="text-primary" />
-                        <span className="text-xs font-medium">Resumo</span>
+                        <span className="text-xs">Registros:</span>
+                        <span className="text-xs font-bold">{registros.length}</span>
                       </div>
-                      <div className="flex flex-col items-end">
-                        <div className="flex items-center gap-1">
-                          <span className="text-xs">Registros:</span>
-                          <span className="text-xs font-bold">{registros.length}</span>
-                        </div>
-                        <div className="flex items-center gap-1">
-                          <span className="text-xs">Total:</span>
-                          <span className="text-sm font-bold text-error">{formatCurrency(totalValue)}</span>
-                        </div>
+                      <div className="flex items-center gap-1">
+                        <span className="text-xs">Total:</span>
+                        <span className="text-sm font-bold text-error">{formatCurrency(totalValue)}</span>
                       </div>
                     </div>
                   </div>
                 </div>
-              )}
+              </div>
+            )}
 
-              {/* Descrição */}
-              <div className="form-control">
-                <label className="label py-1">
-                  <span className="label-text text-xs">Descrição*</span>
+            {/* Loja */}
+            <div className="form-control">
+              <label className="label py-1">
+                <span className="label-text text-xs">Loja*</span>
+              </label>
+              <select
+                name="loja_id"
+                value={formData.loja_id}
+                onChange={handleChange}
+                className={`select select-bordered select-sm w-full text-xs ${errors.loja_id ? 'select-error' : ''}`}
+                disabled={formData.id}
+              >
+                <option value="">Selecione</option>
+                {availableLojas.map(loja => (
+                  <option key={loja.id} value={loja.id}>
+                    {loja.nome}
+                  </option>
+                ))}
+              </select>
+              {errors.loja_id && (
+                <label className="label py-0">
+                  <span className="label-text-alt text-error text-xs">{errors.loja_id}</span>
                 </label>
-                <input
-                  type="text"
+              )}
+            </div>
+
+            {/* Descrição and Comprovante - Combined in one row */}
+            <div className="form-control mt-2">
+              <label className="label py-1">
+                <span className="label-text text-xs">Descrição*</span>
+              </label>
+
+              <div className="flex gap-2">
+                {/* Textarea for description - smaller size */}
+                <textarea
                   name="descricao"
                   value={formData.descricao}
                   onChange={handleChange}
-                  className={`input input-bordered input-sm w-full ${errors.descricao ? 'input-error' : ''}`}
+                  className={`textarea textarea-bordered textarea-xs w-full ${errors.descricao ? 'textarea-error' : ''}`}
                   placeholder="Descrição da despesa"
-                />
-                {errors.descricao && (
-                  <label className="label py-0">
-                    <span className="label-text-alt text-error text-xs">{errors.descricao}</span>
-                  </label>
-                )}
-              </div>
+                  rows="1"
+                  style={{
+                    minHeight: '30px',  // Force a smaller minimum height
+                    height: '50px',     // Set explicit height
+                    resize: 'none'      // Prevent resizing
+                  }}
+                ></textarea>
 
-              <div className="grid grid-cols-2 gap-2">
-                {/* Valor */}
-                <div className="form-control">
-                  <label className="label py-1">
-                    <span className="label-text text-xs">Valor*</span>
-                  </label>
-                  <div className="relative">
-                    <span className="absolute left-2 top-1/2 transform -translate-y-1/2 text-xs">R$</span>
-                    <input
-                      type="text"
-                      name="valor"
-                      value={displayValue}
-                      onChange={handleChange}
-                      onBlur={handleCurrencyBlur}
-                      className={`input input-bordered input-sm w-full pl-7 ${errors.valor ? 'input-error' : ''}`}
-                      placeholder="0,00"
-                    />
-                  </div>
-                  {errors.valor && (
-                    <label className="label py-0">
-                      <span className="label-text-alt text-error text-xs">{errors.valor}</span>
-                    </label>
+                {/* Comprovante controls on the same row as textarea */}
+                <div className="flex flex-col justify-center gap-1">
+                  {/* Show indicator if image exists */}
+                  {(comprovantePreview || comprovanteUrl) && (
+                    <span className={`badge badge-xs ${formData.id && imageModified ? 'badge-warning' : 'badge-success'}`}>
+                      <FaFileImage size={8} className="mr-1" />
+                      {formData.id && imageModified ? 'Imagem modificada' : 'Anexado'}
+                    </span>
                   )}
-                </div>
 
-                {/* Data */}
-                <div className="form-control">
-                  <label className="label py-1">
-                    <span className="label-text text-xs">Data*</span>
-                  </label>
                   <input
-                    type="date"
-                    name="data"
-                    value={formatDateForDateInput(formData.data)}
-                    onChange={handleChange}
-                    className={`input input-bordered input-sm w-full ${errors.data ? 'input-error' : ''}`}
+                    type="file"
+                    ref={fileInputRef}
+                    onChange={handleFileChange}
+                    className="hidden"
+                    accept="image/*"
                   />
-                  {errors.data && (
-                    <label className="label py-0">
-                      <span className="label-text-alt text-error text-xs">{errors.data}</span>
-                    </label>
-                  )}
-                </div>
-              </div>
 
-              <div className="grid grid-cols-2 gap-2">
-                {/* Tipo de Despesa */}
-                <div className="form-control">
-                  <label className="label py-1">
-                    <span className="label-text text-xs">Tipo*</span>
-                  </label>
-                  <select
-                    name="tipo_despesa_id"
-                    value={formData.tipo_despesa_id}
-                    onChange={handleChange}
-                    className={`select select-bordered select-sm w-full text-xs ${errors.tipo_despesa_id ? 'select-error' : ''}`}
-                  >
-                    <option value="">Selecione</option>
-                    {tiposDespesa?.map(tipo => (
-                      <option key={tipo.id} value={tipo.id}>
-                        {tipo.nome}
-                      </option>
-                    ))}
-                  </select>
-                  {errors.tipo_despesa_id && (
-                    <label className="label py-0">
-                      <span className="label-text-alt text-error text-xs">{errors.tipo_despesa_id}</span>
-                    </label>
-                  )}
-                </div>
-
-                {/* Categoria */}
-                <div className="form-control">
-                  <label className="label py-1">
-                    <span className="label-text text-xs">Categoria*</span>
-                  </label>
-                  <select
-                    name="categoria_despesa_id"
-                    value={formData.categoria_despesa_id}
-                    onChange={handleChange}
-                    className={`select select-bordered select-sm w-full text-xs ${errors.categoria_despesa_id ? 'select-error' : ''}`}
-                    disabled={!formData.tipo_despesa_id}
-                  >
-                    <option value="">Selecione</option>
-                    {filteredCategorias.map(categoria => (
-                      <option key={categoria.id} value={categoria.id}>
-                        {categoria.nome}
-                      </option>
-                    ))}
-                  </select>
-                  {errors.categoria_despesa_id && (
-                    <label className="label py-0">
-                      <span className="label-text-alt text-error text-xs">{errors.categoria_despesa_id}</span>
-                    </label>
-                  )}
-                </div>
-              </div>
-
-              {/* Loja */}
-              <div className="form-control">
-                <label className="label py-1">
-                  <span className="label-text text-xs">Loja*</span>
-                </label>
-                <select
-                  name="loja_id"
-                  value={formData.loja_id}
-                  onChange={handleChange}
-                  className={`select select-bordered select-sm w-full text-xs ${errors.loja_id ? 'select-error' : ''}`}
-                >
-                  <option value="">Selecione uma loja</option>
-                  {lojas?.map(loja => (
-                    <option key={loja.id} value={loja.id}>
-                      {loja.nome} ({loja.codigo})
-                    </option>
-                  ))}
-                </select>
-                {errors.loja_id && (
-                  <label className="label py-0">
-                    <span className="label-text-alt text-error text-xs">{errors.loja_id}</span>
-                  </label>
-                )}
-              </div>
-
-              {/* Comprovante File Upload - Only show in single entry mode */}
-              {!multipleEntries && (
-                <div className="form-control">
-                  <label className="label py-1">
-                    <span className="label-text text-xs">Comprovante</span>
-                  </label>
-                  <div className="flex flex-wrap items-center gap-1">
-                    <input
-                      type="file"
-                      ref={fileInputRef}
-                      onChange={handleFileChange}
-                      accept="image/*"
-                      className="hidden"
-                    />
-                    <button
-                      type="button"
-                      onClick={handleBrowseClick}
-                      className="btn btn-outline btn-xs"
-                    >
-                      <FaFileUpload className="mr-1 text-xs" /> Arquivo
-                    </button>
+                  <div className="flex gap-1">
+                    <div className="tooltip tooltip-left" data-tip="Adicionar comprovante">
+                      <button
+                        type="button"
+                        onClick={handleBrowseClick}
+                        className="btn btn-xs btn-outline w-24" // Made wider
+                      >
+                        <FaFileUpload size={10} className="mr-1" />
+                        Selecionar
+                      </button>
+                    </div>
 
                     {(comprovantePreview || comprovanteUrl) && (
                       <>
-                        <button
-                          type="button"
-                          onClick={handleViewComprovante}
-                          className="btn btn-outline btn-info btn-xs"
-                        >
-                          <FaFileImage className="mr-1 text-xs" /> Ver
-                        </button>
+                        <div className="tooltip tooltip-left" data-tip="Visualizar comprovante">
+                          <button
+                            type="button"
+                            onClick={handleViewComprovante}
+                            className="btn btn-xs btn-info"
+                          >
+                            <FaFileImage size={10} />
+                          </button>
+                        </div>
                         <button
                           type="button"
                           onClick={handleRemoveFile}
-                          className="btn btn-outline btn-error btn-xs"
+                          className="btn btn-xs btn-error"
                         >
-                          <FaTrash className="text-xs" />
+                          <FaTrash size={10} />
                         </button>
                       </>
                     )}
                   </div>
-                  {comprovanteFile && (
-                    <div className="mt-1 text-xs">
-                      Arquivo: {comprovanteFile.name.substring(0, 20)}...
-                    </div>
-                  )}
                 </div>
+              </div>
+
+              {errors.descricao && (
+                <label className="label py-0">
+                  <span className="label-text-alt text-error text-xs">{errors.descricao}</span>
+                </label>
               )}
+            </div>
 
-              <div className="flex justify-end gap-2 pt-2 border-t border-base-200 mt-2">
-                {multipleEntries && (
-                  <button
-                    type="button"
-                    onClick={addToRegistros}
-                    className="btn btn-secondary btn-xs"
-                  >
-                    <FaPlus className="mr-1 text-xs" /> Adicionar
-                  </button>
+            <div className="grid grid-cols-2 gap-2">
+              {/* Valor */}
+              <div className="form-control">
+                <label className="label py-1">
+                  <span className="label-text text-xs">Valor*</span>
+                </label>
+                <div className="relative">
+                  <span className="absolute left-2 top-1/2 transform -translate-y-1/2 text-xs">R$</span>
+                  <input
+                    type="text"
+                    name="valor"
+                    value={displayValue}
+                    onChange={handleChange}
+                    onBlur={handleCurrencyBlur}
+                    className={`input input-bordered input-sm w-full pl-7 ${errors.valor ? 'input-error' : ''}`}
+                    placeholder="0,00"
+                  />
+                </div>
+                {errors.valor && (
+                  <label className="label py-0">
+                    <span className="label-text-alt text-error text-xs">{errors.valor}</span>
+                  </label>
                 )}
+              </div>
 
+              {/* Data */}
+              <div className="form-control">
+                <label className="label py-1">
+                  <span className="label-text text-xs">Data*</span>
+                </label>
+                <input
+                  type="date"
+                  name="data"
+                  value={formatDateForDateInput(formData.data)}
+                  onChange={handleChange}
+                  className={`input input-bordered input-sm w-full ${errors.data ? 'input-error' : ''}`}
+                />
+                {errors.data && (
+                  <label className="label py-0">
+                    <span className="label-text-alt text-error text-xs">{errors.data}</span>
+                  </label>
+                )}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              {/* Tipo de Despesa */}
+              <div className="form-control">
+                <label className="label py-1">
+                  <span className="label-text text-xs">Tipo*</span>
+                </label>
+                <select
+                  name="tipo_despesa_id"
+                  value={formData.tipo_despesa_id}
+                  onChange={handleChange}
+                  className={`select select-bordered select-sm w-full text-xs ${errors.tipo_despesa_id ? 'select-error' : ''}`}
+                  disabled={formData.id}
+                >
+                  <option value="">Selecione</option>
+                  {tiposDespesa?.map(tipo => (
+                    <option key={tipo.id} value={tipo.id}>
+                      {tipo.nome}
+                    </option>
+                  ))}
+                </select>
+                {errors.tipo_despesa_id && (
+                  <label className="label py-0">
+                    <span className="label-text-alt text-error text-xs">{errors.tipo_despesa_id}</span>
+                  </label>
+                )}
+              </div>
+
+              {/* Categoria */}
+              <div className="form-control">
+                <label className="label py-1">
+                  <span className="label-text text-xs">Categoria*</span>
+                </label>
+                <select
+                  name="categoria_despesa_id"
+                  value={formData.categoria_despesa_id}
+                  onChange={handleChange}
+                  className={`select select-bordered select-sm w-full text-xs ${errors.categoria_despesa_id ? 'select-error' : ''}`}
+                  disabled={!formData.tipo_despesa_id || formData.id}
+                >
+                  <option value="">Selecione</option>
+                  {filteredCategorias.map(categoria => (
+                    <option key={categoria.id} value={categoria.id}>
+                      {categoria.nome}
+                    </option>
+                  ))}
+                </select>
+                {errors.categoria_despesa_id && (
+                  <label className="label py-0">
+                    <span className="label-text-alt text-error text-xs">{errors.categoria_despesa_id}</span>
+                  </label>
+                )}
+              </div>
+            </div>
+
+            {(comprovantePreview || comprovanteUrl) && (
+              <span className={`badge badge-xs ${formData.id && imageModified ? 'badge-warning' : 'badge-success'}`}>
+                <FaFileImage size={8} className="mr-1" />
+                {formData.id && imageModified ? 'Imagem modificada' : 'Anexado'}
+              </span>
+            )}
+
+            {/* Action buttons */}
+            <div className="flex justify-between mt-4">
+              {multipleEntries && (
                 <button
                   type="button"
-                  onClick={handleCloseModal}
-                  className="btn btn-outline btn-xs"
+                  onClick={addToRegistros}
+                  className="btn btn-sm btn-primary"
+                >
+                  <FaPlus className="mr-1" size={12} />
+                  Adicionar à Lista
+                </button>
+              )}
+
+              <div className={`flex gap-2 ${multipleEntries ? 'ml-auto' : ''}`}>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="btn btn-sm btn-outline"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  className="btn btn-primary btn-xs"
-                  disabled={isLoading || (multipleEntries && registros.length === 0)}
+                  className="btn btn-sm btn-success"
+                  disabled={multipleEntries && registros.length === 0}
                 >
-                  {isLoading ? (
-                    <span className="loading loading-spinner loading-xs"></span>
-                  ) : (
-                    <>
-                      <FaSave className="mr-1 text-xs" />
-                      {formData.id ? 'Atualizar' : (multipleEntries ? `Salvar (${registros.length})` : 'Salvar')}
-                    </>
-                  )}
+                  <FaSave className="mr-1" size={12} />
+                  Salvar
                 </button>
               </div>
-            </form>
-          )}
-        </div>
+            </div>
+          </form>
+        )}
+      </div>
 
-        {/* Modal backdrop - handles click to close with confirmation */}
-        <div className="modal-backdrop" onClick={handleBackdropClick}></div>
-      </dialog>
+      {/* Comprovante Modal */}
+      {isComprovanteModalOpen && (
+        <ComprovanteModal
+          isOpen={isComprovanteModalOpen}
+          onClose={() => setIsComprovanteModalOpen(false)}
+          imageUrl={comprovantePreview || comprovanteUrl}
+          title="Comprovante"
+        />
+      )}
 
-      {/* Comprovante Viewer Modal */}
-      <ComprovanteModal
-        isOpen={isComprovanteModalOpen}
-        onClose={() => setIsComprovanteModalOpen(false)}
-        imageUrl={comprovantePreview || comprovanteUrl}
-      />
-    </>
+      <form method="dialog" className="modal-backdrop" onClick={(e) => e.stopPropagation()}>
+        <button onClick={onClose}>close</button>
+      </form>
+    </dialog>
   );
 }
 

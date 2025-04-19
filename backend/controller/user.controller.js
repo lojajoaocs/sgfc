@@ -243,8 +243,6 @@ export const getUserProfileId = async (req, res, next) => {
     }
 };
 
-// In the updateUser function, modify the handling of pontosExtras and vendasCorporativas
-
 export const updateUser = async (req, res, next) => {
     const {
         fullName,
@@ -273,7 +271,7 @@ export const updateUser = async (req, res, next) => {
             },
             relationLoadStrategy: "join",
             include: objectIncludesUser,
-        });
+        }).finally(async () => await prisma.$disconnect());
 
         if (!user) {
             return res.status(404).json({ error: "User not found" });
@@ -342,8 +340,7 @@ export const updateUser = async (req, res, next) => {
                     capacidades: capacidadesUpdate,
                 },
                 include: objectIncludesUser,
-            });
-
+            })
             // 2. Handle LojaFuncionario relationships (as before)
 
             if (colaboradores && Array.isArray(colaboradores) && colaboradores.length > 0) {
@@ -352,7 +349,7 @@ export const updateUser = async (req, res, next) => {
                     where: {
                         user_id: id
                     }
-                });
+                }).finally(async () => await prisma.$disconnect());
 
                 // Create a map of existing records for easy lookup
                 const existingRecordsMap = new Map();
@@ -411,7 +408,17 @@ export const updateUser = async (req, res, next) => {
             }
 
             // 3. Handle PontoExtraFuncionario relationships
-            if (pontosExtrasFuncionarios && Array.isArray(pontosExtrasFuncionarios) && pontosExtrasFuncionarios.length > 0) {
+            let parsedPontosExtrasFuncionarios = pontosExtrasFuncionarios;
+            if (pontosExtrasFuncionarios && typeof pontosExtrasFuncionarios === 'string') {
+                try {
+                    parsedPontosExtrasFuncionarios = JSON.parse(pontosExtrasFuncionarios);
+                } catch (error) {
+                    console.error('Error parsing pontosExtrasFuncionarios:', error);
+                    // Continue with original value if parsing fails
+                }
+            }
+
+            if (parsedPontosExtrasFuncionarios && Array.isArray(parsedPontosExtrasFuncionarios) && parsedPontosExtrasFuncionarios.length > 0) {
                 // First, get all existing PontoExtraFuncionario records for this user
                 const existingPontoExtraRecords = await prisma.pontoExtraFuncionario.findMany({
                     where: {
@@ -430,7 +437,7 @@ export const updateUser = async (req, res, next) => {
                 const updatedPontoExtraIds = new Set();
 
                 // Process each pontoExtraFuncionario entry
-                for (const pontoExtraFuncionario of pontosExtrasFuncionarios) {
+                for (const pontoExtraFuncionario of parsedPontosExtrasFuncionarios) {
                     const { ponto_extra_id, funcao_id } = pontoExtraFuncionario;
 
                     if (!ponto_extra_id || !funcao_id) {
@@ -474,9 +481,18 @@ export const updateUser = async (req, res, next) => {
                     }
                 }
             }
-
             // 4. Handle VendaCorporativaFuncionario relationships
-            if (vendasCorporativasFuncionarios && Array.isArray(vendasCorporativasFuncionarios) && vendasCorporativasFuncionarios.length > 0) {
+            let parsedVendasCorporativasFuncionarios = vendasCorporativasFuncionarios;
+            if (vendasCorporativasFuncionarios && typeof vendasCorporativasFuncionarios === 'string') {
+                try {
+                    parsedVendasCorporativasFuncionarios = JSON.parse(vendasCorporativasFuncionarios);
+                } catch (error) {
+                    console.error('Error parsing vendasCorporativasFuncionarios:', error);
+                    // Continue with original value if parsing fails
+                }
+            }
+
+            if (parsedVendasCorporativasFuncionarios && Array.isArray(parsedVendasCorporativasFuncionarios) && parsedVendasCorporativasFuncionarios.length > 0) {
                 // First, get all existing VendaCorporativaFuncionario records for this user
                 const existingVendaCorporativaRecords = await prisma.vendaCorporativaFuncionario.findMany({
                     where: {
@@ -495,7 +511,7 @@ export const updateUser = async (req, res, next) => {
                 const updatedVendaCorporativaIds = new Set();
 
                 // Process each vendaCorporativaFuncionario entry
-                for (const vendaCorporativaFuncionario of vendasCorporativasFuncionarios) {
+                for (const vendaCorporativaFuncionario of parsedVendasCorporativasFuncionarios) {
                     const { venda_corporativa_id, funcao_id } = vendaCorporativaFuncionario;
 
                     if (!venda_corporativa_id || !funcao_id) {
@@ -541,7 +557,10 @@ export const updateUser = async (req, res, next) => {
             }
 
             return updatedUser;
-        });
+        },{
+            timeout: 15000
+          }
+        );
 
         const updatedUserRefetch = await prisma.user.findUnique({
             where: { id: id },
@@ -1086,9 +1105,6 @@ export const deleteProfileImage = async (req, res, next) => {
         next(error);
     }
 };
-
-
-
 
 // Helper functions for Cloudinary operations
 export const uploadToCloudinary = async (file, folder = 'profile_images') => {

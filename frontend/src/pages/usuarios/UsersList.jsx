@@ -1,15 +1,15 @@
-import React, { useState, useCallback, useEffect } from 'react';
-import { FaPlus, FaEdit, FaTrash, FaChevronDown, FaChevronRight, FaStore, FaUserTag, FaToggleOn, FaToggleOff, FaEye } from 'react-icons/fa';
+import React, { useState, useCallback, useMemo } from 'react';
+import { FaPlus, FaUserAlt, FaStore, FaUserTag, FaEye, FaUsers } from 'react-icons/fa';
 import Loading from '../../components/Loading';
 import UserModal from '../../components/modal/UserProfileModal';
 import useUsuarios from '../../hooks/useUsuarios';
 import { useLojas } from '../../hooks/useLojas';
 import { usePermissions } from '../../hooks/usePermissions';
 import { toast } from 'react-toastify';
-import { useDebounce } from '../../hooks/useDebounce';
-import { hasPermission } from '../../utils/permission';
 import ComprovanteModal from '../../components/modal/ComprovanteModal';
 import ProfileImage from '../../components/common/ProfileImage';
+import EnhancedDataTable from '../../components/common/EnhancedDataTable';
+import { confirmToastObject } from '../../utils/toastObject';
 
 export default function UserList() {
     // Use the useUsuarios hook for all user-related operations
@@ -20,7 +20,9 @@ export default function UserList() {
         updateUserStatus,
         refetchColaboradores,
         useCurrentUser,
-        useProfileImageUrl
+        useProfileImageUrl,
+        isUpdating,
+        isDeleting
     } = useUsuarios({
         initialFetch: true,
         useCache: true
@@ -35,46 +37,68 @@ export default function UserList() {
     // Add lojas hook
     const { lojas, isLoading: isLoadingLojas } = useLojas();
 
-    const { isAdmin, capacidadesArray } = usePermissions();
+    // Get permissions
+    const { checkPermission } = usePermissions();
 
     // Local state for modals
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [selectedUserId, setSelectedUserId] = useState(null);
     const [isImageModalOpen, setIsImageModalOpen] = useState(false);
     const [currentProfileImageId, setCurrentProfileImageId] = useState(null);
+    const [expandedRowId, setExpandedRowId] = useState(null);
 
     // Use the profile image hook to get the URL for the modal
     const { data: profileImageUrl } = useProfileImageUrl(currentProfileImageId);
 
     // Filter states
-    const [filteredData, setFilteredData] = useState([]);
     const [searchQuery, setSearchQuery] = useState('');
-    const [searchField, setSearchField] = useState('username');
-    const [showOnlyActive, setShowOnlyActive] = useState(false);
+    const [showOnlyActive, setShowOnlyActive] = useState(true);
     const [selectedLoja, setSelectedLoja] = useState('');
-
-    // State for expandable rows
-    const [expandedRows, setExpandedRows] = useState({});
-
-    // Debounced search
-    const debouncedSearch = useDebounce((query) => {
-        setSearchQuery(query);
-    }, 300);
 
     // Combined loading state
     const isLoading = isLoadingUsers || isLoadingLojas;
 
-    // Permission check using the utility function
-    const checkSpecificPermission = useCallback((requiredCapabilities = ['COD2']) => {
-        return hasPermission(isAdmin, capacidadesArray, requiredCapabilities);
-    }, [isAdmin, capacidadesArray]);
+    // Permission checks
+    const hasFullAccess = useMemo(() =>
+        checkPermission(['ALL-USERS', 'ADMIN']),
+        [checkPermission]
+    );
 
-    // Apply filters when dependencies change
-    useEffect(() => {
-        if (!users?.length) return;
+    const canCreate = useMemo(() =>
+        hasFullAccess || checkPermission(['CREATE_USER', 'COD2']),
+        [hasFullAccess, checkPermission]
+    );
 
-        // Apply all filters in a single pass for better performance
-        const result = users.filter(user => {
+    const canEditSelf = useMemo(() =>
+        checkPermission(['EDIT_USER', 'COD2', 'ADMIN', 'ALL-USERS']),
+        [checkPermission]
+    );
+
+    const canEditOthers = useMemo(() =>
+        checkPermission(['ADMIN', 'ALL-USERS', 'EDIT-OTHER-USERS']),
+        [checkPermission]
+    );
+
+    const canDelete = useMemo(() =>
+        hasFullAccess || checkPermission(['DELETE_USER', 'COD2']),
+        [hasFullAccess, checkPermission]
+    );
+
+    const canToggleOwnStatus = useMemo(() =>
+        checkPermission(['UPDATE_USER_STATUS', 'COD2', 'ADMIN', 'ALL-USERS']),
+        [checkPermission]
+    );
+
+    const canToggleOthersStatus = useMemo(() =>
+        checkPermission(['ADMIN', 'ALL-USERS', 'ALL-USERS-STATUS']),
+        [checkPermission]
+    );
+
+    // Filter users based on search, active status, and selected loja
+    const filteredUsers = useMemo(() => {
+        if (!users) return [];
+
+        return users.filter(user => {
             // Filter by active status
             if (showOnlyActive && !user.ativo) return false;
 
@@ -85,121 +109,153 @@ export default function UserList() {
 
             // Filter by search query
             if (searchQuery) {
-                const field = user[searchField];
-                if (!field || !field.toLowerCase().includes(searchQuery.toLowerCase())) {
-                    return false;
-                }
+                const searchLower = searchQuery.toLowerCase();
+                return (
+                    (user.username && user.username.toLowerCase().includes(searchLower)) ||
+                    (user.email && user.email.toLowerCase().includes(searchLower)) ||
+                    (user.fullName && user.fullName.toLowerCase().includes(searchLower))
+                );
             }
 
             return true;
         });
+    }, [users, searchQuery, showOnlyActive, selectedLoja]);
 
-        setFilteredData(result);
-    }, [users, searchQuery, showOnlyActive, selectedLoja, searchField]);
+    // Handle confirmed deletion
+    const confirmDelete = useCallback(async (id) => {
+        try {
+            await deleteColaborador(id);
+            toast.success('Usuário excluído com sucesso');
+            refetchColaboradores();
+        } catch (error) {
+            console.error('Failed to delete user:', error);
+            toast.error('Falha ao excluir usuário');
+        }
+    }, [deleteColaborador, refetchColaboradores]);
 
     // Handle active status change
-    const handleStatusToggle = useCallback(async (id, currentStatus) => {
+    const handleActiveChange = useCallback(async (user) => {
+        const isOwnProfile = user.id === currentUser?.id;
+
+        if (isOwnProfile && !canToggleOwnStatus) {
+            toast.warning('Você não tem permissão para alterar seu próprio status');
+            return;
+        }
+
+        if (!isOwnProfile && !canToggleOthersStatus) {
+            toast.warning('Você não tem permissão para alterar o status de outros usuários');
+            return;
+        }
+
         try {
-            await updateUserStatus({ id, ativo: !currentStatus });
+            await updateUserStatus({
+                id: user.id,
+                ativo: !user.ativo
+            });
+            toast.success('Status atualizado com sucesso');
             refetchColaboradores();
-            toast.success(`Usuário ${!currentStatus ? 'ativado' : 'desativado'} com sucesso!`);
         } catch (error) {
-            console.error('Error toggling status:', error);
-            toast.error('Erro ao alterar status do usuário');
+            console.error('Failed to update status:', error);
+            toast.error('Falha ao atualizar status');
         }
-    }, [updateUserStatus, refetchColaboradores]);
+    }, [canToggleOwnStatus, canToggleOthersStatus, updateUserStatus, refetchColaboradores, currentUser]);
 
-    // Handle active status change for DataTable
-    const handleActiveChange = useCallback(async (id, ativo) => {
-        if (!checkSpecificPermission(['COD2'])) {
-            toast.warning('Você não tem permissão para alterar o status');
+    // Handle edit user
+    const handleEditClick = useCallback((user) => {
+        const isOwnProfile = user.id === currentUser?.id;
+
+        if (isOwnProfile && !canEditSelf) {
+            toast.warning('Você não tem permissão para editar seu perfil');
             return;
         }
 
-        await handleStatusToggle(id, ativo);
-    }, [checkSpecificPermission, handleStatusToggle]);
-
-    // Handle user deletion with toast confirmation
-    const handleDeleteUser = useCallback(async (id, username) => {
-        if (!checkSpecificPermission(['COD2'])) {
-            toast.warning('Você não tem permissão para excluir usuários');
+        if (!isOwnProfile && !canEditOthers) {
+            toast.warning('Você não tem permissão para editar outros usuários');
             return;
         }
 
-        // Use toast for confirmation instead of window.alert
-        toast.info(
-            <div>
-                <p className="mb-2">Tem certeza que deseja excluir o usuário "{username}"? Esta ação não pode ser desfeita.</p>
-                <div className="flex justify-end gap-2 mt-2">
-                    <button
-                        className="btn btn-xs btn-ghost"
-                        onClick={() => toast.dismiss()}
-                    >
-                        Cancelar
-                    </button>
-                    <button
-                        className="btn btn-xs btn-error"
-                        onClick={async () => {
-                            toast.dismiss();
-                            try {
-                                await deleteColaborador(id);
-                                refetchColaboradores();
-                                toast.success('Usuário excluído com sucesso!');
-                            } catch (error) {
-                                console.error('Error deleting user:', error);
-                                toast.error('Erro ao excluir usuário');
-                            }
-                        }}
-                    >
-                        Excluir
-                    </button>
-                </div>
-            </div>,
-            {
-                position: "top-center",
-                autoClose: false,
-                closeOnClick: false,
-                draggable: false,
-                closeButton: false,
-                toastId: `delete-user-${id}`
-            }
-        );
-    }, [checkSpecificPermission, deleteColaborador, refetchColaboradores]);
+        setSelectedUserId(user.id);
+        setIsModalOpen(true);
+    }, [canEditSelf, canEditOthers, currentUser]);
 
-    // Row click handler
-    const handleRowClick = useCallback((row) => {
-        // Toggle expanded state
-        setExpandedRows(prev => ({
-            ...prev,
-            [row.id]: !prev[row.id]
-        }));
-    }, []);
-
-    // New user handler
+    // Handle new user
     const handleNewUser = useCallback(() => {
-        if (!checkSpecificPermission(['COD2'])) {
+        if (!canCreate) {
             toast.warning('Você não tem permissão para criar usuários');
             return;
         }
 
         setSelectedUserId(null);
         setIsModalOpen(true);
-    }, [checkSpecificPermission]);
+    }, [canCreate]);
 
-    // Edit user handler
-    const handleEditUser = useCallback((e, id) => {
-        if (e) e.stopPropagation(); // Prevent row click if event is provided
-
-        if (!checkSpecificPermission(['COD2'])) {
-            toast.warning('Você não tem permissão para editar usuários');
+    // Handle delete click to open confirmation toast
+    const handleDeleteClick = useCallback((user) => {
+        if (!canDelete) {
+            toast.warning('Você não tem permissão para excluir usuários');
             return;
         }
 
-        setSelectedUserId(id);
-        setIsModalOpen(true);
-    }, [checkSpecificPermission]);
+        // Get current user ID
+        const currentUserId = currentUser?.id;
 
-    // Handle save user - updated to use the hook and dispatch event for sidebar update
+        // Check if user is trying to delete themselves
+        if (user.id === currentUserId) {
+            toast.warning('Você não pode excluir sua própria conta');
+            return;
+        }
+
+        // Check if user is an admin trying to delete another admin
+        const isTargetAdmin = user.capacidades?.some(cap => cap.codigo === 'ADMIN');
+        const isCurrentUserAdmin = checkPermission(['ADMIN']);
+
+        if (isTargetAdmin && !isCurrentUserAdmin) {
+            toast.warning('Apenas administradores podem excluir contas de administradores');
+            return;
+        }
+
+        // Use toast confirmation instead of modal
+        toast.warn(
+            <div>
+                <p>Tem certeza que deseja excluir o usuário "{user.username}"?</p>
+                <p className="text-xs mt-2">Esta ação não pode ser desfeita.</p>
+                <div className="flex justify-end gap-2 mt-3">
+                    <button
+                        className="btn btn-sm btn-outline"
+                        onClick={() => toast.dismiss()}
+                    >
+                        Cancelar
+                    </button>
+                    <button
+                        className="btn btn-sm btn-error"
+                        onClick={() => {
+                            toast.dismiss(); // Dismiss the confirmation toast first
+                            confirmDelete(user.id);
+                        }}
+                    >
+                        Excluir
+                    </button>
+                </div>
+            </div>,
+            confirmToastObject
+        );
+    }, [canDelete, confirmDelete, currentUser, checkPermission]);
+
+
+    // Handle row click to expand/collapse details
+    const handleRowClick = useCallback((user) => {
+        setExpandedRowId(expandedRowId === user.id ? null : user.id);
+    }, [expandedRowId]);
+
+    // Handle view image
+    const handleViewImage = useCallback((publicId) => {
+        if (!publicId) return;
+
+        setCurrentProfileImageId(publicId);
+        setIsImageModalOpen(true);
+    }, []);
+
+    // Handle save user
     const handleSaveUser = useCallback((userData) => {
         // Close modal first
         setIsModalOpen(false);
@@ -217,321 +273,310 @@ export default function UserList() {
         }
     }, [refetchColaboradores, currentUser]);
 
-    // Handle loja filter change
-    const handleLojaFilterChange = useCallback((e) => {
-        setSelectedLoja(e.target.value);
-    }, []);
+    // Define columns for the data table
+    const columns = useMemo(() => [
+        {
+            header: 'Foto',
+            accessor: 'profile_img',
+            className: 'w-16',
+            render: (user) => (
+                <div className="relative group flex justify-center">
+                    <ProfileImage
+                        publicId={user.profile_img}
+                        size="w-8 h-8"
+                        className="ring ring-primary ring-offset-base-100 ring-offset-1"
+                    />
+                    {user.profile_img && (
+                        <div
+                            className="absolute inset-0 bg-black bg-opacity-50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity rounded-full cursor-pointer"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                handleViewImage(user.profile_img);
+                            }}
+                        >
+                            <FaEye className="text-white w-3 h-3" />
+                        </div>
+                    )}
+                </div>
+            )
+        },
+        {
+            header: 'Nome',
+            accessor: 'username',
+            className: 'min-w-[150px]',
+            render: (user) => (
+                <div className="font-medium text-primary">
+                    {user.username}
+                    {!user.ativo && (
+                        <span className="ml-2 badge badge-sm badge-ghost">Inativo</span>
+                    )}
+                </div>
+            )
+        },
+        {
+            header: 'E-mail',
+            accessor: 'email',
+            className: 'min-w-[200px]',
+            render: (user) => user.email
+        },
+        {
+            header: 'Lojas',
+            accessor: 'lojasCount',
+            className: 'w-20 text-center',
+            render: (user) => {
+                const count = user.colaboradores?.length || 0;
+                return (
+                    <div className="flex justify-center">
+                        <span className="badge badge-primary badge-md">{count}</span>
+                    </div>
+                );
+            }
+        }
+    ], [handleViewImage]);
 
-    // Handle search change with debounce
-    const handleSearchChange = useCallback((e) => {
-        debouncedSearch(e.target.value);
-    }, [debouncedSearch]);
+    // Define expandable row configuration
+    const expandableConfig = useMemo(() => ({
+        isRowExpanded: (row) => row.id === expandedRowId,
+        onRowClick: handleRowClick,
+        renderExpandedContent: (user) => {
+            return (
+                <div className="p-3 bg-base-200/30 rounded-md space-y-2">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                        {/* Lojas e Funções - Only show if has data */}
+                        {user.colaboradores && user.colaboradores.length > 0 && (
+                            <div className="card bg-base-100 shadow-sm">
+                                <div className="card-body p-2">
+                                    <h3 className="text-2xs font-bold flex items-center gap-1 mb-0.5">
+                                        <FaStore className="text-primary" size={10} />
+                                        Lojas e Funções
+                                    </h3>
+                                    <div className="divider my-0.5"></div>
+                                    <div className="space-y-1">
+                                        {user.colaboradores.map((colaborador, index) => {
+                                            const loja = lojas.find(l => l.id === colaborador.loja_id);
+                                            return (
+                                                <div key={index} className="flex items-center text-2xs">
+                                                    <span className="font-medium">{loja?.nome || 'Loja não encontrada'}</span>
+                                                    <span className="mx-1 text-gray-400">•</span>
+                                                    <span className="badge badge-xs badge-outline">{colaborador.funcao?.nome || 'N/A'}</span>
+                                                    {user.loja_padrao_id === colaborador.loja_id && (
+                                                        <span className="badge badge-primary badge-xs ml-1">Padrão</span>
+                                                    )}
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            </div>
+                        )}
 
-    // Handle view image
-    const handleViewImage = useCallback((e, publicId) => {
-        e.stopPropagation();
-        if (!publicId) return;
+                        {/* Vendas Corporativas - Only show if has data */}
+                        {user.vendasCorporativasColaboradores && user.vendasCorporativasColaboradores.length > 0 && (
+                            <div className="card bg-base-100 shadow-sm">
+                                <div className="card-body p-2">
+                                    <h3 className="text-2xs font-bold flex items-center gap-1 mb-0.5">
+                                        <FaUserTag className="text-secondary" size={10} />
+                                        Vendas Corporativas
+                                    </h3>
+                                    <div className="divider my-0.5"></div>
+                                    <div className="space-y-1">
+                                        {user.vendasCorporativasColaboradores.map((vcf, index) => (
+                                            <div key={index} className="flex items-center text-2xs">
+                                                <span className="font-medium">{vcf.vendaCorporativa?.nome || 'Venda não encontrada'}</span>
+                                                <span className="mx-1 text-gray-400">•</span>
+                                                <span className="badge badge-xs badge-outline badge-secondary">{vcf.funcao?.nome || 'N/A'}</span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+                        )}
 
-        setCurrentProfileImageId(publicId);
-        setIsImageModalOpen(true);
-    }, []);
+                        {/* Pontos Extras - Only show if has data */}
+                        {user.pontosExtrasColaboradores && user.pontosExtrasColaboradores.length > 0 && (
+                            <div className="card bg-base-100 shadow-sm">
+                                <div className="card-body p-2">
+                                    <h3 className="text-2xs font-bold flex items-center gap-1 mb-0.5">
+                                        <FaUserTag className="text-accent" size={10} />
+                                        Pontos Extras
+                                    </h3>
+                                    <div className="divider my-0.5"></div>
+                                    <div className="space-y-1">
+                                        {user.pontosExtrasColaboradores.map((pef, index) => (
+                                            <div key={index} className="flex items-center text-2xs">
+                                                <span className="font-medium">{pef.pontoExtra?.nome || 'Ponto extra não encontrado'}</span>
+                                                <span className="mx-1 text-gray-400">•</span>
+                                                <span className="badge badge-xs badge-outline badge-accent">{pef.funcao?.nome || 'N/A'}</span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+                        )}
 
-    // Check if user has permission to create new users
-    const canCreateUser = checkSpecificPermission(['COD2']);
+                        {/* Show a message if no data in any category */}
+                        {(!user.colaboradores || user.colaboradores.length === 0) &&
+                            (!user.vendasCorporativasColaboradores || user.vendasCorporativasColaboradores.length === 0) &&
+                            (!user.pontosExtrasColaboradores || user.pontosExtrasColaboradores.length === 0) && (
+                                <div className="col-span-3 text-center py-3 text-gray-500">
+                                    <FaUserAlt className="mx-auto mb-1" size={16} />
+                                    <p className="text-2xs">Este usuário não está associado a nenhuma loja, venda corporativa ou ponto extra.</p>
+                                </div>
+                            )}
+                    </div>
+
+                    {/* User Details - With improved alignment and badges */}
+                    <div className="mt-2">
+                        <div className="card bg-base-100 shadow-sm">
+                            <div className="card-body p-2">
+                                <h4 className="text-3xs font-bold flex items-center gap-1 mb-0.5">
+                                    <FaUserAlt className="text-info" size={10} />
+                                    Detalhes do Usuário
+                                </h4>
+                                <div className="divider my-0.5"></div>
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-1">
+                                    <div>
+                                        <p className="text-[12px] flex">
+                                            <span className="font-medium text-primary w-32">Nome Completo:</span>
+                                            <span>{user.fullName || 'N/A'}</span>
+                                        </p>
+                                        <p className="text-[12px] flex">
+                                            <span className="font-medium text-primary w-32">Nome de Exibição:</span>
+                                            <span>{user.display_name || 'N/A'}</span>
+                                        </p>
+                                    </div>
+                                    <div>
+                                        <p className="text-[12px] flex items-center">
+                                            <span className="font-medium text-primary w-16">Status:</span>
+                                            <span className={`badge badge-xs ${user.ativo ? 'badge-success' : 'badge-error'}`}>
+                                                {user.ativo ? 'Ativo' : 'Inativo'}
+                                            </span>
+                                        </p>
+                                        <p className="text-[12px] flex items-center">
+                                            <span className="font-medium text-primary w-16">Admin:</span>
+                                            <span className={`badge badge-xs ${user.capacidades?.some(cap => cap.codigo === 'ADMIN') ? 'badge-success' : 'badge-ghost'}`}>
+                                                {user.capacidades?.some(cap => cap.codigo === 'ADMIN') ? 'Sim' : 'Não'}
+                                            </span>
+                                        </p>
+                                        <p className="text-[12px] flex items-center">
+                                            <span className="font-medium text-primary w-16">Acesso full:</span>
+                                            <span className={`badge badge-xs ${user.capacidades?.some(cap => cap.codigo === 'ALL-USERS' || 'ADMIN') ? 'badge-success' : 'badge-ghost'}`}>
+                                                {user.capacidades?.some(cap => cap.codigo === 'ALL-USERS' || 'ADMIN') ? 'Sim' : 'Não'}
+                                            </span>
+                                        </p>
+                                    </div>
+                                    <div>
+                                        <p className="text-[12px] flex">
+                                            <span className="font-medium text-primary w-32">Data de Criação:</span>
+                                            <span className="text-gray-600">{user.created_at ? new Date(user.created_at).toLocaleDateString('pt-BR') : 'N/A'}</span>
+                                        </p>
+                                        <p className="text-[12px] flex">
+                                            <span className="font-medium text-primary w-32">Última Atualização:</span>
+                                            <span className="text-gray-600">{user.updated_at ? new Date(user.updated_at).toLocaleDateString('pt-BR') : 'N/A'}</span>
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Actions section */}
+                    <div className="flex justify-end gap-2 pt-1.5 border-t border-base-300">
+                        {(user.id === currentUser?.id ? canEditSelf : canEditOthers) && (
+                            <button
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleEditClick(user);
+                                }}
+                                className="btn btn-xs btn-primary"
+                            >
+                                Editar
+                            </button>
+                        )}
+
+                        {canDelete && (
+                            <button
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleDeleteClick(user);
+                                }}
+                                className="btn btn-xs btn-error"
+                                disabled={isDeleting}
+                            >
+                                Excluir
+                            </button>
+                        )}
+                    </div>
+                </div>
+            );
+        }
+    }), [handleRowClick, expandedRowId, currentUser?.id, canEditSelf, canEditOthers, canDelete, isDeleting, lojas, handleEditClick, handleDeleteClick]);
 
     return (
         <div className="flex flex-col items-center justify-center mt-4 my-4">
-            <h2 className="text-2xl font-bold my-4">Usuários</h2>
+            <div className="px-4">
+                <EnhancedDataTable
+                    data={filteredUsers}
+                    columns={columns}
+                    isLoading={isLoading || isUpdating || isDeleting}
+                    title="Usuários"
+                    titleIcon={<FaUsers size={24} />}
+                    subtitle="Gerencie os usuários do sistema"
+                    emptyMessage="Nenhum usuário encontrado. Crie um novo usuário para começar."
+                    onSearch={setSearchQuery}
+                    showActiveFilter={true}
+                    activeFilterValue={showOnlyActive}
+                    onActiveFilterChange={setShowOnlyActive}
 
-            <div className="w-full max-w-6xl px-4 mb-4 flex justify-center">
-                <button
-                    onClick={handleNewUser}
-                    className="btn btn-primary mb-4 md:mb-0"
-                    disabled={!canCreateUser}
-                >
-                    <FaPlus className="mr-2" />
-                    Novo Usuário
-                </button>
+                    // Add these props for store filtering
+                    lojaFilterOptions={lojas}
+                    lojaFilterValue={selectedLoja}
+                    onLojaFilterChange={setSelectedLoja}
+
+                    canCreate={canCreate}
+                    onCreateClick={handleNewUser}
+                    createButtonLabel="Novo Usuário"
+                    expandableConfig={expandableConfig}
+                    searchPlaceholder="Buscar usuários..."
+                    containerWidth="max-w-6xl"
+                    createButtonPosition="top"
+                    actions={{
+                        // Update these to use the new permission variables
+                        canToggleActive: (user) => user.id === currentUser?.id ? canToggleOwnStatus : canToggleOthersStatus,
+                        onToggleActive: handleActiveChange,
+                        isUpdatingStatus: isUpdating,
+                        activeField: 'ativo',
+
+                        canEdit: (user) => user.id === currentUser?.id ? canEditSelf : canEditOthers,
+                        onEdit: handleEditClick,
+                        editLabel: 'Editar',
+
+                        canDelete,
+                        onDelete: handleDeleteClick,
+                        isDeleting,
+                        deleteLabel: 'Excluir'
+                    }}
+                />
             </div>
-
-            {/* Filter Section - All in one line */}
-            <div className="w-full max-w-6xl px-4 mb-4">
-                <div className="flex flex-wrap gap-4 items-center justify-center bg-base-200 p-4 rounded-lg">
-                    {/* Search Field with Field Selector */}
-                    <div className="flex gap-2">
-                        <div className="form-control">
-                            <input
-                                type="text"
-                                placeholder="Pesquisar..."
-                                className="input input-bordered w-[150px]"
-                                onChange={handleSearchChange}
-                            />
-                        </div>
-                        <div className="form-control">
-                            <select
-                                className="select select-bordered w-[100px]"
-                                value={searchField}
-                                onChange={(e) => setSearchField(e.target.value)}
-                            >
-                                <option value="username">Nome</option>
-                                <option value="email">Email</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    {/* Loja Filter */}
-                    <div className="form-control">
-                        <select
-                            className="select select-bordered w-[150px]"
-                            value={selectedLoja}
-                            onChange={handleLojaFilterChange}
-                        >
-                            <option value="">Todas as Lojas</option>
-                            {lojas.map(loja => (
-                                <option key={loja.id} value={loja.id}>
-                                    {loja.nome}
-                                </option>
-                            ))}
-                        </select>
-                    </div>
-
-                    {/* Status Checkbox */}
-                    <div className="form-control">
-                        <label className="label cursor-pointer gap-2">
-                            <span className="label-text">Mostrar apenas ativos</span>
-                            <input
-                                type="checkbox"
-                                className="checkbox checkbox-success"
-                                checked={showOnlyActive}
-                                onChange={() => setShowOnlyActive(!showOnlyActive)}
-                            />
-                        </label>
-                    </div>
-                </div>
-            </div>
-
-            {isLoading ? (
-                <Loading />
-            ) : (
-                <div className="w-full max-w-6xl px-4">
-                    <div className="overflow-x-auto">
-                        <table className="table table-zebra w-full">
-                            <thead>
-                                <tr>
-                                    <th className="w-10"></th>
-                                    <th className="w-10">Foto</th>
-                                    <th>Nome</th>
-                                    <th>E-mail</th>
-                                    <th className="w-20 text-center">Status</th>
-                                    <th className="w-20 text-center">Ações</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {filteredData.length > 0 ? (
-                                    filteredData.map(user => (
-                                        <React.Fragment key={user.id}>
-                                            <tr
-                                                className="hover cursor-pointer"
-                                                onClick={() => handleRowClick(user)}
-                                                onDoubleClick={(e) => {
-                                                    e.stopPropagation();
-                                                    handleEditUser(e, user.id);
-                                                }}
-                                                title={checkSpecificPermission(['COD2']) ? "Duplo clique para editar" : ""}
-                                            >
-                                                <td>
-                                                    {expandedRows[user.id] ? (
-                                                        <FaChevronDown className="text-primary" />
-                                                    ) : (
-                                                        <FaChevronRight />
-                                                    )}
-                                                </td>
-                                                <td onClick={(e) => e.stopPropagation()}>
-                                                    <div className="relative group">
-                                                        <ProfileImage
-                                                            publicId={user.profile_img}
-                                                            size="w-8 h-8"
-                                                            className="ring ring-primary ring-offset-base-100 ring-offset-1"
-                                                        />
-                                                        {user.profile_img && (
-                                                            <div
-                                                                className="absolute inset-0 bg-black bg-opacity-50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity rounded-full cursor-pointer"
-                                                                onClick={(e) => handleViewImage(e, user.profile_img)}
-                                                            >
-                                                                <FaEye className="text-white w-4 h-4" />
-                                                            </div>
-                                                        )}
-                                                    </div>
-                                                </td>
-                                                <td>{user.username}</td>
-                                                <td>{user.email}</td>
-                                                <td className="text-center">
-                                                    <button
-                                                        onClick={(e) => {
-                                                            e.stopPropagation();
-                                                            handleActiveChange(user.id, user.ativo);
-                                                        }}
-                                                        title={user.ativo ? 'Ativo' : 'Inativo'}
-                                                        className="btn btn-ghost btn-xs p-0"
-                                                    >
-                                                        {user.ativo ? (
-                                                            <FaToggleOn className="text-success text-xl" />
-                                                        ) : (
-                                                            <FaToggleOff className="text-error text-xl" />
-                                                        )}
-                                                    </button>
-                                                </td>
-                                                <td>
-                                                    <div className="flex justify-center gap-1">
-                                                        <button
-                                                            className="btn btn-ghost btn-xs text-primary"
-                                                            onClick={(e) => handleEditUser(e, user.id)}
-                                                            title="Editar"
-                                                        >
-                                                            <FaEdit />
-                                                        </button>
-                                                        <button
-                                                            className="btn btn-ghost btn-xs text-error"
-                                                            onClick={(e) => {
-                                                                e.stopPropagation();
-                                                                handleDeleteUser(user.id, user.username);
-                                                            }}
-                                                            title="Excluir"
-                                                        >
-                                                            <FaTrash />
-                                                        </button>
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                            {/* Expanded Row - Only show if expanded */}
-                                            {expandedRows[user.id] && (
-                                                <tr className="bg-base-200/50">
-                                                    <td colSpan={6} className="p-3">
-                                                        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                                                            {/* Lojas e Funções - Only show if has data */}
-                                                            {user.colaboradores && user.colaboradores.length > 0 && (
-                                                                <div className="card bg-base-100 shadow-sm">
-                                                                    <div className="card-body p-3">
-                                                                        <h3 className="text-xs font-bold flex items-center gap-1 mb-1">
-                                                                            <FaStore className="text-primary" size={12} />
-                                                                            Lojas e Funções
-                                                                        </h3>
-                                                                        <div className="divider my-0.5"></div>
-                                                                        <div className="space-y-1.5">
-                                                                            {user.colaboradores.map((colaborador, index) => {
-                                                                                const loja = lojas.find(l => l.id === colaborador.loja_id);
-                                                                                return (
-                                                                                    <div key={index} className="flex items-center text-xs">
-                                                                                        <span className="font-medium">{loja?.nome || 'Loja não encontrada'}</span>
-                                                                                        <span className="mx-1 text-gray-400">•</span>
-                                                                                        <span className="badge badge-sm badge-outline">{colaborador.funcao?.nome || 'N/A'}</span>
-                                                                                        {user.loja_padrao_id === colaborador.loja_id && (
-                                                                                            <span className="badge badge-primary badge-sm ml-1">Padrão</span>
-                                                                                        )}
-                                                                                    </div>
-                                                                                );
-                                                                            })}
-                                                                        </div>
-                                                                    </div>
-                                                                </div>
-                                                            )}
-
-                                                            {/* Vendas Corporativas - Only show if has data */}
-                                                            {user.vendasCorporativasColaboradores && user.vendasCorporativasColaboradores.length > 0 && (
-                                                                <div className="card bg-base-100 shadow-sm">
-                                                                    <div className="card-body p-3">
-                                                                        <h3 className="text-xs font-bold flex items-center gap-1 mb-1">
-                                                                            <FaUserTag className="text-secondary" size={12} />
-                                                                            Vendas Corporativas
-                                                                        </h3>
-                                                                        <div className="divider my-0.5"></div>
-                                                                        <div className="space-y-1.5">
-                                                                            {user.vendasCorporativasColaboradores.map((vcf, index) => (
-                                                                                <div key={index} className="flex items-center text-xs">
-                                                                                    <span className="font-medium">{vcf.vendaCorporativa?.nome || 'Venda não encontrada'}</span>
-                                                                                    <span className="mx-1 text-gray-400">•</span>
-                                                                                    <span className="badge badge-sm badge-outline badge-secondary">{vcf.funcao?.nome || 'N/A'}</span>
-                                                                                </div>
-                                                                            ))}
-                                                                        </div>
-                                                                    </div>
-                                                                </div>
-                                                            )}
-
-                                                            {/* Pontos Extras - Only show if has data */}
-                                                            {user.pontosExtrasColaboradores && user.pontosExtrasColaboradores.length > 0 && (
-                                                                <div className="card bg-base-100 shadow-sm">
-                                                                    <div className="card-body p-3">
-                                                                        <h3 className="text-xs font-bold flex items-center gap-1 mb-1">
-                                                                            <FaUserTag className="text-accent" size={12} />
-                                                                            Pontos Extras
-                                                                        </h3>
-                                                                        <div className="divider my-0.5"></div>
-                                                                        <div className="space-y-1.5">
-                                                                            {user.pontosExtrasColaboradores.map((pef, index) => (
-                                                                                <div key={index} className="flex items-center text-xs">
-                                                                                    <span className="font-medium">{pef.pontoExtra?.nome || 'Ponto extra não encontrado'}</span>
-                                                                                    <span className="mx-1 text-gray-400">•</span>
-                                                                                    <span className="badge badge-sm badge-outline badge-accent">{pef.funcao?.nome || 'N/A'}</span>
-                                                                                </div>
-                                                                            ))}
-                                                                        </div>
-                                                                    </div>
-                                                                </div>
-                                                            )}
-
-                                                            {/* Show a message if no data in any category */}
-                                                            {(!user.colaboradores || user.colaboradores.length === 0) &&
-                                                                (!user.vendasCorporativasColaboradores || user.vendasCorporativasColaboradores.length === 0) &&
-                                                                (!user.pontosExtrasColaboradores || user.pontosExtrasColaboradores.length === 0) && (
-                                                                    <div className="col-span-3 text-center py-3 text-gray-500 text-xs">
-                                                                        Este usuário não possui atribuições de lojas, vendas corporativas ou pontos extras.
-                                                                    </div>
-                                                                )}
-                                                        </div>
-                                                    </td>
-                                                </tr>
-                                            )}
-                                        </React.Fragment>
-                                    ))
-                                ) : (
-                                    <tr>
-                                        <td colSpan="6" className="text-center py-4">
-                                            Nenhum usuário encontrado
-                                        </td>
-                                    </tr>
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            )}
 
             {/* User Modal */}
-            {isModalOpen && (
-                <UserModal
-                    userId={selectedUserId}
-                    isOpen={isModalOpen}
-                    onClose={() => {
-                        setIsModalOpen(false);
-                        setSelectedUserId(null);
-                    }}
-                    onSave={handleSaveUser}
-                />
-            )}
+            <UserModal
+                isOpen={isModalOpen}
+                onClose={() => setIsModalOpen(false)}
+                userId={selectedUserId}
+                onSave={handleSaveUser}
+            />
 
-            {/* Image Preview Modal */}
+            {/* Profile Image Modal */}
             {isImageModalOpen && (
                 <ComprovanteModal
                     isOpen={isImageModalOpen}
                     onClose={() => setIsImageModalOpen(false)}
                     imageUrl={profileImageUrl}
-                    isLoading={!profileImageUrl}
-                    title="Imagem de Perfil"
+                    title="Foto de Perfil"
                 />
             )}
         </div>
     );
-
-
 }
+

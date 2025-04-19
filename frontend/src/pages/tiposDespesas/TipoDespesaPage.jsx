@@ -1,272 +1,269 @@
 import React, { useState, useMemo, useCallback } from 'react';
-import { toast } from 'react-toastify';
-import { FaPlus } from 'react-icons/fa';
-import DataTable from '../../components/common/DataTable';
+import { FaInfoCircle } from 'react-icons/fa';
+import EnhancedDataTable from '../../components/common/EnhancedDataTable';
 import TipoDespesaModal from '../../components/modal/TipoDespesaModal';
-import ConfirmationModal from '../../components/modal/ConfirmationModal';
 import { useTipoDespesa } from '../../hooks/useTipoDespesa';
-import { useDebounce } from '../../hooks/useDebounce';
+import { toast } from "react-toastify";
 import { usePermissions } from '../../hooks/usePermissions';
+import { confirmToastObject } from '../../utils/toastObject';
 
 export default function TipoDespesaPage() {
-  // Use the hook directly
   const {
     tiposDespesa,
-    isLoadingTipos,
-    updateTipoDespesaStatus,
+    isLoadingTipos: isLoading,
     deleteTipoDespesa,
-    refetchTipos,
-    isUpdatingStatus,
+    refetchTipos, // This is the correct function name from the hook
+    updateTipoDespesa,
+    isUpdating,
     isDeleting
   } = useTipoDespesa();
 
-  const { isAdmin, capacidadesArray } = usePermissions();
+  const { checkPermission } = usePermissions();
 
-  const [searchTerm, setSearchTerm] = useState('');
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [currentTipoDespesa, setCurrentTipoDespesa] = useState(null);
-  
-  // Add filter state
+  // State for UI controls
+  const [searchQuery, setSearchQuery] = useState('');
   const [showOnlyActive, setShowOnlyActive] = useState(false);
-  
-  // State for confirmation modal
-  const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
-  const [deleteItem, setDeleteItem] = useState(null);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [selectedTipoDespesaId, setSelectedTipoDespesaId] = useState(null);
+  const [expandedRowId, setExpandedRowId] = useState(null);
 
-  // Enhanced checkPermission function that accepts specific capabilities
-  const checkSpecificPermission = useCallback((requiredCapabilities = ['GERENCIAR_DESPESAS']) => {
-    if (isAdmin) return true; // Admin always has all permissions
+  // Check permissions
+  const canCreate = useMemo(() =>
+    checkPermission(['ADMIN', 'GERENCIAR_DESPESAS']),
+    [checkPermission]
+  );
 
-    // Check if user has any of the required capabilities
-    return requiredCapabilities.some(cap => capacidadesArray?.includes(cap));
-  }, [isAdmin, capacidadesArray]);
+  const canEdit = useMemo(() =>
+    checkPermission(['ADMIN', 'GERENCIAR_DESPESAS']),
+    [checkPermission]
+  );
 
-  // Filtered data using useMemo
+  const canDelete = useMemo(() =>
+    checkPermission(['ADMIN', 'GERENCIAR_DESPESAS']),
+    [checkPermission]
+  );
+
+  const canToggleActive = useMemo(() =>
+    checkPermission(['ADMIN', 'GERENCIAR_DESPESAS']),
+    [checkPermission]
+  );
+
+  // Filter the data with useMemo
   const filteredTiposDespesa = useMemo(() => {
-    if (!tiposDespesa || !Array.isArray(tiposDespesa)) return [];
+    if (!tiposDespesa) return [];
 
-    let result = [...tiposDespesa];
+    return tiposDespesa.filter(tipoDespesa => {
+      // Filter by active status
+      const matchesActive = !showOnlyActive || tipoDespesa.ativo;
 
-    // Filter by active status if checkbox is checked
-    if (showOnlyActive) {
-      result = result.filter(tipo => tipo.ativo);
+      // Filter by search query
+      const matchesSearch = !searchQuery ||
+        tipoDespesa.nome?.toLowerCase().includes(searchQuery.toLowerCase());
+
+      return matchesActive && matchesSearch;
+    });
+  }, [tiposDespesa, searchQuery, showOnlyActive]);
+
+  // Handle confirmed deletion - Define this before handleDeleteClick
+  const confirmDelete = useCallback(async (id) => {
+    try {
+      await deleteTipoDespesa(id);
+      toast.success('Tipo de despesa excluído com sucesso');
+      refetchTipos(); // Use the correct function name
+    } catch (error) {
+      console.error('Failed to delete tipo despesa:', error);
+      toast.error('Falha ao excluir tipo de despesa');
+    }
+  }, [deleteTipoDespesa, refetchTipos]);
+
+  // Handle active status change
+  const handleActiveChange = useCallback(async (tipoDespesa) => {
+    if (!canToggleActive) {
+      toast.warning('Você não tem permissão para alterar o status');
+      return;
     }
 
-    // Filter by search term
-    if (searchTerm) {
-      result = result.filter(tipo =>
-        tipo.nome.toLowerCase().includes(searchTerm.toLowerCase())
-      );
+    try {
+      await updateTipoDespesa({
+        id: tipoDespesa.id,
+        ativo: !tipoDespesa.ativo
+      });
+      toast.success('Status atualizado com sucesso');
+      refetchTipos(); // Use the correct function name
+    } catch (error) {
+      console.error('Failed to update status:', error);
+      toast.error('Falha ao atualizar status');
     }
+  }, [canToggleActive, updateTipoDespesa, refetchTipos]);
 
-    return result;
-  }, [tiposDespesa, searchTerm, showOnlyActive]);
-
-  const debouncedSearch = useDebounce((term) => {
-    setSearchTerm(term);
-  }, 300);
-
-  const handleSearchChange = useCallback((e) => {
-    const term = e.target.value;
-    debouncedSearch(term);
-  }, [debouncedSearch]);
-
-  // Handler for row click (double-click to edit)
-  const handleRowClick = useCallback((row) => {
-    // Check if user has permission to edit
-    if (!checkSpecificPermission(['ADMIN', 'GERENCIAR_DESPESAS'])) {
+  // Handle edit tipo despesa
+  const handleEditClick = useCallback((tipoDespesa) => {
+    if (!canEdit) {
       toast.warning('Você não tem permissão para editar tipos de despesa');
       return;
     }
-    
-    // Set the current tipo and open the modal
-    setCurrentTipoDespesa(row);
-    setIsModalOpen(true);
-  }, [checkSpecificPermission]);
 
-  const handleOpenModal = useCallback((id = null) => {
-    if (id) {
-      const tipoDespesa = tiposDespesa?.find(tipo => tipo.id === id);
-      setCurrentTipoDespesa(tipoDespesa);
-    } else {
-      setCurrentTipoDespesa(null);
+    setSelectedTipoDespesaId(tipoDespesa.id);
+    setIsModalOpen(true);
+  }, [canEdit]);
+
+  // Handle new tipo despesa
+  const handleNewTipoDespesa = useCallback(() => {
+    if (!canCreate) {
+      toast.warning('Você não tem permissão para criar tipos de despesa');
+      return;
     }
-    setIsModalOpen(true);
-  }, [tiposDespesa]);
 
-  const handleCloseModal = useCallback((shouldRefresh = false) => {
+    setSelectedTipoDespesaId(null);
+    setIsModalOpen(true);
+  }, [canCreate]);
+
+  // Handle delete click to open confirmation toast
+  const handleDeleteClick = useCallback((tipoDespesa) => {
+    if (!canDelete) {
+      toast.warning('Você não tem permissão para excluir tipos de despesa');
+      return;
+    }
+  
+    // Use toast confirmation instead of modal
+    toast.warn(
+      <div>
+        <p>Tem certeza que deseja excluir o tipo de despesa "{tipoDespesa.nome}"?</p>
+        <p className="text-xs mt-2">Esta ação não pode ser desfeita.</p>
+        <div className="flex justify-end gap-2 mt-3">
+          <button 
+            className="btn btn-sm btn-outline"
+            onClick={() => toast.dismiss()}
+          >
+            Cancelar
+          </button>
+          <button 
+            className="btn btn-sm btn-error"
+            onClick={() => {
+              toast.dismiss(); // Dismiss the confirmation toast first
+              confirmDelete(tipoDespesa.id);
+            }}
+          >
+            Excluir
+          </button>
+        </div>
+      </div>,
+      confirmToastObject
+    );
+  }, [canDelete, confirmDelete]);
+
+  // Handle row click to expand/collapse details
+  const handleRowClick = useCallback((tipoDespesa) => {
+    setExpandedRowId(expandedRowId === tipoDespesa.id ? null : tipoDespesa.id);
+  }, [expandedRowId]);
+
+  // Handle close modal
+  const handleCloseModal = useCallback(() => {
     setIsModalOpen(false);
-    setCurrentTipoDespesa(null);
-    if (shouldRefresh) {
-      refetchTipos();
-    }
+    setSelectedTipoDespesaId(null);
+    refetchTipos(); // Use the correct function name
   }, [refetchTipos]);
 
-  const handleStatusChange = useCallback(async (id, currentStatus) => {
-    try {
-      await updateTipoDespesaStatus(id, !currentStatus);
-      toast.success(`Tipo de despesa ${currentStatus ? 'desativado' : 'ativado'} com sucesso`);
-    } catch (error) {
-      console.error('Error updating status:', error);
-      toast.error('Erro ao atualizar status do tipo de despesa');
+  // Define columns for the data table
+  const columns = useMemo(() => [
+    {
+      header: 'Nome',
+      accessor: 'nome',
+      className: 'w-2/3',
+      render: (tipoDespesa) => (
+        <div className="font-medium text-primary">
+          {tipoDespesa.nome}
+          {!tipoDespesa.ativo && (
+            <span className="ml-2 badge badge-sm badge-ghost">Inativo</span>
+          )}
+        </div>
+      )
     }
-  }, [updateTipoDespesaStatus]);
+  ], []);
 
-  // Updated to use confirmation modal
-  const handleDeleteClick = useCallback((id, nome) => {
-    setDeleteItem({ id, nome });
-    setIsConfirmModalOpen(true);
-  }, []);
-
-  const handleConfirmDelete = useCallback(async () => {
-    if (!deleteItem) return;
-
-    try {
-      await deleteTipoDespesa(deleteItem.id);
-      toast.success('Tipo de despesa excluído com sucesso');
-    } catch (error) {
-      console.error('Error deleting tipo despesa:', error);
-      toast.error('Erro ao excluir tipo de despesa');
-    } finally {
-      setIsConfirmModalOpen(false);
-      setDeleteItem(null);
-    }
-  }, [deleteItem, deleteTipoDespesa]);
-
-  const handleCancelDelete = useCallback(() => {
-    setIsConfirmModalOpen(false);
-    setDeleteItem(null);
-  }, []);
-
-  const permissionOptions = useMemo(() => ({
-    isAdmin,
-    userCapabilities: capacidadesArray || [],
-    requiredCapabilities: ['ADMIN', 'GERENCIAR_DESPESAS'],
-    actionCapabilities: {
-      edit: ['ADMIN', 'GERENCIAR_DESPESAS'],
-      delete: ['ADMIN', 'GERENCIAR_DESPESAS'],
-      status: ['ADMIN', 'GERENCIAR_DESPESAS']
-    }
-  }), [isAdmin, capacidadesArray]);
-
-  const columns = useMemo(() => {
-    // Safety check to ensure handlers are defined
-    if (!handleStatusChange || !handleOpenModal || !handleDeleteClick) {
-      return [];
-    }
-    
-    return [
-      {
-        header: 'Nome',
-        accessor: 'nome',
-        className: 'min-w-[200px]'
-      }
-      // Status and actions columns will be added by DataTable
-    ];
-  }, [handleStatusChange, handleOpenModal, handleDeleteClick]);
-
-  // Check if user has permission to create new tipos
-  const canCreateTipo = checkSpecificPermission(['ADMIN', 'GERENCIAR_DESPESAS']);
-
-  return (
-    <div className="flex flex-col items-center justify-center mt-4 my-4">
-      <h2 className="text-2xl font-bold my-4">Tipos de Despesa</h2>
-
-      <button
-        className="btn btn-primary mb-4 md:mb-0 bg-base-200 border-white hover:bg-white hover:border-base-200 hover:text-base-200"
-        onClick={() => handleOpenModal()}
-        disabled={!canCreateTipo}
-      >
-        <FaPlus className="mr-2" /> Novo Tipo de Despesa
-      </button>
-
-      {/* Custom Filter Section */}
-      <div className="w-full max-w-6xl px-4 mb-4">
-        <div className="flex flex-wrap gap-4 items-center justify-center bg-base-200 p-4 rounded-lg">
-          {/* Search by Name */}
-          <div className="form-control">
-            <input
-              type="text"
-              placeholder="Pesquisar por nome..."
-              className="input input-bordered min-w-[200px] w-auto"
-              onChange={handleSearchChange}
-            />
+  // Define expandable row configuration
+  const expandableConfig = useMemo(() => ({
+    isRowExpanded: (row) => row.id === expandedRowId,
+    onRowClick: handleRowClick,
+    renderExpandedContent: (tipoDespesa) => (
+      <div className="bg-base-200/30 p-4 rounded-md">
+        <h4 className="font-medium text-base-content mb-2 flex items-center">
+          <FaInfoCircle className="mr-2 text-primary" /> Detalhes do Tipo de Despesa
+        </h4>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <p className="text-sm"><span className="font-medium">ID:</span> {tipoDespesa.id}</p>
+            <p className="text-sm"><span className="font-medium">Nome:</span> {tipoDespesa.nome}</p>
+            <p className="text-sm"><span className="font-medium">Status:</span> {tipoDespesa.ativo ? 'Ativo' : 'Inativo'}</p>
           </div>
-
-          {/* Status Checkbox */}
-          <div className="form-control">
-            <label className="label cursor-pointer gap-2">
-              <span className="label-text">Mostrar apenas ativos</span>
-              <input
-                type="checkbox"
-                className="checkbox checkbox-success"
-                checked={showOnlyActive}
-                onChange={() => setShowOnlyActive(!showOnlyActive)}
-              />
-            </label>
+          <div>
+            <p className="text-sm"><span className="font-medium">Data de Criação:</span> {tipoDespesa.createdAt ? new Date(tipoDespesa.createdAt).toLocaleDateString('pt-BR') : 'N/A'}</p>
+            <p className="text-sm"><span className="font-medium">Última Atualização:</span> {tipoDespesa.updatedAt ? new Date(tipoDespesa.updatedAt).toLocaleDateString('pt-BR') : 'N/A'}</p>
           </div>
         </div>
       </div>
+    )
+  }), [expandedRowId, handleRowClick]);
 
+  const selectedTipoDespesa = useMemo(() => {
+    if (!selectedTipoDespesaId) return null;
+    return tiposDespesa?.find(tipo => tipo.id === selectedTipoDespesaId) || null;
+  }, [selectedTipoDespesaId, tiposDespesa]);
+  
+
+  return (
+    <>
       <div className="flex justify-center">
         <div className="overflow-x-auto">
-          <DataTable
+          <EnhancedDataTable
             data={filteredTiposDespesa}
             columns={columns}
-            isLoading={isLoadingTipos}
-            emptyMessage="Nenhum tipo de despesa encontrado"
-            searchable={false} // We're handling search manually
-            onRowClick={handleRowClick} // Add row click handler for double-click to edit
-            
-            // Add status and actions columns like in CategoriaDespesaPage
-            includeStatusColumn={true}
-            statusColumnOptions={{
-              handleActiveChange: handleStatusChange,
-              permissionOptions,
-              isLoading: isUpdatingStatus
-            }}
-            
-            includeActionsColumn={true}
-            actionsColumnOptions={{
-              handlers: {
-                onEdit: handleOpenModal,
-                onDelete: handleDeleteClick
-              },
-              permissionOptions,
-              options: {
-                showEdit: true,
-                showDelete: true,
-                nameField: 'nome'
-              },
-              isLoading: {
-                isDeleting
-              }
+            isLoading={isLoading}
+            title="Tipos de Despesa"
+            titleIcon={<FaInfoCircle size={24} />}
+            subtitle="Gerencie os tipos de despesa do sistema"
+            emptyMessage="Nenhum tipo de despesa encontrado. Crie um novo tipo de despesa para começar."
+            onSearch={setSearchQuery}
+            showActiveFilter={true}
+            activeFilterValue={showOnlyActive}
+            onActiveFilterChange={setShowOnlyActive}
+            canCreate={canCreate}
+            onCreateClick={handleNewTipoDespesa}
+            createButtonLabel="Novo Tipo de Despesa"
+            expandableConfig={expandableConfig}
+            searchPlaceholder="Buscar tipos de despesa..."
+            containerWidth="max-w-4xl"
+            createButtonPosition="top"
+            actions={{
+              canToggleActive,
+              onToggleActive: handleActiveChange,
+              isUpdatingStatus: isUpdating,
+              activeField: 'ativo',
+              
+              canEdit,
+              onEdit: handleEditClick,
+              editLabel: 'Editar',
+              
+              canDelete,
+              onDelete: handleDeleteClick,
+              isDeleting,
+              deleteLabel: 'Excluir'
             }}
           />
         </div>
       </div>
 
+      {/* Modal for creating/editing tipos de despesa */}
       {isModalOpen && (
         <TipoDespesaModal
-          isOpen={isModalOpen}
-          onClose={handleCloseModal}
-          tipoDespesa={currentTipoDespesa}
-        />
-      )}
-
-      {/* Confirmation Modal */}
-      <ConfirmationModal
-        isOpen={isConfirmModalOpen}
-        onClose={handleCancelDelete}
-        onConfirm={handleConfirmDelete}
-        title="Excluir Tipo de Despesa"
-        message={`Tem certeza que deseja excluir o tipo de despesa "${deleteItem?.nome}"?`}
-        cancelText="Cancelar"
-        confirmText={isDeleting ? "Excluindo..." : "Excluir"}
-        confirmButtonClass="btn-error"
-        isLoading={isDeleting}
-        disabled={isDeleting}
+        isOpen={isModalOpen}
+        onClose={handleCloseModal}
+        tipoDespesa={selectedTipoDespesa}
+        canCreate={canCreate}  
+        canEdit={canEdit}
       />
-    </div>
+      )}
+    </>
   );
 }
+

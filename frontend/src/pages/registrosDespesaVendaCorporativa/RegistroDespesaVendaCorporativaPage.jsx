@@ -645,7 +645,7 @@ export default function RegistroDespesaVendaCorporativaPage() {
                 <RegistroDespesaVendaCorporativaModal
                     isOpen={modalOpen}
                     onClose={() => handleCloseModal(false)}
-                    registroDespesa={modalData && !modalData.batchEdit ? modalData : null}
+                    registroDespesaVendaCorporativa={modalData && !modalData.batchEdit ? modalData : null}
                     multipleEntries={modalData?.batchEdit || false}
                     initialRegistros={modalData?.batchEdit ? modalData.initialRegistros : []}
                     onSave={() => handleCloseModal(true)}

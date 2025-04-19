@@ -293,13 +293,13 @@ export default function RegistroDespesaPontoExtraPage() {
             toast.warning('Você não tem permissão para criar despesas');
             return;
         }
-    
+
         // Check if there are any pontos extras available
         if (!pontosExtras || pontosExtras.length === 0) {
             toast.warning('Você precisa cadastrar um ponto extra antes de registrar despesas');
             return;
         }
-    
+
         setModalData(null);
         setModalOpen(true);
     }, [checkPermission, pontosExtras]);
@@ -325,13 +325,13 @@ export default function RegistroDespesaPontoExtraPage() {
                 ? parseFloat(registro.valor.replace(/\./g, '').replace(',', '.'))
                 : registro.valor,
             // Include comprovante URL if available
-            comprovanteUrl: registro.comprovante_id ? comprovanteThumbnails[registro.comprovante_id] : null
+            comprovanteUrl: registro.comprovante ? comprovanteThumbnails[registro.comprovante] : null
         };
 
+        console.log("Editing registro:", formattedRegistro);
         setModalData(formattedRegistro);
         setModalOpen(true);
     }, [checkPermission, comprovanteThumbnails]);
-
     // Open modal for batch editing
     const handleBatchEdit = useCallback((group) => {
         if (!checkPermission(['EDIT_DESPESA', 'ADMIN', 'GERENCIAR_DESPESAS'])) {
@@ -385,29 +385,29 @@ export default function RegistroDespesaPontoExtraPage() {
             toast.warning('Você não tem permissão para excluir despesas');
             return;
         }
-    
+
         // Define confirmDelete inside the callback
         const confirmDelete = async (id) => {
             if (!id) return;
-    
+
             try {
                 const loadingToast = toast.loading('Excluindo registro...');
                 await deleteRegistroDespesaPontoExtra(id);
-                
+
                 toast.update(loadingToast, {
                     render: 'Registro de despesa excluído com sucesso',
                     type: 'success',
                     isLoading: false,
                     autoClose: 3000
                 });
-                
+
                 refetchRegistrosDespesaPontoExtra();
             } catch (error) {
                 console.error('Error deleting registro despesa ponto extra:', error);
                 toast.error('Erro ao excluir registro de despesa');
             }
         };
-    
+
         // Use toast for confirmation instead of modal
         toast.info(
             <div>
@@ -446,19 +446,19 @@ export default function RegistroDespesaPontoExtraPage() {
             toast.warning('Você não tem permissão para excluir despesas');
             return;
         }
-    
+
         // Define confirmMultiDelete inside the callback
         const confirmMultiDelete = async (registros) => {
             if (!registros.length) return;
-    
+
             try {
                 // Show loading toast
                 const loadingToast = toast.loading(`Excluindo ${registros.length} registros...`);
-    
+
                 // Extract IDs for batch deletion
                 const ids = registros.map(registro => registro.id);
                 await deleteManyRegistrosDespesaPontoExtra(ids);
-    
+
                 // Update toast to success
                 toast.update(loadingToast, {
                     render: `${registros.length} registros de despesa excluídos com sucesso`,
@@ -466,14 +466,14 @@ export default function RegistroDespesaPontoExtraPage() {
                     isLoading: false,
                     autoClose: 3000
                 });
-    
+
                 refetchRegistrosDespesaPontoExtra();
             } catch (error) {
                 console.error('Error deleting multiple registros despesa ponto extra:', error);
                 toast.error('Erro ao excluir registros de despesa');
             }
         };
-    
+
         // Use toast for confirmation instead of modal
         toast.info(
             <div>
@@ -507,7 +507,7 @@ export default function RegistroDespesaPontoExtraPage() {
         );
     }, [checkPermission, deleteManyRegistrosDespesaPontoExtra, refetchRegistrosDespesaPontoExtra]);
 
-      // Calculate summary data for cards
+    // Calculate summary data for cards
     const summaryData = useMemo(() => {
         return calculateDateSummaries(registrosDespesaPontoExtra);
     }, [registrosDespesaPontoExtra]);
@@ -648,7 +648,7 @@ export default function RegistroDespesaPontoExtraPage() {
                 <RegistroDespesaPontoExtraModal
                     isOpen={modalOpen}
                     onClose={() => handleCloseModal(false)}
-                    registroDespesa={modalData && !modalData.batchEdit ? modalData : null}
+                    registroDespesaPontoExtra={modalData && !modalData.batchEdit ? modalData : null}  // <-- Fixed prop name
                     multipleEntries={modalData?.batchEdit || false}
                     initialRegistros={modalData?.batchEdit ? modalData.initialRegistros : []}
                     onSave={() => handleCloseModal(true)}

@@ -543,7 +543,7 @@ export const getSystemRegistroCaixa = async (req, res, next) => {
     }
 };
 
-export const reconcileSystemRegistros = async (req, res, next) => {
+/* export const reconcileSystemRegistros = async (req, res, next) => {
     try {
         const {
             loja_id,
@@ -616,6 +616,190 @@ export const reconcileSystemRegistros = async (req, res, next) => {
             }
         });
         console.log('Usuario', userRecords);
+
+        // Format currency values
+        systemRecords.forEach(record => {
+            record.valor = centsToMoney(record.valor);
+        });
+
+        userRecords.forEach(record => {
+            record.valor = centsToMoney(record.valor);
+        });
+
+        // 3. Find discrepancies between the two sets
+        const discrepancies = [];
+
+        // Check for user records without matching system records
+        for (const userRecord of userRecords) {
+            // Try to find a matching system record
+            const matchingSystemRecord = systemRecords.find(sysRecord => {
+                // Match by date, tipo_pagamento_id, loja_id, and similar valor
+                const sameDate = new Date(sysRecord.data).toDateString() === new Date(userRecord.data).toDateString();
+                const sameTipo = sysRecord.tipo_pagamento_id === userRecord.tipo_pagamento_id;
+                const sameLoja = sysRecord.loja_id === userRecord.loja_id;
+
+                // For valor comparison, parse the values to handle string/number differences
+                const sysValor = typeof sysRecord.valor === 'string'
+                    ? parseFloat(sysRecord.valor.replace(/\./g, '').replace(',', '.'))
+                    : parseFloat(sysRecord.valor);
+
+                const userValor = typeof userRecord.valor === 'string'
+                    ? parseFloat(userRecord.valor.replace(/\./g, '').replace(',', '.'))
+                    : parseFloat(userRecord.valor);
+
+                // Allow for small rounding differences (0.01)
+                const sameValor = Math.abs(sysValor - userValor) < 0.01;
+
+                return sameDate && sameTipo && sameLoja && sameValor;
+            });
+
+            if (!matchingSystemRecord) {
+                // User record has no matching system record
+                discrepancies.push({
+                    id: `user_${userRecord.id}`,
+                    type: 'extra_user',
+                    userRecord,
+                    systemRecord: null
+                });
+            } else if (force_comparison) {
+                // If force_comparison is true, check for value differences even if we found a match
+                const sysValor = typeof matchingSystemRecord.valor === 'string'
+                    ? parseFloat(matchingSystemRecord.valor.replace(/\./g, '').replace(',', '.'))
+                    : parseFloat(matchingSystemRecord.valor);
+
+                const userValor = typeof userRecord.valor === 'string'
+                    ? parseFloat(userRecord.valor.replace(/\./g, '').replace(',', '.'))
+                    : parseFloat(userRecord.valor);
+
+                if (Math.abs(sysValor - userValor) >= 0.01) {
+                    discrepancies.push({
+                        id: `diff_${userRecord.id}_${matchingSystemRecord.id}`,
+                        type: 'value_difference',
+                        userRecord,
+                        systemRecord: matchingSystemRecord
+                    });
+                }
+            }
+        }
+
+        // Check for system records without matching user records
+        for (const systemRecord of systemRecords) {
+            // Try to find a matching user record
+            const matchingUserRecord = userRecords.find(userRecord => {
+                // Match by date, tipo_pagamento_id, loja_id, and similar valor
+                const sameDate = new Date(systemRecord.data).toDateString() === new Date(userRecord.data).toDateString();
+                const sameTipo = systemRecord.tipo_pagamento_id === userRecord.tipo_pagamento_id;
+                const sameLoja = systemRecord.loja_id === userRecord.loja_id;
+
+                // For valor comparison, parse the values to handle string/number differences
+                const sysValor = typeof systemRecord.valor === 'string'
+                    ? parseFloat(systemRecord.valor.replace(/\./g, '').replace(',', '.'))
+                    : parseFloat(systemRecord.valor);
+
+                const userValor = typeof userRecord.valor === 'string'
+                    ? parseFloat(userRecord.valor.replace(/\./g, '').replace(',', '.'))
+                    : parseFloat(userRecord.valor);
+
+                // Allow for small rounding differences (0.01)
+                const sameValor = Math.abs(sysValor - userValor) < 0.01;
+
+                return sameDate && sameTipo && sameLoja && sameValor;
+            });
+
+            if (!matchingUserRecord) {
+                // System record has no matching user record
+                discrepancies.push({
+                    id: `system_${systemRecord.id}`,
+                    type: 'missing_user',
+                    userRecord: null,
+                    systemRecord
+                });
+            }
+        }
+
+        return res.status(200).json({
+            systemRecords: systemRecords.length,
+            userRecords: userRecords.length,
+            discrepancies
+        });
+    } catch (error) {
+        console.error('Error reconciling system registros:', error);
+        next(error);
+    }
+}; */
+
+export const reconcileSystemRegistros = async (req, res, next) => {
+    try {
+        const {
+            loja_id,
+            data_inicio,
+            data_fim,
+            force_comparison = false,
+            all_stores = false  // Parameter to check all stores
+        } = req.body;
+
+        // Validate required parameters
+        if (!all_stores && !loja_id) {
+            return res.status(400).json({
+                error: "Missing required parameter: loja_id is required when not checking all stores"
+            });
+        }
+
+        // Build where clause for queries
+        const systemWhereClause = {
+            sistema: true
+        };
+
+        const userWhereClause = {
+            sistema: false
+        };
+
+        // Add loja filter if specified and not checking all stores
+        if (!all_stores && loja_id) {
+            systemWhereClause.loja_id = loja_id;
+            userWhereClause.loja_id = loja_id;
+        }
+        // If all_stores is true, we don't add any loja filter
+
+        // Add date filters if provided
+        if (data_inicio || data_fim) {
+            systemWhereClause.data = {};
+            userWhereClause.data = {};
+
+            if (data_inicio) {
+                const startDate = new Date(`${data_inicio}T00:00:00-03:00`);
+                systemWhereClause.data.gte = startDate;
+                userWhereClause.data.gte = startDate;
+            }
+
+            if (data_fim) {
+                const endDate = new Date(`${data_fim}T23:59:59-03:00`);
+                systemWhereClause.data.lte = endDate;
+                userWhereClause.data.lte = endDate;
+            }
+        }
+
+        // 1. Get all system records for the specified criteria
+        const systemRecords = await prisma.registro_Caixa.findMany({
+            where: systemWhereClause,
+            include: {
+                loja: true,
+                categoriaPagamento: true,
+                tipoPagamento: true,
+                usuario: true
+            }
+        });
+
+        // 2. Get all user records for the same period and loja(s)
+        const userRecords = await prisma.registro_Caixa.findMany({
+            where: userWhereClause,
+            include: {
+                loja: true,
+                categoriaPagamento: true,
+                tipoPagamento: true,
+                usuario: true
+            }
+        });
 
         // Format currency values
         systemRecords.forEach(record => {

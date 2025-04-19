@@ -1,8 +1,7 @@
-import React, { useState, useCallback, useMemo, useEffect } from 'react';
-import { FaPlus, FaFilter, FaTimes, FaMoneyBill, FaCreditCard, FaWallet, FaCalendarAlt, FaChartLine, FaEdit, FaTrash } from 'react-icons/fa';
+import React, { useState, useCallback, useMemo } from 'react';
+import { FaPlus, FaFilter, FaMoneyBill, FaCreditCard, FaWallet, FaCalendarAlt, FaChartLine } from 'react-icons/fa';
 import Loading from '../../components/Loading';
 import RegistroCaixaModal from '../../components/modal/RegistroCaixaModal';
-import DeleteModal from '../../components/modal/DeleteModal';
 import { useRegistroCaixa } from '../../hooks/useRegistroCaixa';
 import { useLojas } from '../../hooks/useLojas';
 import { useTipoPagamento } from '../../hooks/useTipoPagamento';
@@ -12,7 +11,7 @@ import { calculateDateSummaries, formatCurrency, getDateRangeForFilter } from '.
 import { useDebounce } from '../../hooks/useDebounce';
 import { toast } from 'react-toastify';
 
-// Import the new components
+// Import the components
 import DateFilterButtons from '../../components/filters/DateFilterButtons';
 import SummaryCards from '../../components/summary/SummaryCards';
 import FiltersPanel from '../../components/filters/FiltersPanel';
@@ -45,7 +44,6 @@ export default function RegistroCaixaPage() {
     const [searchInputValue, setSearchInputValue] = useState('');
     const [selectedCategoria, setSelectedCategoria] = useState('');
 
-
     // UI state
     const [expandedGroups, setExpandedGroups] = useState({});
     const [expandAll, setExpandAll] = useState(false);
@@ -56,16 +54,6 @@ export default function RegistroCaixaPage() {
     const [modalOpen, setModalOpen] = useState(false);
     const [modalData, setModalData] = useState(null);
 
-    // Delete modal states
-    const [deleteModalOpen, setDeleteModalOpen] = useState(false);
-    const [deleteModalData, setDeleteModalData] = useState(null);
-    const [multiDeleteModalOpen, setMultiDeleteModalOpen] = useState(false);
-    const [multiDeleteData, setMultiDeleteData] = useState([]);
-
-    useEffect(() => {
-        console.log('tiposPagamento in RegistroCaixaPage:', tiposPagamento);
-    }, [tiposPagamento]);
-
     // Handle date filter changes
     const handleDateFilterChange = useCallback((filter) => {
         setDateFilter(filter);
@@ -74,7 +62,7 @@ export default function RegistroCaixaPage() {
         setEndDate(newEndDate);
     }, []);
 
-    // Debounced search - properly implemented
+    // Debounced search
     const debouncedSearch = useDebounce((value) => {
         setSearchQuery(value);
     }, 300);
@@ -84,11 +72,9 @@ export default function RegistroCaixaPage() {
         debouncedSearch(value);
     };
 
-    // First, fix the groupedData useMemo function
+    // Group data by date and loja
     const groupedData = useMemo(() => {
-        if (!registrosCaixa) return []; // Make sure to return an empty array if registrosCaixa is undefined
-
-        //console.log('Total records before filtering:', registrosCaixa.length);
+        if (!registrosCaixa) return [];
 
         // Start with all records
         let filtered = [...registrosCaixa];
@@ -96,14 +82,11 @@ export default function RegistroCaixaPage() {
         // Apply search filter if provided
         if (searchQuery.trim()) {
             filtered = filterRegistrosCaixa(searchQuery);
-            console.log('After search filter:', filtered.length);
         }
 
         // Apply date filter ONLY if both dates are provided
         if (startDate && endDate) {
-            //console.log(`Filtering by date range: ${startDate} to ${endDate}`);
             filtered = filterRegistrosCaixaByDateRange(filtered, startDate, endDate);
-            //console.log('After date filter:', filtered.length);
         }
 
         // Apply loja filter if selected
@@ -111,7 +94,6 @@ export default function RegistroCaixaPage() {
             filtered = filtered.filter(registro =>
                 registro.loja_id === selectedLoja || registro.loja?.id === selectedLoja
             );
-            console.log('After loja filter:', filtered.length);
         }
 
         // Apply tipo filter if selected
@@ -168,9 +150,8 @@ export default function RegistroCaixaPage() {
         });
     }, [registrosCaixa, searchQuery, startDate, endDate, selectedLoja, selectedTipo, selectedCategoria, filterRegistrosCaixa, filterRegistrosCaixaByDateRange]);
 
-    // Then, fix the groupTotals calculation to handle empty or undefined groupedData
+    // Calculate totals for each group
     const groupTotals = useMemo(() => {
-        // Add a safety check to ensure groupedData is defined and not empty
         if (!groupedData || groupedData.length === 0) return [];
 
         return groupedData.map(group => {
@@ -221,11 +202,9 @@ export default function RegistroCaixaPage() {
         setSelectedTipo('');
         setStartDate('');
         setEndDate('');
-        setDateFilter('all'); // Set to 'all' instead of empty string
-
-        // Reset search input if it's a controlled component
-        const searchInput = document.querySelector('input[placeholder="Buscar..."]');
-        if (searchInput) searchInput.value = '';
+        setDateFilter('all');
+        setSearchInputValue('');
+        setSelectedCategoria('');
     }, []);
 
     // HANDLERS FOR MODALS
@@ -321,7 +300,6 @@ export default function RegistroCaixaPage() {
         setModalOpen(true);
     }, [checkPermission]);
 
-
     // Close modal handler
     const handleCloseModal = useCallback((shouldRefresh = false) => {
         setModalOpen(false);
@@ -332,16 +310,92 @@ export default function RegistroCaixaPage() {
         }
     }, [refetchRegistrosCaixa]);
 
-    // Delete handlers
+    // Delete handlers with toast confirmation
+    const confirmDelete = useCallback(async (id) => {
+        try {
+            // Show loading toast
+            const loadingToast = toast.loading("Excluindo registro...");
+
+            await deleteRegistroCaixa(id);
+
+            // Update toast to success
+            toast.update(loadingToast, {
+                render: "Registro de caixa excluído com sucesso",
+                type: "success",
+                isLoading: false,
+                autoClose: 3000
+            });
+
+            refetchRegistrosCaixa();
+        } catch (error) {
+            console.error('Error deleting registro caixa:', error);
+            toast.error('Erro ao excluir registro de caixa');
+        }
+    }, [deleteRegistroCaixa, refetchRegistrosCaixa]);
+
     const handleDeleteClick = useCallback((registro) => {
         if (!checkPermission(['DELETE_CAIXA', 'ADMIN', 'GERENCIAR_CAIXA'])) {
             toast.warning('Você não tem permissão para excluir registros de caixa');
             return;
         }
 
-        setDeleteModalData(registro);
-        setDeleteModalOpen(true);
-    }, [checkPermission]);
+        // Show confirmation toast
+        toast.info(
+            <div>
+                <p>Excluir registro "{registro.descricao || 'selecionado'}"?</p>
+                <div className="mt-2 flex justify-end gap-2">
+                    <button
+                        onClick={() => toast.dismiss()}
+                        className="btn btn-xs btn-ghost"
+                    >
+                        Cancelar
+                    </button>
+                    <button
+                        onClick={() => {
+                            toast.dismiss();
+                            confirmDelete(registro.id);
+                        }}
+                        className="btn btn-xs btn-error"
+                    >
+                        Excluir
+                    </button>
+                </div>
+            </div>,
+            {
+                autoClose: false,
+                closeButton: false,
+                closeOnClick: false,
+                draggable: false
+            }
+        );
+    }, [checkPermission, confirmDelete]);
+
+    const confirmMultiDelete = useCallback(async (registros) => {
+        if (!registros || !registros.length) return;
+
+        try {
+            // Show loading toast
+            const loadingToast = toast.loading(`Excluindo ${registros.length} registros...`);
+
+            // Process deletions sequentially to avoid overwhelming the server
+            for (const registro of registros) {
+                await deleteRegistroCaixa(registro.id);
+            }
+
+            // Update toast to success
+            toast.update(loadingToast, {
+                render: `${registros.length} registros de caixa excluídos com sucesso`,
+                type: "success",
+                isLoading: false,
+                autoClose: 3000
+            });
+
+            refetchRegistrosCaixa();
+        } catch (error) {
+            console.error('Error deleting multiple registros caixa:', error);
+            toast.error('Erro ao excluir registros de caixa');
+        }
+    }, [deleteRegistroCaixa, refetchRegistrosCaixa]);
 
     const handleMultiDeleteClick = useCallback((group) => {
         if (!checkPermission(['DELETE_CAIXA', 'ADMIN', 'GERENCIAR_CAIXA'])) {
@@ -349,65 +403,46 @@ export default function RegistroCaixaPage() {
             return;
         }
 
-        setMultiDeleteData(group.registros);
-        setMultiDeleteModalOpen(true);
-    }, [checkPermission]);
-
-    // Confirm delete handler
-    const confirmDelete = async () => {
-        if (!deleteModalData) return;
-
-        try {
-            await deleteRegistroCaixa(deleteModalData.id);
-            toast.success('Registro de caixa excluído com sucesso');
-            setDeleteModalOpen(false);
-            refetchRegistrosCaixa();
-        } catch (error) {
-            console.error('Error deleting registro caixa:', error);
-            toast.error('Erro ao excluir registro de caixa');
-        }
-    };
-
-    // Confirm multi-delete handler
-    const confirmMultiDelete = async () => {
-        if (!multiDeleteData.length) return;
-
-        try {
-            // Show loading toast
-            const loadingToast = toast.loading(`Excluindo ${multiDeleteData.length} registros...`);
-
-            // Process deletions sequentially to avoid overwhelming the server
-            for (const registro of multiDeleteData) {
-                await deleteRegistroCaixa(registro.id);
+        // Show confirmation toast
+        toast.info(
+            <div>
+                <p>Excluir todos os {group.registros.length} registros deste dia desta loja?</p>
+                <div className="mt-2 flex justify-end gap-2">
+                    <button
+                        onClick={() => toast.dismiss()}
+                        className="btn btn-xs btn-ghost"
+                    >
+                        Cancelar
+                    </button>
+                    <button
+                        onClick={() => {
+                            toast.dismiss();
+                            confirmMultiDelete(group.registros);
+                        }}
+                        className="btn btn-xs btn-error"
+                    >
+                        Excluir
+                    </button>
+                </div>
+            </div>,
+            {
+                autoClose: false,
+                closeButton: false,
+                closeOnClick: false,
+                draggable: false
             }
-
-            // Update toast to success
-            toast.update(loadingToast, {
-                render: `${multiDeleteData.length} registros de caixa excluídos com sucesso`,
-                type: "success",
-                isLoading: false,
-                autoClose: 3000
-            });
-
-            setMultiDeleteModalOpen(false);
-            refetchRegistrosCaixa();
-        } catch (error) {
-            console.error('Error deleting multiple registros caixa:', error);
-            toast.error('Erro ao excluir registros de caixa');
-        }
-    };
+        );
+    }, [checkPermission, confirmMultiDelete]);
 
     // Calculate summary data for cards
     const summaryData = useMemo(() => {
         return calculateDateSummaries(registrosCaixa);
     }, [registrosCaixa]);
 
-
     // Calculate grand total
     const grandTotal = useMemo(() => {
         return groupTotals.reduce((sum, group) => sum + group.total, 0);
     }, [groupTotals]);
-
 
     // Get payment type icon based on name
     const getPaymentIcon = (nome) => {
@@ -478,7 +513,7 @@ export default function RegistroCaixaPage() {
                     endDate={endDate}
                     selectedLoja={selectedLoja}
                     selectedTipo={selectedTipo}
-                    selectedCategoria={selectedCategoria}  // Add this
+                    selectedCategoria={selectedCategoria}
                     lojas={lojas}
                     tiposPagamento={tiposPagamento}
                     categoriasPagamento={categoriasPagamento}
@@ -490,7 +525,7 @@ export default function RegistroCaixaPage() {
                         setSelectedTipo(value);
                         setSelectedCategoria(''); // Reset categoria when tipo changes
                     }}
-                    onCategoriaChange={setSelectedCategoria}  // Add this
+                    onCategoriaChange={setSelectedCategoria}
                     onSearchChange={handleSearchChange}
                     onResetFilters={resetFilters}
                     pageName="caixa"
@@ -739,31 +774,15 @@ export default function RegistroCaixaPage() {
                     initialRegistros={modalData?.batchEdit ? modalData.initialRegistros : []}
                     onSave={() => handleCloseModal(true)}
                     tiposPagamento={tiposPagamento}
-                    categoriasPagamento={categoriasPagamento} // Add this line
+                    categoriasPagamento={categoriasPagamento}
                     lojas={lojas}
                     userId={user?.id}
-                    isSistema={false} // Default to false for new records
+                    isSistema={false}
                     allowEditSistema={checkPermission(['EDIT_SISTEMA_CAIXA', 'ADMIN'])}
                 />
             )}
-
-            {/* Single Delete Modal */}
-            <DeleteModal
-                isOpen={deleteModalOpen}
-                onClose={() => setDeleteModalOpen(false)}
-                onConfirm={confirmDelete}
-                title="Excluir Registro de Caixa"
-                message={`Tem certeza que deseja excluir o registro "${deleteModalData?.descricao || 'selecionado'}"? Esta ação não pode ser desfeita.`}
-            />
-
-            {/* Multiple Delete Modal */}
-            <DeleteModal
-                isOpen={multiDeleteModalOpen}
-                onClose={() => setMultiDeleteModalOpen(false)}
-                onConfirm={confirmMultiDelete}
-                title="Excluir Múltiplos Registros"
-                message={`Tem certeza que deseja excluir todos os ${multiDeleteData.length} registros deste dia desta loja? Esta ação não pode ser desfeita.`}
-            />
         </div>
     );
 }
+
+

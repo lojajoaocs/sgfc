@@ -8,6 +8,7 @@ import { errorToastObject } from '../utils/toastObject';
 const fetchPontosExtras = async () => {
   try {
     const response = await instance.get('ponto-extra/all');
+    console.log('Fetched pontos extras:', response.data);
     return response.data;
   } catch (error) {
     console.error('Error fetching pontos extras:', error);

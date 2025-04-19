@@ -93,9 +93,20 @@ export const deleteLoja = async (req, res, next) => {
 };
 
 export const updateLoja = async (req, res, next) => {
-    const { codigo, nome, endereco, cidade, estado, regiao, ativo, campanha_id} = req.body;
-    const {id} = req.body;
-    
+    const { 
+        codigo, 
+        nome, 
+        endereco, 
+        cidade, 
+        estado, 
+        regiao, 
+        ativo, 
+        campanha_ids, 
+        remove_campanha_ids
+    } = req.body;
+
+    const { id } = req.body;
+
     try {
         let loja = await prisma.loja.findUnique({
             where: {
@@ -106,7 +117,7 @@ export const updateLoja = async (req, res, next) => {
                 lojaCampanhas: true
             }
         });
-        
+       
         if (!loja) {
             return res.status(404).json({ error: "Loja not found" });
         }
@@ -129,22 +140,38 @@ export const updateLoja = async (req, res, next) => {
                 }
             });
 
-            // Handle campanha relationship if campanha_id is provided
-            if (campanha_id) {
-                // Check if this loja-campanha relationship already exists
-                const existingRelation = loja.lojaCampanhas.find(
-                    lc => lc.campanha_id === campanha_id
-                );
+            // Handle adding campaign relationships if campanha_ids is provided
+            if (campanha_ids && Array.isArray(campanha_ids) && campanha_ids.length > 0) {
+                // Process each campaign ID
+                for (const campanha_id of campanha_ids) {
+                    // Check if this loja-campanha relationship already exists
+                    const existingRelation = loja.lojaCampanhas.find(
+                        lc => lc.campanha_id === campanha_id
+                    );
 
-                if (!existingRelation) {
-                    // Create new relationship
-                    await prisma.lojaCampanha.create({
-                        data: {
-                            loja_id: id,
-                            campanha_id: campanha_id
-                        }
-                    });
+                    if (!existingRelation) {
+                        // Create new relationship
+                        await prisma.lojaCampanha.create({
+                            data: {
+                                loja_id: id,
+                                campanha_id: campanha_id
+                            }
+                        });
+                    }
                 }
+            }
+
+            // Handle removing campaign relationships if remove_campanha_ids is provided
+            if (remove_campanha_ids && Array.isArray(remove_campanha_ids) && remove_campanha_ids.length > 0) {
+                // Delete the specified loja-campanha relationships
+                await prisma.lojaCampanha.deleteMany({
+                    where: {
+                        loja_id: id,
+                        campanha_id: {
+                            in: remove_campanha_ids
+                        }
+                    }
+                });
             }
 
             // Fetch the updated loja with all its relationships
@@ -154,15 +181,13 @@ export const updateLoja = async (req, res, next) => {
                 },
                 relationLoadStrategy: "join",
                 include: objectIncludesLoja,
-                
             });
         });
-              
+             
         return res.status(200).json(result);
-      
+     
     } catch (error) {
         next(error);
-        
     }
 }
 
@@ -207,6 +232,7 @@ try {
    
 }
 };
+
 export const getAllUsersLoja = async (req, res, next) => {
     const { lojaId:id } = req.body;
 try {

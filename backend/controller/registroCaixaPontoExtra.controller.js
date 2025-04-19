@@ -569,4 +569,359 @@ export const getSystemRegistroCaixaPontoExtra = async (req, res, next) => {
     }
 };
 
+export const reconcileSystemRegistros = async (req, res, next) => {
+    try {
+        const {
+            ponto_extra_id,
+            loja_id,
+            data_inicio,
+            data_fim,
+            force_comparison = false,
+            all_pontos_extras = false  // Parameter to check all pontos extras
+        } = req.body;
+
+        // Validate required parameters
+        if (!all_pontos_extras && !ponto_extra_id && !loja_id) {
+            return res.status(400).json({
+                error: "Missing required parameter: either ponto_extra_id or loja_id is required when not checking all pontos extras"
+            });
+        }
+
+        // Build where clause for queries
+        const systemWhereClause = {
+            sistema: true
+        };
+
+        const userWhereClause = {
+            sistema: false
+        };
+
+        // If loja_id is provided but no ponto_extra_id, we need to find all pontos extras for this loja
+        if (loja_id && !ponto_extra_id && !all_pontos_extras) {
+            // First, find all pontos extras for this loja
+            const pontosExtras = await prisma.ponto_Extra.findMany({
+                where: { loja_id: loja_id },
+                select: { id: true }
+            });
+
+            if (pontosExtras.length === 0) {
+                return res.status(404).json({
+                    error: "No pontos extras found for the specified loja"
+                });
+            }
+
+            // Get the IDs of all pontos extras for this loja
+            const pontoExtraIds = pontosExtras.map(pe => pe.id);
+
+            // Add the pontos extras to the where clause
+            systemWhereClause.ponto_extra_id = { in: pontoExtraIds };
+            userWhereClause.ponto_extra_id = { in: pontoExtraIds };
+        }
+        // Add ponto_extra filter if specified directly
+        else if (!all_pontos_extras && ponto_extra_id) {
+            systemWhereClause.ponto_extra_id = ponto_extra_id;
+            userWhereClause.ponto_extra_id = ponto_extra_id;
+        }
+        // If all_pontos_extras is true, we don't add any ponto_extra filter
+
+        // Add date filters if provided
+        if (data_inicio || data_fim) {
+            systemWhereClause.data = {};
+            userWhereClause.data = {};
+
+            if (data_inicio) {
+                const startDate = new Date(`${data_inicio}T00:00:00-03:00`);
+                systemWhereClause.data.gte = startDate;
+                userWhereClause.data.gte = startDate;
+            }
+
+            if (data_fim) {
+                const endDate = new Date(`${data_fim}T23:59:59-03:00`);
+                systemWhereClause.data.lte = endDate;
+                userWhereClause.data.lte = endDate;
+            }
+        }
+
+        // Rest of the function remains the same...
+        // 1. Get all system records for the specified criteria
+        const systemRecords = await prisma.registro_Caixa_Ponto_Extra.findMany({
+            where: systemWhereClause,
+            include: {
+                pontoExtra: {
+                    include: {
+                        loja: true
+                    }
+                },
+                categoriaPagamento: true,
+                tipoPagamento: true,
+                usuario: true
+            }
+        });
+
+        // 2. Get all user records for the same period and ponto_extra
+        const userRecords = await prisma.registro_Caixa_Ponto_Extra.findMany({
+            where: userWhereClause,
+            include: {
+                pontoExtra: {
+                    include: {
+                        loja: true
+                    }
+                },
+                categoriaPagamento: true,
+                tipoPagamento: true,
+                usuario: true
+            }
+        });
+
+        // Format currency values
+        systemRecords.forEach(record => {
+            record.valor = centsToMoney(record.valor);
+        });
+
+        userRecords.forEach(record => {
+            record.valor = centsToMoney(record.valor);
+        });
+
+        // 3. Find discrepancies between the two sets
+        const discrepancies = [];
+
+        // Check for user records without matching system records
+        for (const userRecord of userRecords) {
+            // Try to find a matching system record
+            const matchingSystemRecord = systemRecords.find(sysRecord => {
+                // Match by date, tipo_pagamento_id, ponto_extra_id, and similar valor
+                const sameDate = new Date(sysRecord.data).toDateString() === new Date(userRecord.data).toDateString();
+                const sameTipo = sysRecord.tipo_pagamento_id === userRecord.tipo_pagamento_id;
+                const samePontoExtra = sysRecord.ponto_extra_id === userRecord.ponto_extra_id;
+
+                // For valor comparison, parse the values to handle string/number differences
+                const sysValor = typeof sysRecord.valor === 'string'
+                    ? parseFloat(sysRecord.valor.replace(/\./g, '').replace(',', '.'))
+                    : parseFloat(sysRecord.valor);
+
+                const userValor = typeof userRecord.valor === 'string'
+                    ? parseFloat(userRecord.valor.replace(/\./g, '').replace(',', '.'))
+                    : parseFloat(userRecord.valor);
+
+                // Allow for small rounding differences (0.01)
+                const sameValor = Math.abs(sysValor - userValor) < 0.01;
+
+                return sameDate && sameTipo && samePontoExtra && sameValor;
+            });
+
+            if (!matchingSystemRecord) {
+                // User record has no matching system record
+                discrepancies.push({
+                    id: `user_${userRecord.id}`,
+                    type: 'extra_user',
+                    userRecord,
+                    systemRecord: null
+                });
+            } else if (force_comparison) {
+                // If force_comparison is true, check for value differences even if we found a match
+                const sysValor = typeof matchingSystemRecord.valor === 'string'
+                    ? parseFloat(matchingSystemRecord.valor.replace(/\./g, '').replace(',', '.'))
+                    : parseFloat(matchingSystemRecord.valor);
+
+                const userValor = typeof userRecord.valor === 'string'
+                    ? parseFloat(userRecord.valor.replace(/\./g, '').replace(',', '.'))
+                    : parseFloat(userRecord.valor);
+
+                if (Math.abs(sysValor - userValor) >= 0.01) {
+                    discrepancies.push({
+                        id: `diff_${userRecord.id}_${matchingSystemRecord.id}`,
+                        type: 'value_difference',
+                        userRecord,
+                        systemRecord: matchingSystemRecord
+                    });
+                }
+            }
+        }
+
+        // Check for system records without matching user records
+        for (const systemRecord of systemRecords) {
+            // Try to find a matching user record
+            const matchingUserRecord = userRecords.find(userRecord => {
+                // Match by date, tipo_pagamento_id, ponto_extra_id, and similar valor
+                const sameDate = new Date(systemRecord.data).toDateString() === new Date(userRecord.data).toDateString();
+                const sameTipo = systemRecord.tipo_pagamento_id === userRecord.tipo_pagamento_id;
+                const samePontoExtra = systemRecord.ponto_extra_id === userRecord.ponto_extra_id;
+
+                // For valor comparison, parse the values to handle string/number differences
+                const sysValor = typeof systemRecord.valor === 'string'
+                    ? parseFloat(systemRecord.valor.replace(/\./g, '').replace(',', '.'))
+                    : parseFloat(systemRecord.valor);
+
+                const userValor = typeof userRecord.valor === 'string'
+                    ? parseFloat(userRecord.valor.replace(/\./g, '').replace(',', '.'))
+                    : parseFloat(userRecord.valor);
+
+                // Allow for small rounding differences (0.01)
+                const sameValor = Math.abs(sysValor - userValor) < 0.01;
+
+                return sameDate && sameTipo && samePontoExtra && sameValor;
+            });
+
+            if (!matchingUserRecord) {
+                // System record has no matching user record
+                discrepancies.push({
+                    id: `system_${systemRecord.id}`,
+                    type: 'missing_user',
+                    userRecord: null,
+                    systemRecord
+                });
+            }
+        }
+
+        return res.status(200).json({
+            systemRecords: systemRecords.length,
+            userRecords: userRecords.length,
+            discrepancies
+        });
+    } catch (error) {
+        console.error('Error reconciling system registros:', error);
+        next(error);
+    }
+};
+
+export const resolveDiscrepancies = async (req, res, next) => {
+    try {
+        const { resolutions } = req.body;
+
+        if (!resolutions || !Array.isArray(resolutions) || resolutions.length === 0) {
+            return res.status(400).json({
+                error: "Invalid or empty resolutions array"
+            });
+        }
+
+        // Counters for operations performed
+        const result = {
+            created: 0,
+            updated: 0,
+            ignored: 0
+        };
+
+        // Process each resolution
+        for (const resolution of resolutions) {
+            const { id, resolution: action } = resolution;
+
+            // Parse the ID to determine the type of discrepancy
+            const [type, ...idParts] = id.split('_');
+            
+            if (type === 'system' && action === 'create_user') {
+                // Create user record from system record
+                const systemId = idParts.join('_');
+                const systemRecord = await prisma.registro_Caixa_Ponto_Extra.findUnique({
+                    where: { id: systemId },
+                    include: {
+                        pontoExtra: true,
+                        tipoPagamento: true,
+                        categoriaPagamento: true
+                    }
+                });
+
+                if (systemRecord) {
+                    // Create a new user record based on the system record
+                    await prisma.registro_Caixa_Ponto_Extra.create({
+                        data: {
+                            ponto_extra_id: systemRecord.ponto_extra_id,
+                            tipo_pagamento_id: systemRecord.tipo_pagamento_id,
+                            categoria_pagamento_id: systemRecord.categoria_pagamento_id,
+                            data: systemRecord.data,
+                            descricao: systemRecord.descricao,
+                            valor: systemRecord.valor,
+                            user_id: req.userId, // Use the current user's ID
+                            sistema: false // This is a user record
+                        }
+                    });
+
+                    result.created++;
+                }
+            } else if (type === 'user' && action === 'create_system') {
+                // Create system record from user record
+                const userId = idParts.join('_');
+                const userRecord = await prisma.registro_Caixa_Ponto_Extra.findUnique({
+                    where: { id: userId },
+                    include: {
+                        pontoExtra: true,
+                        tipoPagamento: true,
+                        categoriaPagamento: true
+                    }
+                });
+
+                if (userRecord) {
+                    // Create a new system record based on the user record
+                    await prisma.registro_Caixa_Ponto_Extra.create({
+                        data: {
+                            ponto_extra_id: userRecord.ponto_extra_id,
+                            tipo_pagamento_id: userRecord.tipo_pagamento_id,
+                            categoria_pagamento_id: userRecord.categoria_pagamento_id,
+                            data: userRecord.data,
+                            descricao: userRecord.descricao,
+                            valor: userRecord.valor,
+                            user_id: req.userId, // Use the current user's ID
+                            sistema: true // This is a system record
+                        }
+                    });
+
+                    result.created++;
+                }
+            } else if (type === 'diff' && (action === 'update_user' || action === 'update_system')) {
+                // Handle value difference
+                const [userRecordId, systemRecordId] = idParts;
+                
+                if (action === 'update_user') {
+                    // Update user record to match system record
+                    const systemRecord = await prisma.registro_Caixa_Ponto_Extra.findUnique({
+                        where: { id: systemRecordId }
+                    });
+                    
+                    if (systemRecord) {
+                        await prisma.registro_Caixa_Ponto_Extra.update({
+                            where: { id: userRecordId },
+                            data: {
+                                valor: systemRecord.valor,
+                                descricao: systemRecord.descricao,
+                                tipo_pagamento_id: systemRecord.tipo_pagamento_id,
+                                categoria_pagamento_id: systemRecord.categoria_pagamento_id
+                            }
+                        });
+                        
+                        result.updated++;
+                    }
+                } else if (action === 'update_system') {
+                    // Update system record to match user record
+                    const userRecord = await prisma.registro_Caixa_Ponto_Extra.findUnique({
+                        where: { id: userRecordId }
+                    });
+                    
+                    if (userRecord) {
+                        await prisma.registro_Caixa_Ponto_Extra.update({
+                            where: { id: systemRecordId },
+                            data: {
+                                valor: userRecord.valor,
+                                descricao: userRecord.descricao,
+                                tipo_pagamento_id: userRecord.tipo_pagamento_id,
+                                categoria_pagamento_id: userRecord.categoria_pagamento_id
+                            }
+                        });
+                        
+                        result.updated++;
+                    }
+                }
+            } else if (action === 'ignore') {
+                // Just count ignored resolutions
+                result.ignored++;
+            }
+        }
+
+        return res.status(200).json(result);
+    } catch (error) {
+        console.error('Error resolving discrepancies:', error);
+        next(error);
+    }
+};
+
+
+
 

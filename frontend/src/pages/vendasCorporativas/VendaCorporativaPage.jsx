@@ -1,12 +1,12 @@
 import React, { useState, useMemo, useCallback } from 'react';
-import { FaPlus } from 'react-icons/fa';
-import DataTable from '../../components/common/DataTable';
-import Loading from '../../components/Loading';
+import { FaInfoCircle, FaEye, FaEyeSlash, FaStore } from 'react-icons/fa';
+import EnhancedDataTable from '../../components/common/EnhancedDataTable';
 import VendaCorporativaModal from '../../components/modal/VendaCorporativaModal';
+import ConfirmationModal from '../../components/modal/ConfirmationModal';
 import { useVendaCorporativa } from '../../hooks/useVendaCorporativa';
 import { toast } from "react-toastify";
 import { usePermissions } from '../../hooks/usePermissions';
-import { useDebounce } from '../../hooks/useDebounce';
+import { useLojas } from '../../hooks/useLojas';
 
 export default function VendaCorporativaPage() {
     const {
@@ -17,287 +17,294 @@ export default function VendaCorporativaPage() {
         updateVendaCorporativa
     } = useVendaCorporativa();
 
-    const { checkPermission, capacidadesArray } = usePermissions();
+    const { checkPermission } = usePermissions();
+    const { lojas } = useLojas();
 
     // State for UI controls
     const [searchQuery, setSearchQuery] = useState('');
     const [showOnlyActive, setShowOnlyActive] = useState(false);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [selectedVendaCorporativaId, setSelectedVendaCorporativaId] = useState(null);
+    const [selectedLoja, setSelectedLoja] = useState('');
+    const [expandedRowId, setExpandedRowId] = useState(null);
 
-    // Define columns directly in the component
-    const columns = useMemo(() => {
-        return [
-            {
-                header: 'Nome',
-                accessor: 'nome',
-                className: 'min-w-[150px]',
-                render: (row) => row.nome
-            },
-            {
-                header: 'Loja',
-                accessor: 'loja.nome',
-                className: 'min-w-[150px]',
-                render: (row) => row.loja?.nome || 'N/A'
-            }
-        ];
-    }, []);
+    // State for confirmation modal
+    const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
+    const [deleteItem, setDeleteItem] = useState(null);
 
-    // Filter the data with useMemo instead of useEffect to avoid state updates
+    // Check permissions
+    const canCreate = useMemo(() =>
+        checkPermission(['CREATE_VENDA_CORPORATIVA', 'ADMIN', 'GERENCIAR_VENDAS_CORPORATIVAS']),
+        [checkPermission]
+    );
+
+    const canEdit = useMemo(() =>
+        checkPermission(['EDIT_VENDA_CORPORATIVA', 'ADMIN', 'GERENCIAR_VENDAS_CORPORATIVAS']),
+        [checkPermission]
+    );
+
+    const canDelete = useMemo(() =>
+        checkPermission(['DELETE_VENDA_CORPORATIVA', 'ADMIN', 'GERENCIAR_VENDAS_CORPORATIVAS']),
+        [checkPermission]
+    );
+
+    const canToggleActive = useMemo(() =>
+        checkPermission(['UPDATE_STATUS', 'ADMIN', 'GERENCIAR_VENDAS_CORPORATIVAS']),
+        [checkPermission]
+    );
+
+    // Filter the data with useMemo
     const filteredVendasCorporativas = useMemo(() => {
         if (!vendasCorporativas) return [];
 
         return vendasCorporativas.filter(vendaCorporativa => {
             // Filter by active status
-            if (showOnlyActive && !vendaCorporativa.ativo) {
-                return false;
-            }
+            const matchesActive = !showOnlyActive || vendaCorporativa.ativo;
 
             // Filter by search query
-            if (searchQuery) {
-                const nameMatch = vendaCorporativa.nome &&
-                    vendaCorporativa.nome.toLowerCase().includes(searchQuery.toLowerCase());
-                const lojaMatch = vendaCorporativa.loja?.nome &&
-                    vendaCorporativa.loja.nome.toLowerCase().includes(searchQuery.toLowerCase());
+            const matchesSearch = !searchQuery ||
+                vendaCorporativa.nome?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                vendaCorporativa.loja?.nome?.toLowerCase().includes(searchQuery.toLowerCase());
 
-                return nameMatch || lojaMatch;
-            }
+            // Filter by selected loja
+            const matchesLoja = !selectedLoja || vendaCorporativa.loja_id === selectedLoja;
 
-            return true;
+            return matchesActive && matchesSearch && matchesLoja;
         });
-    }, [vendasCorporativas, searchQuery, showOnlyActive]);
+    }, [vendasCorporativas, searchQuery, showOnlyActive, selectedLoja]);
 
     // Handle active status change
-    const handleActiveChange = useCallback(async (id, ativo) => {
-        // Expanded permission check to include more roles
-        if (!checkPermission(['UPDATE_STATUS', 'ADMIN', 'GERENCIAR_VENDAS_CORPORATIVAS'])) {
+    const handleActiveChange = useCallback(async (vendaCorporativa) => {
+        if (!canToggleActive) {
             toast.warning('Você não tem permissão para alterar o status');
             return;
         }
 
         try {
             await updateVendaCorporativa({
-                id,
-                ativo: !ativo
+                id: vendaCorporativa.id,
+                ativo: !vendaCorporativa.ativo
             });
             toast.success('Status atualizado com sucesso');
+            refetchVendasCorporativas();
         } catch (error) {
             console.error('Failed to update status:', error);
             toast.error('Falha ao atualizar status');
         }
-    }, [checkPermission, updateVendaCorporativa]);
+    }, [canToggleActive, updateVendaCorporativa, refetchVendasCorporativas]);
 
     // Handle edit venda corporativa
-    const handleEditVendaCorporativa = useCallback((id) => {
-        // Expanded permission check to include more roles
-        if (!checkPermission(['EDIT_VENDA_CORPORATIVA', 'ADMIN', 'GERENCIAR_VENDAS_CORPORATIVAS'])) {
+    const handleEditClick = useCallback((vendaCorporativa) => {
+        if (!canEdit) {
             toast.warning('Você não tem permissão para editar vendas corporativas');
             return;
         }
 
-        setSelectedVendaCorporativaId(id);
+        setSelectedVendaCorporativaId(vendaCorporativa.id);
         setIsModalOpen(true);
-    }, [checkPermission]);
+    }, [canEdit]);
 
     // Handle new venda corporativa
     const handleNewVendaCorporativa = useCallback(() => {
-        // Expanded permission check to include more roles
-        if (!checkPermission(['CREATE_VENDA_CORPORATIVA', 'ADMIN', 'GERENCIAR_VENDAS_CORPORATIVAS'])) {
+        if (!canCreate) {
             toast.warning('Você não tem permissão para criar vendas corporativas');
             return;
         }
 
         setSelectedVendaCorporativaId(null);
         setIsModalOpen(true);
-    }, [checkPermission]);
+    }, [canCreate]);
 
-    // Handle delete venda corporativa with toast confirmation
-    // Handle delete venda corporativa with toast confirmation
-    const handleDeleteClick = useCallback((id) => {
-        // Expanded permission check to include more roles
-        if (!checkPermission(['DELETE_VENDA_CORPORATIVA', 'ADMIN', 'GERENCIAR_VENDAS_CORPORATIVAS'])) {
+    // Handle delete click to open confirmation modal
+    const handleDeleteClick = useCallback((vendaCorporativa) => {
+        if (!canDelete) {
             toast.warning('Você não tem permissão para excluir vendas corporativas');
             return;
         }
 
-        // Find the venda corporativa by id to get its name
-        const vendaCorporativa = vendasCorporativas.find(vc => vc.id === id);
-        const nome = vendaCorporativa ? vendaCorporativa.nome : 'esta venda corporativa';
+        setDeleteItem(vendaCorporativa);
+        setIsConfirmModalOpen(true);
+    }, [canDelete]);
 
-        toast.info(
-            <div>
-                <p className="mb-2">Tem certeza que deseja excluir a venda corporativa "{nome}"?</p>
-                <div className="flex justify-end gap-2">
-                    <button
-                        className="btn btn-xs btn-ghost"
-                        onClick={() => toast.dismiss()}
-                    >
-                        Cancelar
-                    </button>
-                    <button
-                        className="btn btn-xs btn-error"
-                        onClick={async () => {
-                            toast.dismiss();
-                            try {
-                                await deleteVendaCorporativa(id);
-                                toast.success('Venda corporativa excluída com sucesso');
-                            } catch (error) {
-                                console.error('Failed to delete venda corporativa:', error);
-                                toast.error('Falha ao excluir venda corporativa');
-                            }
-                        }}
-                    >
-                        Excluir
-                    </button>
-                </div>
-            </div>,
-            {
-                position: "top-center",
-                autoClose: false,
-                closeOnClick: false,
-                draggable: false,
-                closeButton: false,
-                toastId: "delete-confirm"
-            }
-        );
-    }, [checkPermission, deleteVendaCorporativa, vendasCorporativas]);
+    // Handle confirmed deletion
+    const handleConfirmDelete = useCallback(async () => {
+        if (!deleteItem) return;
 
+        try {
+            await deleteVendaCorporativa(deleteItem.id);
+            toast.success('Venda corporativa excluída com sucesso');
+            setIsConfirmModalOpen(false);
+            setDeleteItem(null);
+        } catch (error) {
+            console.error('Failed to delete venda corporativa:', error);
+            toast.error('Falha ao excluir venda corporativa');
+        }
+    }, [deleteItem, deleteVendaCorporativa]);
 
-    // Handle row click
-    const handleRowClick = useCallback((row) => {
-        // Expanded permission check to include more roles
+    // Handle row click to expand/collapse details
+    const handleRowClick = useCallback((vendaCorporativa) => {
         if (!checkPermission(['VIEW_VENDA_CORPORATIVA_DETAILS', 'EDIT_VENDA_CORPORATIVA', 'ADMIN', 'GERENCIAR_VENDAS_CORPORATIVAS'])) {
             toast.warning('Você não tem permissão para visualizar detalhes de vendas corporativas');
             return;
         }
 
-        setSelectedVendaCorporativaId(row.id);
-        setIsModalOpen(true);
-    }, [checkPermission]);
+        setExpandedRowId(expandedRowId === vendaCorporativa.id ? null : vendaCorporativa.id);
+    }, [expandedRowId, checkPermission]);
 
     // Handle close modal
     const handleCloseModal = useCallback(() => {
         setIsModalOpen(false);
         setSelectedVendaCorporativaId(null);
-    }, []);
-
-    // Handle save venda corporativa
-    const handleSaveVendaCorporativa = useCallback(() => {
         refetchVendasCorporativas();
-        setIsModalOpen(false);
     }, [refetchVendasCorporativas]);
 
-    // Define permission options with specific capabilities for each action
-    // Updated to include more roles and make it less restrictive
-    const permissionOptions = {
-        userCapabilities: capacidadesArray || [],
-        requiredCapabilities: ['ADMIN', 'GERENCIAR_VENDAS_CORPORATIVAS'],
-        actionCapabilities: {
-            edit: ['EDIT_VENDA_CORPORATIVA', 'ADMIN', 'GERENCIAR_VENDAS_CORPORATIVAS'],
-            delete: ['DELETE_VENDA_CORPORATIVA', 'ADMIN', 'GERENCIAR_VENDAS_CORPORATIVAS'],
-            status: ['UPDATE_STATUS', 'ADMIN', 'GERENCIAR_VENDAS_CORPORATIVAS']
+    // Define columns for the data table
+    const columns = useMemo(() => [
+        {
+            header: 'Nome',
+            accessor: 'nome',
+            className: 'w-1/3',
+            render: (vendaCorporativa) => (
+                <div className="font-medium text-primary">
+                    {vendaCorporativa.nome}
+                    {!vendaCorporativa.ativo && (
+                        <span className="ml-2 badge badge-sm badge-ghost">Inativo</span>
+                    )}
+                </div>
+            )
+        },
+        {
+            header: 'Loja',
+            accessor: 'loja.nome',
+            className: 'w-1/3',
+            render: (vendaCorporativa) => (
+                <div className="flex items-center">
+                    <FaStore className="text-secondary mr-1" size={12} />
+                    <span>{vendaCorporativa.loja?.nome || 'N/A'}</span>
+                </div>
+            )
+        },
+        {
+            header: 'Ações',
+            className: 'w-1/3 text-right',
+            render: (vendaCorporativa) => (
+                <div className="flex justify-end gap-1">
+                    {canToggleActive && (
+                        <button
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                handleActiveChange(vendaCorporativa);
+                            }}
+                            className={`btn btn-xs ${vendaCorporativa.ativo ? 'btn-warning' : 'btn-success'}`}
+                            title={vendaCorporativa.ativo ? 'Desativar' : 'Ativar'}
+                        >
+                            {vendaCorporativa.ativo ? <FaEyeSlash size={12} /> : <FaEye size={12} />}
+                        </button>
+                    )}
+                    {canEdit && (
+                        <button
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                handleEditClick(vendaCorporativa);
+                            }}
+                            className="btn btn-xs btn-primary"
+                            title="Editar"
+                        >
+                            Editar
+                        </button>
+                    )}
+                    {canDelete && (
+                        <button
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                handleDeleteClick(vendaCorporativa);
+                            }}
+                            className="btn btn-xs btn-error"
+                            title="Excluir"
+                        >
+                            Excluir
+                        </button>
+                    )}
+                </div>
+            )
         }
-    };
+    ], [canEdit, canDelete, canToggleActive, handleEditClick, handleDeleteClick, handleActiveChange]);
 
-    // Debounced search
-    const debouncedSearch = useDebounce((query) => {
-        setSearchQuery(query);
-    }, 300);
-
-    const handleSearchChange = (e) => {
-        debouncedSearch(e.target.value);
-    };
-
-    // Check if user has permission to create new venda corporativa
-    // Expanded permission check to include more roles
-    const canCreateVendaCorporativa = checkPermission(['CREATE_VENDA_CORPORATIVA', 'ADMIN', 'GERENCIAR_VENDAS_CORPORATIVAS']);
-
-    return (
-        <div className="flex flex-col items-center justify-center mt-4 my-4">
-            <h2 className="text-2xl font-bold my-4">Vendas Corporativas</h2>
-
-            <button
-                onClick={handleNewVendaCorporativa}
-                className="btn btn-primary mb-4 md:mb-0 bg-base-200 border-white hover:bg-white hover:border-base-200 hover:text-base-200"
-                disabled={!canCreateVendaCorporativa}
-            >
-                <FaPlus className="mr-2" />
-                Nova Venda Corporativa
-            </button>
-
-            {/* Custom Filter Section - Styled like FuncaoPage */}
-            <div className="w-full max-w-6xl px-4 mb-4">
-                <div className="flex flex-wrap gap-4 items-center justify-center bg-base-200 p-4 rounded-lg">
-                    {/* Search Input */}
-                    <div className="form-control">
-                        <input
-                            type="text"
-                            placeholder="Pesquisar..."
-                            className="input input-bordered min-w-[200px] w-auto"
-                            onChange={handleSearchChange}
-                        />
+    // Define expandable row configuration
+    const expandableConfig = useMemo(() => ({
+        isRowExpanded: (row) => row.id === expandedRowId,
+        onRowClick: handleRowClick,
+        renderExpandedContent: (vendaCorporativa) => (
+            <div className="bg-base-200/30 p-4 rounded-md">
+                <h4 className="font-medium text-base-content mb-2 flex items-center">
+                    <FaInfoCircle className="mr-2 text-primary" /> Detalhes da Venda Corporativa
+                </h4>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <p className="text-sm"><span className="font-medium">ID:</span> {vendaCorporativa.id}</p>
+                        <p className="text-sm"><span className="font-medium">Nome:</span> {vendaCorporativa.nome}</p>
+                        <p className="text-sm"><span className="font-medium">Loja:</span> {vendaCorporativa.loja?.nome || 'N/A'}</p>
+                        <p className="text-sm"><span className="font-medium">Status:</span> {vendaCorporativa.ativo ? 'Ativo' : 'Inativo'}</p>
                     </div>
-
-                    {/* Status Checkbox */}
-                    <div className="form-control">
-                        <label className="label cursor-pointer gap-2">
-                            <span className="label-text">Mostrar apenas ativas</span>
-                            <input
-                                type="checkbox"
-                                className="checkbox checkbox-success"
-                                checked={showOnlyActive}
-                                onChange={() => setShowOnlyActive(!showOnlyActive)}
-                            />
-                        </label>
+                    <div>
+                        <p className="text-sm"><span className="font-medium">Data de Criação:</span> {vendaCorporativa.createdAt ? new Date(vendaCorporativa.createdAt).toLocaleDateString('pt-BR') : 'N/A'}</p>
+                        <p className="text-sm"><span className="font-medium">Última Atualização:</span> {vendaCorporativa.updatedAt ? new Date(vendaCorporativa.updatedAt).toLocaleDateString('pt-BR') : 'N/A'}</p>
                     </div>
                 </div>
             </div>
+        )
+    }), [expandedRowId, handleRowClick]);
 
-            {isLoading ? (
-                <Loading />
-            ) : (
-                <div className="flex justify-center">
-                    <div className="overflow-x-auto">
-                        <DataTable
-                            data={filteredVendasCorporativas}
-                            columns={columns}
-                            searchable={false}
-                            onRowClick={handleRowClick}
-                            emptyMessage="Nenhuma venda corporativa encontrada"
-                            className="table-auto"
-                            // Use the enhanced permission options like in FuncaoPage
-                            includeStatusColumn={true}
-                            statusColumnOptions={{
-                                handleActiveChange: handleActiveChange,
-                                permissionOptions: permissionOptions
-                            }}
-                            includeActionsColumn={true}
-                            actionsColumnOptions={{
-                                handlers: {
-                                    onEdit: handleEditVendaCorporativa,
-                                    onDelete: handleDeleteClick
-                                },
-                                permissionOptions: permissionOptions,
-                                options: {
-                                    showEdit: true,
-                                    showDelete: true,
-                                    nameField: 'nome'
-                                }
-                            }}
-                        />
-                    </div>
+    return (
+        <>
+            <div className="flex justify-center">
+                <div className="overflow-x-auto">
+
+                    <EnhancedDataTable
+                        data={filteredVendasCorporativas}
+                        columns={columns}
+                        isLoading={isLoading}
+                        title="Vendas Corporativas"
+                        subtitle="Gerencie as vendas corporativas do sistema"
+                        emptyMessage="Nenhuma venda corporativa encontrada. Crie uma nova venda corporativa para começar."
+                        onSearch={setSearchQuery}
+                        showActiveFilter={true}
+                        activeFilterValue={showOnlyActive}
+                        onActiveFilterChange={setShowOnlyActive}
+                        lojaFilterOptions={lojas}
+                        lojaFilterValue={selectedLoja}
+                        onLojaFilterChange={setSelectedLoja}
+                        canCreate={canCreate}
+                        onCreateClick={handleNewVendaCorporativa}
+                        createButtonLabel="Nova Venda Corporativa"
+                        expandableConfig={expandableConfig}
+                        searchPlaceholder="Buscar vendas corporativas..."
+                    />
                 </div>
-            )}
+            </div>
 
+            {/* Modal for creating/editing vendas corporativas */}
             {isModalOpen && (
                 <VendaCorporativaModal
                     isOpen={isModalOpen}
                     onClose={handleCloseModal}
                     vendaCorporativaId={selectedVendaCorporativaId}
-                    onSave={handleSaveVendaCorporativa}
+                    onSave={handleCloseModal}
                 />
             )}
-        </div>
+
+            {/* Confirmation modal for deletion */}
+            {isConfirmModalOpen && (
+                <ConfirmationModal
+                    isOpen={isConfirmModalOpen}
+                    onClose={() => setIsConfirmModalOpen(false)}
+                    onConfirm={handleConfirmDelete}
+                    title="Confirmar Exclusão"
+                    message={`Tem certeza que deseja excluir a venda corporativa "${deleteItem?.nome}"? Esta ação não pode ser desfeita.`}
+                    confirmButtonText="Excluir"
+                    confirmButtonClass="btn-error"
+                />
+            )}
+        </>
     );
 }
-

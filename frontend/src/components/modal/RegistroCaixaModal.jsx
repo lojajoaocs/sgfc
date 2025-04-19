@@ -1,9 +1,30 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { toast } from 'react-toastify';
-import { FaTimes, FaSave, FaPlus, FaTrash, FaCalculator, FaEdit, FaMoneyBill, FaCreditCard, FaWallet, FaCheck, FaRobot } from 'react-icons/fa';
+import {
+    FaTimes,
+    FaSave,
+    FaPlus,
+    FaTrash,
+    FaCalculator,
+    FaEdit,
+    FaMoneyBill,
+    FaCreditCard,
+    FaWallet, FaCheck,
+    FaRobot,
+    FaExclamationTriangle,
+    FaStore,
+    FaChevronDown,
+    FaChevronUp
+} from 'react-icons/fa';
 import ConfirmationModal from './ConfirmationModal';
 import Loading from '../Loading';
-import { formatCurrencyInput, formatDateForBackend, formatDateForDisplay, formatDateForDateInput, formatCurrency } from '../../utils/formattDateCurrency';
+import {
+    formatCurrencyInput,
+    formatDateForBackend,
+    formatDateForDisplay,
+    formatDateForDateInput,
+    formatCurrency
+} from '../../utils/formattDateCurrency';
 import { errorToastObject } from '../../utils/toastObject';
 import { useRegistroCaixa } from '../../hooks/useRegistroCaixa';
 import { haveCaixaRecordsChanged } from '../../utils/recordComparison';
@@ -35,6 +56,7 @@ export default function RegistroCaixaModal({
     const [originalData, setOriginalData] = useState(null);
     const [multipleEntries, setMultipleEntries] = useState(initialMultipleEntries);
     const [registros, setRegistros] = useState([]);
+    const [isBreakdownExpanded, setIsBreakdownExpanded] = useState(false);
 
     // Base form data
     const [baseFormData, setBaseFormData] = useState({
@@ -54,13 +76,67 @@ export default function RegistroCaixaModal({
     });
 
     // Calculate total from all registros in batch mode
-    const totalBatch = useMemo(() => {
-        if (!multipleEntries || registros.length === 0) return 0;
+    const {
+        totalManual,
+        totalSistema,
+        countSistema,
+        countManual,
+        storeBreakdown // New object to hold store-specific totals
+    } = useMemo(() => {
+        if (!multipleEntries || registros.length === 0) {
+            return {
+                totalManual: 0,
+                totalSistema: 0,
+                countSistema: 0,
+                countManual: 0,
+                storeBreakdown: {}
+            };
+        }
 
-        return registros.reduce((sum, registro) => {
-            return sum + (parseFloat(registro.valor) || 0);
-        }, 0);
-    }, [multipleEntries, registros]);
+        let manualSum = 0;
+        let sistemaSum = 0;
+        let sistemaCount = 0;
+        let manualCount = 0;
+        let storeBreakdown = {};
+
+        registros.forEach(registro => {
+            const valor = parseFloat(registro.valor) || 0;
+            const lojaId = registro.loja_id;
+            const lojaNome = lojas?.find(l => l.id === lojaId)?.nome || 'Loja Desconhecida';
+
+            // Initialize store in breakdown if not exists
+            if (!storeBreakdown[lojaId]) {
+                storeBreakdown[lojaId] = {
+                    id: lojaId,
+                    nome: lojaNome,
+                    totalManual: 0,
+                    totalSistema: 0,
+                    countManual: 0,
+                    countSistema: 0
+                };
+            }
+
+            if (registro.sistema) {
+                sistemaSum += valor;
+                sistemaCount++;
+                storeBreakdown[lojaId].totalSistema += valor;
+                storeBreakdown[lojaId].countSistema++;
+            } else {
+                manualSum += valor;
+                manualCount++;
+                storeBreakdown[lojaId].totalManual += valor;
+                storeBreakdown[lojaId].countManual++;
+            }
+        });
+
+        return {
+            totalManual: manualSum,
+            totalSistema: sistemaSum,
+            countSistema: sistemaCount,
+            countManual: manualCount,
+            storeBreakdown
+        };
+    }, [multipleEntries, registros, lojas]);
 
     // Get payment type icon based on name
     const getPaymentIcon = (nome) => {
@@ -802,15 +878,15 @@ export default function RegistroCaixaModal({
                     <>
                         {/* System record warning */}
                         {(baseFormData.sistema || isSistema) && !allowEditSistema && (
-                        <div className="alert alert-warning mb-3 py-2">
-                            <div className="flex items-center gap-2">
-                                <FaRobot size={16} />
-                                <span className="text-xs">
-                                    Este é um registro gerado pelo sistema. Você está no modo de visualização.
-                                </span>
+                            <div className="alert alert-warning mb-3 py-2">
+                                <div className="flex items-center gap-2">
+                                    <FaRobot size={16} />
+                                    <span className="text-xs">
+                                        Este é um registro gerado pelo sistema. Você está no modo de visualização.
+                                    </span>
+                                </div>
                             </div>
-                        </div>
-)}
+                        )}
 
                         {/* Multiple entries toggle - only for new registros */}
                         {!registroCaixa && !initialRegistros.length && (
@@ -905,23 +981,81 @@ export default function RegistroCaixaModal({
                                         </tbody>
                                     </table>
                                 </div>
-
-                                {/* Total Card */}
+                                {/* Enhanced Total Card with Store Breakdown */}
                                 <div className="card bg-base-200 shadow-sm mt-2 p-2">
                                     <div className="flex justify-between items-center">
                                         <div className="flex items-center gap-1">
                                             <FaCalculator size={12} className="text-primary" />
                                             <span className="text-xs font-medium">Resumo</span>
                                         </div>
-                                        <div className="flex flex-col items-end">
-                                            <div className="flex items-center gap-1">
-                                                <span className="text-xs">Registros:</span>
-                                                <span className="text-xs font-bold">{registros.length}</span>
+                                        <div className="flex flex-col items-end w-full">
+                                            <div className="flex justify-between w-full items-center">
+                                                <button
+                                                    onClick={() => setIsBreakdownExpanded(!isBreakdownExpanded)}
+                                                    className="btn btn-xs btn-ghost"
+                                                    title={isBreakdownExpanded ? "Ocultar detalhes" : "Mostrar detalhes por loja"}
+                                                >
+                                                    {isBreakdownExpanded ?
+                                                        <FaChevronUp size={10} /> :
+                                                        <FaChevronDown size={10} />
+                                                    }
+                                                </button>
+                                                <div className="flex items-center gap-1">
+                                                    <span className="text-xs">Registros:</span>
+                                                    <span className="text-xs font-bold">{registros.length}</span>
+                                                </div>
                                             </div>
-                                            <div className="flex items-center gap-1">
-                                                <span className="text-xs">Total:</span>
-                                                <span className="text-sm font-bold text-primary">{formatCurrency(totalBatch)}</span>
-                                            </div>
+
+                                            {/* Show Manual total when manual entries exist */}
+                                            {countManual > 0 && (
+                                                <div className="flex items-center gap-1">
+                                                    <span className="text-xs">Total:</span>
+                                                    <span className="text-sm font-bold text-primary">{formatCurrency(totalManual)}</span>
+                                                </div>
+                                            )}
+
+                                            {/* Show Sistema total when system entries exist */}
+                                            {countSistema > 0 && (
+                                                <div className="flex items-center gap-1">
+                                                    <span className="text-xs">Total Sistema:</span>
+                                                    <span className="text-sm font-bold text-info">{formatCurrency(totalSistema)}</span>
+                                                </div>
+                                            )}
+                                            {/*Total Card*/}
+                                            {/* Expandable Store Breakdown */}
+                                            {isBreakdownExpanded && Object.keys(storeBreakdown).length > 0 && (
+                                                <div className="mt-2 w-full border-t border-base-300 pt-2">
+                                                    <h5 className="text-xs font-medium mb-1">Detalhes por Loja</h5>
+                                                    <div className="overflow-x-auto">
+                                                        <table className="table table-xs w-full">
+                                                            <thead>
+                                                                <tr>
+                                                                    <th className="text-xs">Loja</th>
+                                                                    <th className="text-xs text-right">Registros</th>
+                                                                    <th className="text-xs text-right">Total</th>
+                                                                    <th className="text-xs text-right">Total Sistema</th>
+                                                                </tr>
+                                                            </thead>
+                                                            <tbody>
+                                                                {Object.values(storeBreakdown).map((store) => (
+                                                                    <tr key={store.id} className="text-xs">
+                                                                        <td>{store.nome}</td>
+                                                                        <td className="text-right">
+                                                                            {store.countManual + store.countSistema}
+                                                                        </td>
+                                                                        <td className="text-right font-medium">
+                                                                            {store.countManual > 0 ? formatCurrency(store.totalManual) : '-'}
+                                                                        </td>
+                                                                        <td className="text-right font-medium text-info">
+                                                                            {store.countSistema > 0 ? formatCurrency(store.totalSistema) : '-'}
+                                                                        </td>
+                                                                    </tr>
+                                                                ))}
+                                                            </tbody>
+                                                        </table>
+                                                    </div>
+                                                </div>
+                                            )}
                                         </div>
                                     </div>
                                 </div>

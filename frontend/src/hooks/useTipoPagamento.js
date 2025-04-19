@@ -4,7 +4,7 @@ import { instance } from '../services/axios';
 const fetchTiposPagamento = async () => {
   try {
     const response = await instance.get('tipo-pagamento/all');
-    //console.log(response.data);
+    console.log('fetch All Tipos Pagamentos',response.data);
     return response.data;
   } catch (error) {
     console.error('Error fetching tipos pagamento:', error);

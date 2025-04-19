@@ -82,15 +82,16 @@ export default function RegistroCaixaSistemaPage() {
 
     // Validate filters helper function
     const validateFilters = useCallback((showToast = true) => {
-        // When loading all stores, we don't need a specific store selected
-        const isLoadingAllStores = !selectedLoja;
+        // When reconciling all stores, we don't need a specific store selected
+        const isAllStoresOperation = !selectedLoja;
 
-        // If we're loading a specific store, make sure one is selected
-        if (!isLoadingAllStores && !selectedLoja) {
+        // If we're not doing an all-stores operation, make sure a store is selected
+        if (!isAllStoresOperation && !selectedLoja) {
             if (showToast) toast.warning('Selecione uma loja para carregar os registros do sistema');
             return false;
         }
 
+        // Always require date range for reconciliation
         if (dateFilter !== 'todos' && dateFilter !== 'all' && (!startDate || !endDate)) {
             if (showToast) toast.warning('Selecione um período para carregar os registros');
             return false;
@@ -316,21 +317,49 @@ export default function RegistroCaixaSistemaPage() {
         if (!validateFilters()) return;
 
         try {
-            const result = await reconcileRecords({
-                loja_id: selectedLoja,
-                data_inicio: startDate || undefined, // Send undefined if no date
+            // Create params object for reconciliation
+            const params = {
+                data_inicio: startDate || undefined,
                 data_fim: endDate || undefined,
-            });
+            };
+
+            // If a specific store is selected, add it to params
+            if (selectedLoja) {
+                params.loja_id = selectedLoja;
+            } else {
+                // If no store is selected, set flag to check all stores
+                params.all_stores = true;
+            }
+
+            const loadingToastId = toast.loading("Reconciliando registros...");
+
+            const result = await reconcileRecords(params);
+
+            toast.dismiss(loadingToastId);
 
             if (result.discrepancies.length === 0) {
                 toast.success('Não foram encontradas discrepâncias entre os registros do sistema e do usuário');
             } else {
                 setLocalDiscrepancies(result.discrepancies);
                 setReconciliationModalOpen(true);
+
+                // Show summary of discrepancies by store
+                const storeDiscrepancies = {};
+                result.discrepancies.forEach(discrepancy => {
+                    const record = discrepancy.systemRecord || discrepancy.userRecord;
+                    const storeName = record?.loja?.nome || 'Loja Desconhecida';
+                    storeDiscrepancies[storeName] = (storeDiscrepancies[storeName] || 0) + 1;
+                });
+
+                const storeInfo = Object.entries(storeDiscrepancies)
+                    .map(([store, count]) => `${store}: ${count}`)
+                    .join(', ');
+
+                toast.info(`Encontradas ${result.discrepancies.length} discrepâncias (${storeInfo})`);
             }
         } catch (error) {
             console.error('Error during reconciliation:', error);
-            toast.error('Falha ao reconciliar registros');
+            toast.error('Falha ao reconciliar registros: ' + (error.response?.data?.message || error.message));
         }
     }, [selectedLoja, startDate, endDate, reconcileRecords, validateFilters]);
 
@@ -737,14 +766,35 @@ export default function RegistroCaixaSistemaPage() {
                     </button>
 
                     {canManageSystem && (
-                        <button
-                            onClick={handleReconcile}
-                            className="btn btn-sm btn-info btn-outline"
-                            disabled={!validateFilters(false) || isReconciling}
-                        >
-                            <FaExchangeAlt className="mr-1" />
-                            Reconciliar
-                        </button>
+                        <>
+                            <button
+                                onClick={handleReconcile}
+                                className="btn btn-sm btn-info btn-outline"
+                                disabled={!validateFilters(false) || isReconciling}
+                            >
+                                <FaExchangeAlt className="mr-1" />
+                                {selectedLoja ? 'Reconciliar Loja' : 'Reconciliar Todas as Lojas'}
+                            </button>
+                            <div className="tooltip" data-tip="Reconciliar registros de todas as lojas ou apenas da loja selecionada">
+                                <div className="form-control">
+                                    <label className="label cursor-pointer py-0">
+                                        <span className="label-text text-xs mr-2">Todas as Lojas</span>
+                                        <input
+                                            type="checkbox"
+                                            className="toggle toggle-xs toggle-info"
+                                            checked={!selectedLoja}
+                                            onChange={() => {
+                                                if (selectedLoja) {
+                                                    setSelectedLoja('');  // Clear selection to reconcile all stores
+                                                } else if (lojas.length > 0) {
+                                                    setSelectedLoja(lojas[0].id);  // Select first store
+                                                }
+                                            }}
+                                        />
+                                    </label>
+                                </div>
+                            </div>
+                        </>
                     )}
                     <button
                         onClick={() => setShowFilters(!showFilters)}
@@ -808,7 +858,7 @@ export default function RegistroCaixaSistemaPage() {
                         <h3 className="text-sm font-medium">Registros do Sistema</h3>
                     </div>
                     <div className="bg-base-100 p-2 rounded-lg">
-                       
+
                         {validateFilters(false) ? (
                             <div className="flex flex-wrap gap-2 items-center text-xs">
                                 <span className="font-medium">Filtro atual:</span>

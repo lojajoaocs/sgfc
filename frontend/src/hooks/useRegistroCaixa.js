@@ -167,21 +167,41 @@ export const useRegistroCaixa = () => {
   }, []);
 
   // Function to reconcile system and user records
-  const reconcileRecords = useCallback(async (params) => {
+  const reconcileRecords = async (params) => {
     setIsReconciling(true);
     try {
-      const data = await reconcileRegistrosCaixa(params);
-      setDiscrepancies(data.discrepancies);
-      return data;
+      // Ensure we have the required parameters
+      const reconcileParams = {
+        data_inicio: params.data_inicio,
+        data_fim: params.data_fim,
+        force_comparison: params.force_comparison || false,
+      };
+
+      // Add loja_id if specified
+      if (params.loja_id) {
+        reconcileParams.loja_id = params.loja_id;
+      }
+
+      // Add all_stores flag if specified
+      if (params.all_stores) {
+        reconcileParams.all_stores = true;
+      }
+
+      const response = await instance.post('registro-caixa/reconcile', reconcileParams);
+
+      // Store the discrepancies in the state
+      if (response.data && response.data.discrepancies) {
+        setDiscrepancies(response.data.discrepancies);
+      }
+
+      return response.data;
     } catch (error) {
-      console.error('Error during reconciliation:', error);
-      toast.error('Falha ao reconciliar registros', errorToastObject);
-      setError(`Erro na reconciliação: ${error.response?.data?.error || error.message}`);
+      console.error('Error reconciling records:', error);
       throw error;
     } finally {
       setIsReconciling(false);
     }
-  }, []);
+  };
 
   // Function to resolve discrepancies
   const resolveRecordDiscrepancies = useCallback(async (resolutions) => {

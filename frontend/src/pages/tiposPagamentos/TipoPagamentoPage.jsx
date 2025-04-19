@@ -1,280 +1,371 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import { toast } from 'react-toastify';
-import { FaPlus } from 'react-icons/fa';
-import DataTable from '../../components/common/DataTable';
+import { FaInfoCircle, FaTag, FaSearch } from 'react-icons/fa';
+import EnhancedDataTable from '../../components/common/EnhancedDataTable';
 import TipoPagamentoModal from '../../components/modal/TipoPagamentoModal';
-import ConfirmationModal from '../../components/modal/ConfirmationModal';
 import { useTipoPagamento } from '../../hooks/useTipoPagamento';
-import { useDebounce } from '../../hooks/useDebounce';
+import { useCategoriaPagamento } from '../../hooks/useCategoriaPagamento';
 import { usePermissions } from '../../hooks/usePermissions';
+import { confirmToastObject } from '../../utils/toastObject';
 
 export default function TipoPagamentoPage() {
-    // Use the hook directly
+    // Use the hooks
     const {
         tiposPagamento,
-        isLoadingTipos,
+        isLoading,
+        error,
+        showActive,
+        setSearchQuery,
+        setShowActive,
         updateTipoPagamentoStatus,
         deleteTipoPagamento,
-        refetchTipos,
-        isUpdatingStatus,
+        refetchTiposPagamento,
+        isUpdating,
         isDeleting
     } = useTipoPagamento();
 
-    const { isAdmin, capacidadesArray } = usePermissions();
+    const { categoriasPagamento, isLoading: isLoadingCategorias } = useCategoriaPagamento();
 
-    const [searchTerm, setSearchTerm] = useState('');
+    // Use the usePermissions hook
+    const { checkPermission } = usePermissions();
+
+    // State for UI controls
     const [isModalOpen, setIsModalOpen] = useState(false);
-    const [currentTipoPagamento, setCurrentTipoPagamento] = useState(null);
+    const [selectedTipoPagamentoId, setSelectedTipoPagamentoId] = useState(null);
+    const [expandedRowId, setExpandedRowId] = useState(null);
+    const [selectedCategoriaPagamento, setSelectedCategoriaPagamento] = useState('');
 
-    // Add filter state
-    const [showOnlyActive, setShowOnlyActive] = useState(false);
+    // Check permissions
+    const canCreate = useMemo(() =>
+        checkPermission(['ADMIN', 'GERENCIAR_PAGAMENTOS']),
+        [checkPermission]
+    );
 
-    // State for confirmation modal
-    const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
-    const [deleteItem, setDeleteItem] = useState(null);
+    const canEdit = useMemo(() =>
+        checkPermission(['ADMIN', 'GERENCIAR_PAGAMENTOS']),
+        [checkPermission]
+    );
 
-    // Enhanced checkPermission function that accepts specific capabilities
-    const checkSpecificPermission = useCallback((requiredCapabilities = ['GERENCIAR_FINANCEIRO']) => {
-        if (isAdmin) return true; // Admin always has all permissions
+    const canDelete = useMemo(() =>
+        checkPermission(['ADMIN', 'GERENCIAR_PAGAMENTOS']),
+        [checkPermission]
+    );
 
-        // Check if user has any of the required capabilities
-        return requiredCapabilities.some(cap => capacidadesArray?.includes(cap));
-    }, [isAdmin, capacidadesArray]);
+    const canToggleActive = useMemo(() =>
+        checkPermission(['ADMIN', 'GERENCIAR_PAGAMENTOS']),
+        [checkPermission]
+    );
 
-    // Filtered data using useMemo
+    // Show error toast if fetch fails
+    if (error) {
+        toast.error('Falha ao carregar tipos de pagamento');
+    }
+
+    // Get the selected tipo pagamento object
+    const selectedTipoPagamento = useMemo(() => {
+        if (!selectedTipoPagamentoId) return null;
+        return tiposPagamento?.find(tipo => tipo.id === selectedTipoPagamentoId) || null;
+    }, [selectedTipoPagamentoId, tiposPagamento]);
+
+    // Filter tipos pagamento by categoria
     const filteredTiposPagamento = useMemo(() => {
-        if (!tiposPagamento || !Array.isArray(tiposPagamento)) return [];
+        if (!tiposPagamento) return [];
 
-        let result = [...tiposPagamento];
+        return tiposPagamento.filter(tipoPagamento => {
+            // Filter by active status
+            const matchesActive = !showActive || tipoPagamento.ativo;
 
-        // Filter by active status if checkbox is checked
-        if (showOnlyActive) {
-            result = result.filter(tipo => tipo.ativo);
-        }
+            // Filter by selected categoria pagamento
+            const matchesCategoria = !selectedCategoriaPagamento ||
+                tipoPagamento.categoriasPagamentos?.some(cat => cat.id === selectedCategoriaPagamento);
 
-        // Filter by search term
-        if (searchTerm) {
-            result = result.filter(tipo =>
-                tipo.descricao?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                tipo.tipo?.toLowerCase().includes(searchTerm.toLowerCase())
-            );
-        }
+            return matchesActive && matchesCategoria;
+        });
+    }, [tiposPagamento, showActive, selectedCategoriaPagamento]);
 
-        return result;
-    }, [tiposPagamento, searchTerm, showOnlyActive]);
-
-    const debouncedSearch = useDebounce((term) => {
-        setSearchTerm(term);
-    }, 300);
-
-    const handleSearchChange = useCallback((e) => {
-        const term = e.target.value;
-        debouncedSearch(term);
-    }, [debouncedSearch]);
-
-    // Handler for row click (double-click to edit)
-    const handleRowClick = useCallback((row) => {
-        // Check if user has permission to edit
-        if (!checkSpecificPermission(['ADMIN', 'GERENCIAR_FINANCEIRO'])) {
-            toast.warning('Você não tem permissão para editar tipos de pagamento');
+    const handleActiveChange = useCallback(async (tipoPagamento) => {
+        if (!canToggleActive) {
+            toast.warning('Você não tem permissão para alterar o status');
             return;
         }
 
-        // Set the current tipo and open the modal
-        setCurrentTipoPagamento(row);
-        setIsModalOpen(true);
-    }, [checkSpecificPermission]);
-
-    const handleOpenModal = useCallback((id = null) => {
-        if (id) {
-            const tipoPagamento = tiposPagamento?.find(tipo => tipo.id === id);
-            setCurrentTipoPagamento(tipoPagamento);
-        } else {
-            setCurrentTipoPagamento(null);
-        }
-        setIsModalOpen(true);
-    }, [tiposPagamento]);
-
-    const handleCloseModal = useCallback((shouldRefresh = false) => {
-        setIsModalOpen(false);
-        setCurrentTipoPagamento(null);
-        if (shouldRefresh) {
-            refetchTipos();
-        }
-    }, [refetchTipos]);
-
-    const handleStatusChange = useCallback(async (id, currentStatus) => {
         try {
-          await updateTipoPagamentoStatus({ id, ativo: !currentStatus });
-          toast.success(`Tipo de pagamento ${currentStatus ? 'desativado' : 'ativado'} com sucesso`);
+            await updateTipoPagamentoStatus({
+                id: tipoPagamento.id,
+                ativo: !tipoPagamento.ativo
+            });
+            toast.success('Status atualizado com sucesso');
+            refetchTiposPagamento();
         } catch (error) {
-          console.error('Error updating status:', error);
-          toast.error('Erro ao atualizar status do tipo de pagamento');
+            console.error('Failed to update status:', error);
+            toast.error('Falha ao atualizar status');
         }
-      }, [updateTipoPagamentoStatus]);
+    }, [canToggleActive, updateTipoPagamentoStatus, refetchTiposPagamento]);
 
-    // Updated to use confirmation modal
-    const handleDeleteClick = useCallback((id, descricao) => {
-        setDeleteItem({ id, descricao });
-        setIsConfirmModalOpen(true);
-    }, []);
-
-    const handleConfirmDelete = useCallback(async () => {
-        if (!deleteItem) return;
-
+    // Confirm delete function
+    const confirmDelete = useCallback(async (id) => {
         try {
-            await deleteTipoPagamento(deleteItem.id);
+            await deleteTipoPagamento(id);
             toast.success('Tipo de pagamento excluído com sucesso');
+            refetchTiposPagamento();
         } catch (error) {
-            console.error('Error deleting tipo pagamento:', error);
-            toast.error('Erro ao excluir tipo de pagamento');
-        } finally {
-            setIsConfirmModalOpen(false);
-            setDeleteItem(null);
+            console.error('Failed to delete tipo pagamento:', error);
+            toast.error('Falha ao excluir tipo de pagamento');
         }
-    }, [deleteItem, deleteTipoPagamento]);
+    }, [deleteTipoPagamento, refetchTiposPagamento]);
 
-    const handleCancelDelete = useCallback(() => {
-        setIsConfirmModalOpen(false);
-        setDeleteItem(null);
+    const handleDeleteTipoPagamento = useCallback((tipoPagamento) => {
+        if (!canDelete) {
+            toast.warning('Você não tem permissão para excluir tipos de pagamento');
+            return;
+        }
+
+        // Use toast for confirmation instead of modal
+        toast.warn(
+            <div>
+                <p>Tem certeza que deseja excluir o tipo de pagamento "{tipoPagamento.descricao}"?</p>
+                <p className="text-xs mt-1">Esta ação não pode ser desfeita.</p>
+                <div className="flex justify-end mt-2 gap-2">
+                    <button
+                        className="btn btn-xs btn-outline"
+                        onClick={() => toast.dismiss()}
+                    >
+                        Cancelar
+                    </button>
+                    <button
+                        className="btn btn-xs btn-error"
+                        onClick={() => confirmDelete(tipoPagamento.id)}
+                    >
+                        Excluir
+                    </button>
+                </div>
+            </div>,
+            confirmToastObject
+        );
+    }, [canDelete, confirmDelete]);
+
+    const handleAddClick = useCallback(() => {
+        if (!canCreate) {
+            toast.warning('Você não tem permissão para criar tipos de pagamento');
+            return;
+        }
+        setSelectedTipoPagamentoId(null);
+        setIsModalOpen(true);
+    }, [canCreate]);
+
+    const handleEditClick = useCallback((tipoPagamento) => {
+        if (!canEdit) {
+            toast.warning('Você não tem permissão para editar tipos de pagamento');
+            return;
+        }
+        setSelectedTipoPagamentoId(tipoPagamento.id);
+        setIsModalOpen(true);
+    }, [canEdit]);
+
+    const handleCloseModal = useCallback(() => {
+        setIsModalOpen(false);
+        setSelectedTipoPagamentoId(null);
     }, []);
 
-    const permissionOptions = useMemo(() => ({
-        isAdmin,
-        userCapabilities: capacidadesArray || [],
-        requiredCapabilities: ['ADMIN', 'GERENCIAR_FINANCEIRO'],
-        actionCapabilities: {
-            edit: ['ADMIN', 'GERENCIAR_FINANCEIRO'],
-            delete: ['ADMIN', 'GERENCIAR_FINANCEIRO'],
-            status: ['ADMIN', 'GERENCIAR_FINANCEIRO']
+    // Handle row click to expand/collapse details
+    const handleRowClick = useCallback((tipoPagamento) => {
+        setExpandedRowId(expandedRowId === tipoPagamento.id ? null : tipoPagamento.id);
+    }, [expandedRowId]);
+
+    // Format tipo field to be more readable
+    const formatTipo = (tipo) => {
+        if (!tipo) return 'N/A';
+
+        // Convert SNAKE_CASE to Title Case with spaces
+        return tipo
+            .replace(/_/g, ' ')
+            .toLowerCase()
+            .replace(/\b\w/g, char => char.toUpperCase());
+    };
+
+    // Define columns for the data table
+    const columns = useMemo(() => [
+        {
+            header: 'Descrição',
+            accessor: 'descricao',
+            className: 'min-w-[150px]', // Reduce minimum width
+            render: (tipoPagamento) => (
+                <div className="font-medium text-primary">
+                    {tipoPagamento.descricao}
+                    {!tipoPagamento.ativo && (
+                        <span className="ml-2 badge badge-sm badge-ghost">Inativo</span>
+                    )}
+                </div>
+            )
+        },
+        {
+            header: 'Tipo',
+            accessor: 'tipo',
+            className: 'min-w-[100px]', // Reduce minimum width
+            render: (tipoPagamento) => formatTipo(tipoPagamento.tipo)
+        },
+        {
+            header: 'Categorias',
+            accessor: 'categoriasPagamentos',
+            className: 'min-w-[100px]', // Reduce minimum width
+            render: (tipoPagamento) => (
+                <div className="flex flex-col gap-1">
+                    {tipoPagamento.categoriasPagamentos && tipoPagamento.categoriasPagamentos.length > 0 ? (
+                        tipoPagamento.categoriasPagamentos.map(categoria => (
+                            <div key={categoria.id} className="flex items-center">
+                                <FaTag className="text-secondary mr-1" size={12} />
+                                <span className="truncate">{categoria.nome}</span> {/* Add truncate for long text */}
+                            </div>
+                        ))
+                    ) : (
+                        <span className="text-gray-400">Sem categorias</span>
+                    )}
+                </div>
+            )
         }
-    }), [isAdmin, capacidadesArray]);
+    ], []);
 
-    const columns = useMemo(() => {
-        // Safety check to ensure handlers are defined
-        if (!handleStatusChange || !handleOpenModal || !handleDeleteClick) {
-            return [];
-        }
-
-        return [
-            {
-                header: 'Descrição',
-                accessor: 'descricao',
-                className: 'min-w-[200px]'
-            },
-            {
-                header: 'Tipo',
-                accessor: 'tipo',
-                className: 'min-w-[150px]',
-                render: (row) => row.tipo?.replace('_', ' ') || 'N/A'
-            }
-            // Status and actions columns will be added by DataTable
-        ];
-    }, [handleStatusChange, handleOpenModal, handleDeleteClick]);
-
-    // Check if user has permission to create new tipos
-    const canCreateTipo = checkSpecificPermission(['ADMIN', 'GERENCIAR_FINANCEIRO']);
-
-    return (
-        <div className="flex flex-col items-center justify-center mt-4 my-4">
-            <h2 className="text-2xl font-bold my-4">Tipos de Pagamento</h2>
-
-            <button
-                className="btn btn-primary mb-4 md:mb-0 bg-base-200 border-white hover:bg-white hover:border-base-200 hover:text-base-200"
-                onClick={() => handleOpenModal()}
-                disabled={!canCreateTipo}
-            >
-                <FaPlus className="mr-2" /> Novo Tipo de Pagamento
-            </button>
-
-            {/* Custom Filter Section */}
-            <div className="w-full max-w-6xl px-4 mb-4">
-                <div className="flex flex-wrap gap-4 items-center justify-center bg-base-200 p-4 rounded-lg">
-                    {/* Search by Name */}
-                    <div className="form-control">
-                        <input
-                            type="text"
-                            placeholder="Pesquisar..."
-                            className="input input-bordered min-w-[200px] w-auto"
-                            onChange={handleSearchChange}
-                        />
+    // Define expandable row configuration
+    const expandableConfig = useMemo(() => ({
+        isRowExpanded: (row) => row.id === expandedRowId,
+        onRowClick: handleRowClick,
+        renderExpandedContent: (tipoPagamento) => (
+            <div className="bg-base-200/30 p-4 rounded-md">
+                <h4 className="font-medium text-base-content mb-2 flex items-center">
+                    <FaInfoCircle className="mr-2 text-primary" /> Detalhes do Tipo de Pagamento
+                </h4>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <p className="text-sm"><span className="font-medium">ID:</span> {tipoPagamento.id}</p>
+                        <p className="text-sm"><span className="font-medium">Descrição:</span> {tipoPagamento.descricao}</p>
+                        <p className="text-sm"><span className="font-medium">Tipo:</span> {formatTipo(tipoPagamento.tipo)}</p>
                     </div>
-
-                    {/* Status Checkbox */}
-                    <div className="form-control">
-                        <label className="label cursor-pointer gap-2">
-                            <span className="label-text">Mostrar apenas ativos</span>
-                            <input
-                                type="checkbox"
-                                className="checkbox checkbox-success"
-                                checked={showOnlyActive}
-                                onChange={() => setShowOnlyActive(!showOnlyActive)}
-                            />
-                        </label>
+                    <div>
+                        <p className="text-sm"><span className="font-medium">Status:</span> {tipoPagamento.ativo ? 'Ativo' : 'Inativo'}</p>
+                        <p className="text-sm"><span className="font-medium">Data de Criação:</span> {tipoPagamento.created_at ? new Date(tipoPagamento.created_at).toLocaleDateString('pt-BR') : 'N/A'}</p>
+                        <p className="text-sm"><span className="font-medium">Última Atualização:</span> {tipoPagamento.updated_at ? new Date(tipoPagamento.updated_at).toLocaleDateString('pt-BR') : 'N/A'}</p>
                     </div>
                 </div>
+
+                {/* Categorias de Pagamento */}
+                {tipoPagamento.categoriasPagamentos && tipoPagamento.categoriasPagamentos.length > 0 && (
+                    <div className="mt-3">
+                        <h5 className="font-medium text-sm mb-2">Categorias de Pagamento</h5>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                            {tipoPagamento.categoriasPagamentos.map(categoria => (
+                                <div key={categoria.id} className="bg-base-200 p-2 rounded flex items-center">
+                                    <FaTag className="text-secondary mr-2" size={12} />
+                                    <div>
+                                        <p className="text-sm font-medium">{categoria.nome}</p>
+                                        <p className="text-xs text-gray-500">
+                                            {categoria.ativo ? 'Ativo' : 'Inativo'} •
+                                            Atualizado em: {new Date(categoria.updated_at).toLocaleDateString('pt-BR')}
+                                        </p>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                )}
+            </div>
+        )
+    }), [expandedRowId, handleRowClick]);
+
+    // Create custom search and filters with categoria pagamento filter
+    const customSearchAndFilters = useMemo(() => (
+        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2 w-full">
+            {/* Search input */}
+            <div className="relative flex-grow w-full sm:w-auto">
+                <div className="absolute inset-y-0 left-0 pl-2 flex items-center pointer-events-none">
+                    <FaSearch className="text-gray-400 text-sm" />
+                </div>
+                <input
+                    type="text"
+                    placeholder="Buscar tipos de pagamento..."
+                    className="input input-sm input-bordered w-full pl-7"
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                />
             </div>
 
+            <div className="flex flex-wrap gap-2 w-full sm:w-auto">
+                {/* Categoria Pagamento filter */}
+                <select
+                    className="select select-sm select-bordered min-w-[150px] max-w-[180px] w-full sm:w-auto"
+                    value={selectedCategoriaPagamento}
+                    onChange={(e) => setSelectedCategoriaPagamento(e.target.value)}
+                >
+                    <option value="">Todas as Categorias</option>
+                    {categoriasPagamento?.map(categoria => (
+                        <option key={categoria.id} value={categoria.id}>
+                            {categoria.nome}
+                        </option>
+                    ))}
+                </select>
+
+                {/* Active filter toggle */}
+                <button
+                    className={`btn btn-sm ${showActive ? 'btn-primary' : 'btn-outline'} whitespace-nowrap`}
+                    onClick={() => setShowActive(!showActive)}
+                >
+                    {showActive ? 'Somente Ativos' : 'Todos'}
+                </button>
+            </div>
+        </div>
+    ), [selectedCategoriaPagamento, showActive, setSearchQuery, setShowActive, categoriasPagamento]);
+
+    return (
+        <>
             <div className="flex justify-center">
-                <div className="overflow-x-auto">
-                    <DataTable
+                <div className="overflow-hidden">
+                    <EnhancedDataTable
                         data={filteredTiposPagamento}
                         columns={columns}
-                        isLoading={isLoadingTipos}
-                        emptyMessage="Nenhum tipo de pagamento encontrado"
-                        searchable={false} // We're handling search manually
-                        onRowClick={handleRowClick} // Add row click handler for double-click to edit
+                        isLoading={isLoading || isLoadingCategorias}
+                        title="Tipos de Pagamento"
+                        titleIcon={<FaTag size={24} />}
+                        subtitle="Gerencie os tipos de pagamento do sistema"
+                        emptyMessage="Nenhum tipo de pagamento encontrado. Crie um novo tipo para começar."
+                        onSearch={setSearchQuery}
+                        showActiveFilter={false} // We're handling this in customSearchAndFilters
+                        canCreate={canCreate}
+                        onCreateClick={handleAddClick}
+                        createButtonLabel="Novo Tipo de Pagamento"
+                        expandableConfig={expandableConfig}
+                        searchPlaceholder="Buscar tipos de pagamento..."
+                        containerWidth="max-w-5xl w-full" // Ensure full width on small screens
+                        createButtonPosition="top"
+                        customSearchAndFilters={customSearchAndFilters}
+                        actions={{
+                            canToggleActive,
+                            onToggleActive: handleActiveChange,
+                            isUpdatingStatus: isUpdating,
+                            activeField: 'ativo',
 
-                        // Add status and actions columns
-                        includeStatusColumn={true}
-                        statusColumnOptions={{
-                            handleActiveChange: handleStatusChange,
-                            permissionOptions,
-                            isLoading: isUpdatingStatus
-                        }}
+                            canEdit,
+                            onEdit: handleEditClick,
+                            editLabel: 'Editar',
 
-                        includeActionsColumn={true}
-                        actionsColumnOptions={{
-                            handlers: {
-                                onEdit: handleOpenModal,
-                                onDelete: handleDeleteClick
-                            },
-                            permissionOptions,
-                            options: {
-                                showEdit: true,
-                                showDelete: true,
-                                nameField: 'descricao'
-                            },
-                            isLoading: {
-                                isDeleting
-                            }
+                            canDelete,
+                            onDelete: handleDeleteTipoPagamento,
+                            isDeleting,
+                            deleteLabel: 'Excluir'
                         }}
                     />
                 </div>
             </div>
 
+            {/* Modal for creating/editing tipos de pagamento */}
             {isModalOpen && (
                 <TipoPagamentoModal
                     isOpen={isModalOpen}
                     onClose={handleCloseModal}
-                    tipoPagamento={currentTipoPagamento}
+                    tipoPagamento={selectedTipoPagamento}
+                    onSave={refetchTiposPagamento}
+                    canCreate={canCreate}
+                    canEdit={canEdit}
                 />
             )}
-
-            {/* Confirmation Modal */}
-            <ConfirmationModal
-                isOpen={isConfirmModalOpen}
-                onClose={handleCancelDelete}
-                onConfirm={handleConfirmDelete}
-                title="Excluir Tipo de Pagamento"
-                message={`Tem certeza que deseja excluir o tipo de pagamento "${deleteItem?.descricao}"?`}
-                cancelText="Cancelar"
-                confirmText={isDeleting ? "Excluindo..." : "Excluir"}
-                confirmButtonClass="btn-error"
-                isLoading={isDeleting}
-                disabled={isDeleting}
-            />
-        </div>
+        </>
     );
 }
 

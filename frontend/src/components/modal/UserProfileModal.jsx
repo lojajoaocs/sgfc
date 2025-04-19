@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useRef } from "react";
+import { useEffect, useState, useCallback, useRef, useMemo } from "react";
 import Loading from "../Loading";
 import { toast } from "react-toastify";
 import { FaTimes, FaEdit, FaKey, FaPlus, FaTrash, FaFileUpload, FaEye, FaEyeSlash, FaCheck } from 'react-icons/fa';
@@ -26,7 +26,7 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
 
   const { lojas, isLoading: isLoadingStores } = useLojas();
   const { funcoes, isLoading: isLoadingFunctions } = useFuncoes();
-  const { capacidades = [] } = usePermissions();
+  const { isAdmin, user: currentUser, checkPermission } = usePermissions();
   const { pontosExtras = [], isLoading: isLoadingPontosExtras } = usePontoExtra();
   const { vendasCorporativas = [], isLoading: isLoadingVendasCorporativas } = useVendaCorporativa();
 
@@ -99,6 +99,15 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
   const isLoadingAll = isLoadingStores || isLoadingFunctions || isLoadingUser ||
     isSubmitting || isUpdating || isCreating || isDeletingImage ||
     isUpdatingPassword || isLoadingPontosExtras || isLoadingVendasCorporativas;
+
+  const canEditOtherUserImages = useMemo(() => {
+    // Check if editing own profile or has necessary permissions
+    return !userId || userId === currentUser?.id || checkPermission(['ADMIN', 'ALL-USERS']);
+  }, [userId, currentUser, checkPermission]);
+
+  const canManageAuthorizations = useMemo(() => {
+    return checkPermission(['ADMIN', 'MANAGE-AUTHORIZATION', 'ALL-AUTHORIZATION']);
+  }, [checkPermission]);
 
   // Reset form
   const resetForm = useCallback(() => {
@@ -314,11 +323,21 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
 
   // Handle file upload button click
   const handleUploadClick = () => {
+    if (!canEditOtherUserImages) {
+      toast.warning('Você não tem permissão para alterar a imagem de outro usuário');
+      return;
+    }
     fileInputRef.current.click();
   };
 
   // Handle remove image
   const handleRemoveImage = async () => {
+
+    if (!canEditOtherUserImages) {
+      toast.warning('Você não tem permissão para remover a imagem de outro usuário');
+      return;
+    }
+
     if (isNewUser || !userData?.profile_img) {
       // Just clear the preview for new users or users without an image
       setProfileImage(null);
@@ -768,8 +787,11 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
   };
 
   // Check if user has admin permissions
-  const isAdmin = capacidades.some(cap => cap.codigo === 'ADMIN');
-  const canEdit = isAdmin || formData.capacidades?.some(cap => cap.codigo === 'ADMIN');
+ /*  const canEditAdminFields = useMemo(() => {
+    // Current user is an admin
+    const isCurrentUserAdmin = capacidades.some(cap => cap.codigo === 'ADMIN');
+    return isCurrentUserAdmin;
+  }, [capacidades]); */
 
   // If modal is not open, don't render anything
   if (!isOpen) return null;
@@ -807,7 +829,7 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
               {/* Profile Image */}
               <div className="flex flex-col items-center mb-2">
                 {userData?.colaboradores && userData.colaboradores[0]?.funcao?.nome && (
-                  <span className="badge badge-sm badge-primary mb-2 text-xs mb-1">
+                  <span className="badge badge-sm badge-primary text-xs mb-1">
                     {userData.colaboradores[0].funcao.nome}
                   </span>
                 )}
@@ -1470,7 +1492,7 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
                       onClick={() => {
                         setIsAuthModalOpen(true);
                       }}
-                      disabled={!canEdit || isLoadingAll}
+                      disabled={!canManageAuthorizations || isLoadingAll}
                     >
                       <FaKey className="mr-1" />
                       Manage Authorizations
