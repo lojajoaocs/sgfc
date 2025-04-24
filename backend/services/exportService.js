@@ -82,6 +82,9 @@ export const generateCaixaExcel = async (registros) => {
             valorAsNumber = registro.valor || 0;
         }
 
+        // Fix: Round to 2 decimal places to avoid floating point precision issues
+        valorAsNumber = Math.round(valorAsNumber * 100) / 100;
+
         storeGroups[lojaId].totalValue += valorAsNumber;
         totalValue += valorAsNumber;
         totalRecords++;
@@ -113,8 +116,11 @@ export const generateCaixaExcel = async (registros) => {
 
     // Add rows grouped by store
     Object.values(storeGroups).forEach(store => {
+        // Fix: Round to 2 decimal places before formatting
+        const storeTotal = Math.round(store.totalValue * 100) / 100;
+
         // Format the store total in BRL format
-        const storeTotalValue = centsToMoneyBRL(store.totalValue * 100); // Convert to cents first
+        const storeTotalValue = centsToMoneyBRL(storeTotal * 100); // Convert to cents first
 
         // Add store header row
         const storeRow = worksheet.addRow({
@@ -146,8 +152,11 @@ export const generateCaixaExcel = async (registros) => {
         worksheet.addRow({});
     });
 
+    // Fix: Round to 2 decimal places before formatting
+    const grandTotal = Math.round(totalValue * 100) / 100;
+
     // Format the grand total in BRL format
-    const grandTotalValue = centsToMoneyBRL(totalValue * 100); // Convert to cents first
+    const grandTotalValue = centsToMoneyBRL(grandTotal * 100); // Convert to cents first
 
     // Add grand total row
     const totalRow = worksheet.addRow({
@@ -172,7 +181,6 @@ export const generateCaixaExcel = async (registros) => {
     return { filepath, filename };
 };
 
-// PDF export service for Caixa records
 export const generateCaixaPDF = async (registros, dateRange = {}) => {
     // Group data by store
     const storeGroups = {};
@@ -198,10 +206,18 @@ export const generateCaixaPDF = async (registros, dateRange = {}) => {
         storeGroups[lojaId].registros.push(registro);
 
         // Parse value for calculations (convert from BRL string to number)
-        const valorAsNumber = parseBRLStringToNumber(registro.valor);
+        let valorAsNumber = 0;
+        if (typeof registro.valor === 'string') {
+            valorAsNumber = parseFloat(registro.valor.replace(/\./g, '').replace(',', '.')) || 0;
+        } else {
+            valorAsNumber = registro.valor || 0;
+        }
 
-        storeGroups[lojaId].totalValue += valorAsNumber;
-        totalValue += valorAsNumber;
+        // Fix: Round to 2 decimal places to avoid floating point precision issues
+        const roundedValue = Math.round(valorAsNumber * 100) / 100;
+
+        storeGroups[lojaId].totalValue += roundedValue;
+        totalValue += roundedValue;
         totalRecords++;
     });
 
@@ -233,18 +249,23 @@ export const generateCaixaPDF = async (registros, dateRange = {}) => {
             { label: "Registros", property: 'registros', width: 80 },
             { label: "Valor Total", property: 'valor', width: 100 }
         ],
-        datas: Object.values(storeGroups).map(store => ({
-            loja: store.nome,
-            registros: store.registros.length.toString(),
-            valor: centsToMoneyBRL(store.totalValue * 100) // Format store total
-        }))
+        datas: Object.values(storeGroups).map(store => {
+            // Format the store total as a string in BRL format
+            const formattedTotal = formatCurrency(store.totalValue);
+
+            return {
+                loja: store.nome,
+                registros: store.registros.length.toString(),
+                valor: formattedTotal
+            };
+        })
     };
 
     // Add grand total row
     summaryTableData.datas.push({
         loja: 'TOTAL GERAL',
         registros: totalRecords.toString(),
-        valor: centsToMoneyBRL(totalValue * 100) // Format grand total
+        valor: formatCurrency(totalValue)
     });
 
     // Draw summary table
@@ -285,21 +306,23 @@ export const generateCaixaPDF = async (registros, dateRange = {}) => {
                 { label: "Categoria", property: 'categoria', width: 100 },
                 { label: "Usuário", property: 'usuario', width: 100 }
             ],
-            datas: store.registros.map(registro => ({
-                data: formatDate(registro.data),
-                descricao: registro.descricao || '',
-                valor: registro.valor, // Already in BRL format
-                tipoPagamento: registro.tipoPagamento?.descricao || 'N/A',
-                categoria: registro.categoriaPagamento?.nome || 'N/A',
-                usuario: registro.usuario?.fullName || registro.usuario?.username || 'N/A'
-            }))
+            datas: store.registros.map(registro => {
+                return {
+                    data: formatDate(registro.data),
+                    descricao: registro.descricao || '',
+                    valor: registro.valor, // Use directly without reformatting
+                    tipoPagamento: registro.tipoPagamento?.descricao || 'N/A',
+                    categoria: registro.categoriaPagamento?.nome || 'N/A',
+                    usuario: registro.usuario?.fullName || registro.usuario?.username || 'N/A'
+                };
+            })
         };
 
         // Add total row
         tableData.datas.push({
             data: '',
             descricao: 'TOTAL',
-            valor: centsToMoneyBRL(store.totalValue * 100), // Format store total
+            valor: formatCurrency(store.totalValue),
             tipoPagamento: '',
             categoria: '',
             usuario: ''
@@ -329,6 +352,8 @@ export const generateCaixaPDF = async (registros, dateRange = {}) => {
         stream.on('error', reject);
     });
 };
+
+
 
 export const generateMetasExcel = async (metas) => {
     console.log('Starting Excel generation for', metas.length, 'metas');
@@ -916,7 +941,6 @@ export const generateMetasIndividuaisPDF = async (metasIndividuais, dateRange = 
         stream.on('error', reject);
     });
 };
-
 
 // Excel export service for Campanhas
 export const generateCampanhasExcel = async (campanhas) => {

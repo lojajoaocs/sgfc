@@ -25,7 +25,7 @@ import {
   generateRegistroCaixaVendaCorporativaPDF,
 
 } from '../services/exportService.js';
-import { centsToMoneyBRL } from "../services/moneytocents.service.js";
+import { centsToMoney, centsToMoneyBRL } from "../services/moneytocents.service.js";
 
 // Export Caixa records to Excel
 export const exportCaixaToExcel = async (req, res) => {
@@ -63,8 +63,16 @@ export const exportCaixaToExcel = async (req, res) => {
         { loja: { nome: 'asc' } },
         { data: 'desc' }
       ]
-    });
+    }).finally(async () => {
+      await prisma.$disconnect();
+    })
 
+    if (registros.length > 0) {
+      registros.forEach(registro => {
+        registro.valor = centsToMoneyBRL(registro.valor);
+      });
+    }
+    console.log('Caixa retorno', registros)
     console.log(`Found ${registros.length} Caixa records for Excel`);
 
     // Generate Excel file
@@ -114,7 +122,15 @@ export const exportCaixaToPDF = async (req, res) => {
         { loja: { nome: 'asc' } },
         { data: 'desc' }
       ]
-    });
+    }).finally(async () => {
+      await prisma.$disconnect();
+    })
+
+    if (registros.length > 0) {
+      registros.forEach(registro => {
+        registro.valor = centsToMoneyBRL(registro.valor);
+      });
+    }
 
     console.log(`Found ${registros.length} Caixa records for PDF`);
 
@@ -167,7 +183,10 @@ export const exportMetasToExcel = async (req, res) => {
         { data_final: 'desc' },
         { nome: 'asc' }
       ]
-    });
+    }).finally(async () => {
+      await prisma.$disconnect();
+    })
+
     if (metas.length > 0) {
       metas.forEach(meta => {
         meta.valor = centsToMoneyBRL(meta.valor);
@@ -223,7 +242,9 @@ export const exportMetasToPDF = async (req, res) => {
         { data_final: 'desc' },
         { nome: 'asc' }
       ]
-    });
+    }).finally(async () => {
+      await prisma.$disconnect();
+    })
 
     if (metas.length > 0) {
       metas.forEach(meta => {
@@ -232,7 +253,7 @@ export const exportMetasToPDF = async (req, res) => {
       });
     }
 
-    console.log('Metas retorno',metas)
+    console.log('Metas retorno', metas)
 
     console.log(`Found ${metas.length} Metas records for PDF`);
 
@@ -286,7 +307,7 @@ export const exportMetasIndividuaisToExcel = async (req, res) => {
       });
     }
 
-    console.log('Metas Individuais retorno',metasIndividuais)
+    console.log('Metas Individuais retorno', metasIndividuais)
 
     console.log(`Found ${metasIndividuais.length} Metas Individuais records for Excel`);
 
@@ -338,7 +359,7 @@ export const exportMetasIndividuaisToPDF = async (req, res) => {
       orderBy: [
         { data_final: 'desc' }
       ]
-    });
+    }).finally(async () => await prisma.$disconnect());
 
     if (metasIndividuais.length > 0) {
       metasIndividuais.forEach(meta => {
@@ -448,7 +469,9 @@ export const exportCampanhasToPDF = async (req, res) => {
         { data_final: 'desc' },
         { nome: 'asc' }
       ]
-    });
+    }).finally(async () => {
+      await prisma.$disconnect();
+    })
 
     console.log(`Found ${campanhas.length} Campanhas records for PDF`);
 
@@ -495,7 +518,9 @@ export const exportLojasToExcel = async (req, res) => {
         }
       },
       orderBy: { nome: 'asc' }
-    });
+    }).finally(async () => {
+      await prisma.$disconnect();
+    })
 
     console.log(`Found ${lojas.length} Lojas records for Excel`);
 
@@ -541,7 +566,9 @@ export const exportLojasToPDF = async (req, res) => {
         }
       },
       orderBy: { nome: 'asc' }
-    });
+    }).finally(async () => {
+      await prisma.$disconnect();
+    })
 
     console.log(`Found ${lojas.length} Lojas records for PDF`);
 
@@ -591,7 +618,9 @@ export const exportUsuariosToExcel = async (req, res) => {
         ativo: true,
       },
       orderBy: { fullName: 'asc' }
-    });
+    }).finally(async () => {
+      await prisma.$disconnect();
+    })
 
     console.log(`Found ${usuarios.length} Usuarios records for Excel`);
 
@@ -652,7 +681,9 @@ export const exportUsuariosToPDF = async (req, res) => {
         ativo: true,
       },
       orderBy: { fullName: 'asc' }
-    });
+    }).finally(async () => {
+      await prisma.$disconnect();
+    })
 
     console.log(`Found ${usuarios.length} Usuarios records for PDF`);
 
@@ -717,6 +748,12 @@ export const exportRegistroCaixaPontoExtraToExcel = async (req, res) => {
         { pontoExtra: { nome: 'asc' } },
         { data: 'desc' }
       ]
+    }).finally(async () => {
+      await prisma.$disconnect();
+    })
+
+    registros.forEach(registro => {
+      registro.valor = centsToMoneyBRL(registro.valor);
     });
 
     console.log(`Found ${registros.length} Registro Caixa Ponto Extra records for Excel`);
@@ -771,6 +808,12 @@ export const exportRegistroCaixaPontoExtraToPDF = async (req, res) => {
         { pontoExtra: { nome: 'asc' } },
         { data: 'desc' }
       ]
+    }).finally(async () => {
+      await prisma.$disconnect();
+    })
+
+    registros.forEach(registro => {
+      registro.valor = centsToMoneyBRL(registro.valor);
     });
 
     console.log(`Found ${registros.length} Registro Caixa Ponto Extra records for PDF`);
@@ -829,6 +872,12 @@ export const exportRegistroCaixaVendaCorporativaToExcel = async (req, res) => {
         { vendasCorporativas: { nome: 'asc' } },
         { data: 'desc' }
       ]
+    }).finally(async () => {
+      await prisma.$disconnect();
+    })
+
+    registros.forEach(registro => {
+      registro.valor = centsToMoneyBRL(registro.valor);
     });
 
     console.log(`Found ${registros.length} Registro Caixa Venda Corporativa records for Excel`);
@@ -883,6 +932,12 @@ export const exportRegistroCaixaVendaCorporativaToPDF = async (req, res) => {
         { vendasCorporativas: { nome: 'asc' } },
         { data: 'desc' }
       ]
+    }).finally(async () => {
+      await prisma.$disconnect();
+    })
+
+    registros.forEach(registro => {
+      registro.valor = centsToMoneyBRL(registro.valor);
     });
 
     console.log(`Found ${registros.length} Registro Caixa Venda Corporativa records for PDF`);

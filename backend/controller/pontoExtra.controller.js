@@ -130,9 +130,11 @@ export const getAllPontoExtra = async (req, res, next) => {
                 loja: true,
             }
         });
+
         if(pontoExtra.length === 0){
             return res.status(200).json([]);
         }
+        
         res.status(200).json(pontoExtra);
         
     } catch (error) {
