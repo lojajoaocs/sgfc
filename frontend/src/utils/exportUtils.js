@@ -67,3 +67,9 @@ export const formatCurrencyForExport = (value, locale = 'pt-BR', currency = 'BRL
     maximumFractionDigits: 2
   }).format(value);
 };
+
+export const formatDateForFilename = (date) => {
+  if (!date) return '';
+  const d = new Date(date);
+  return d.toISOString().split('T')[0]; // Returns YYYY-MM-DD
+};

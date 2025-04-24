@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useMemo } from 'react';
-import { FaPlus, FaFilter, FaMoneyBill, FaCreditCard, FaWallet, FaCalendarAlt, FaChartLine, FaBuilding, FaChevronDown, FaChevronUp } from 'react-icons/fa';
+import { FaPlus, FaFilter, FaMoneyBill, FaCreditCard, FaWallet, FaCalendarAlt, FaChartLine, FaBuilding, FaChevronDown, FaChevronUp, FaEdit, FaTrash } from 'react-icons/fa';
 import Loading from '../../components/Loading';
 import RegistroCaixaVendaCorporativaModal from '../../components/modal/RegistroCaixaVendaCorporativaModal';
 import { useRegistroCaixaVendaCorporativa } from '../../hooks/useRegistroCaixaVendaCorporativa';
@@ -16,7 +16,7 @@ import { toast } from 'react-toastify';
 import DateFilterButtons from '../../components/filters/DateFilterButtons';
 import SummaryCards from '../../components/summary/SummaryCards';
 import FiltersPanel from '../../components/filters/FiltersPanel';
-import CaixaGroupItem from '../../components/caixa/CaixaGroupItem';
+import AdvancedExportButtons from '../../components/export/AdvancedExportButtons';
 
 export default function RegistroCaixaVendaCorporativaPage() {
     // Custom hooks
@@ -469,6 +469,28 @@ export default function RegistroCaixaVendaCorporativaPage() {
                         {expandAll ? <FaChevronUp className="mr-1" /> : <FaChevronDown className="mr-1" />}
                         {expandAll ? 'Recolher Todos' : 'Expandir Todos'}
                     </button>
+                    <AdvancedExportButtons
+                        data={groupedData.flatMap(g => g.registros)}
+                        fileName="registros_caixa_venda_corporativa"
+                        title="Relatório de Registros de Caixa - Vendas Corporativas"
+                        type="vendaCorporativa"
+                        disabled={isLoading || groupedData.length === 0}
+                        filterParams={{
+                            startDate,
+                            endDate,
+                            lojaId: selectedLoja,
+                            tipoPagamentoId: selectedTipo,
+                            categoriaPagamentoId: selectedCategoria,
+                            vendaCorporativaId: selectedVendaCorporativa,
+                            searchQuery
+                        }}
+                        initialServerSide={false}
+                        showOptions={true}
+                        lojas={lojas}
+                        tiposPagamento={tiposPagamento}
+                        categoriasPagamento={categoriasPagamento}
+                        vendasCorporativas={vendasCorporativas}
+                    />
                 </div>
             </div>
 

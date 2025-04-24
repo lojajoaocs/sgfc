@@ -4,7 +4,7 @@ import { toast } from 'react-toastify';
 import { errorToastObject } from '../../utils/toastObject';
 import Loading from '../Loading';
 import {
-    formatCurrencyInput,
+
     formatDateForDisplay,
     formatDateForBackend,
     formatDateForDateInput,
@@ -49,6 +49,8 @@ export default function MetaIndividualModal({
 
     // Filter active metas from the passed metas prop
     const activeMetas = metas.filter(meta => meta.ativo);
+    const [valorMetaManuallyEdited, setValorMetaManuallyEdited] = useState(false);
+
 
     // Use the metasIndividuais hook for CRUD operations
     const {
@@ -94,7 +96,10 @@ export default function MetaIndividualModal({
     useEffect(() => {
         if (isOpen) {
             if (!metaIndividualId) {
-                // New meta individual - use the function to get a fresh initial state
+                // New meta individual - reset the manually edited flag
+                setValorMetaManuallyEdited(false);
+
+                // Rest of the initialization code...
                 const freshInitialState = getInitialFormState();
                 setFormData(freshInitialState);
                 setOriginalData(freshInitialState);
@@ -177,22 +182,25 @@ export default function MetaIndividualModal({
     }, [metaIndividualData, filterAvailableColaboradores]);
 
     // Handle meta_id changes separately to avoid loops
+    // Handle meta_id changes separately to avoid loops
     useEffect(() => {
         if (isInitialMount.current) {
             isInitialMount.current = false;
             return;
         }
 
+        // Only proceed if meta_id has changed and we're not already processing a change
         if (!formData.meta_id || metaIdChanged.current) return;
 
+        // Set flag to prevent re-entry
         metaIdChanged.current = true;
 
         // Find the selected meta from activeMetas
         const selectedMeta = activeMetas.find(meta => meta.id === formData.meta_id);
 
         if (selectedMeta) {
-            // Only update these values if we're creating a new record
-            if (!metaIndividualId) {
+            // Only update these values if we're creating a new record AND the valor_meta hasn't been manually edited
+            if (!metaIndividualId && !valorMetaManuallyEdited) {
                 // Set the valor_meta from the selected meta
                 if (typeof selectedMeta.valor === 'number') {
                     setFormData(prev => ({ ...prev, valor_meta: selectedMeta.valor }));
@@ -238,7 +246,7 @@ export default function MetaIndividualModal({
         setTimeout(() => {
             metaIdChanged.current = false;
         }, 100);
-    }, [formData.meta_id, activeMetas, metaIndividualId, filterAvailableColaboradores]);
+    }, [formData.meta_id, activeMetas, metaIndividualId, filterAvailableColaboradores, valorMetaManuallyEdited]);
 
     // Reset available colaboradores when no meta is selected
     useEffect(() => {
@@ -256,27 +264,30 @@ export default function MetaIndividualModal({
         const { name, value, type } = e.target;
 
         if (['valor_meta', 'valor_realizado'].includes(name)) {
-            if (value === '') {
-                if (name === 'valor_meta') {
-                    setDisplayValorMeta('');
-                } else {
-                    setDisplayValorRealizado('');
-                }
-                setFormData(prev => ({ ...prev, [name]: 0 }));
+            // Set flag when valor_meta is manually edited
+            if (name === 'valor_meta') {
+                setValorMetaManuallyEdited(true);
+                setDisplayValorMeta(value);
             } else {
-                if (/^[0-9.,]*$/.test(value)) {
-                    const cleanValue = value.replace(/\./g, '').replace(',', '');
-                    const formattedValue = formatCurrencyInput(cleanValue);
+                setDisplayValorRealizado(value);
+            }
 
-                    if (name === 'valor_meta') {
-                        setDisplayValorMeta(formattedValue);
-                    } else {
-                        setDisplayValorRealizado(formattedValue);
+            // Only update the numeric value in formData if it's a valid number
+            if (value.trim() !== '') {
+                try {
+                    // Remove R$, dots, and replace comma with dot for calculation
+                    const cleanValue = value.replace(/R\$\s?/g, '').replace(/\./g, '').replace(',', '.');
+                    const numericValue = parseFloat(cleanValue);
+
+                    if (!isNaN(numericValue)) {
+                        setFormData(prev => ({ ...prev, [name]: numericValue }));
                     }
-
-                    const numericValue = parseFloat(formattedValue.replace(/\./g, '').replace(',', '.')) || 0;
-                    setFormData(prev => ({ ...prev, [name]: numericValue }));
+                } catch (error) {
+                    console.error('Error parsing currency value:', error);
                 }
+            } else {
+                // If the field is empty, set the value to 0
+                setFormData(prev => ({ ...prev, [name]: 0 }));
             }
         } else if (['data_inicial', 'data_final'].includes(name) && type === 'date') {
             if (value) {
@@ -310,13 +321,29 @@ export default function MetaIndividualModal({
             displayValue = displayValorRealizado;
         }
 
-        if (displayValue) {
-            const numericValue = parseFloat(displayValue.replace(/\./g, '').replace(',', '.')) || 0;
+        // If the field is empty or contains invalid characters, reset to 0,00
+        if (!displayValue || !/[0-9]/.test(displayValue)) {
+            if (fieldName === 'valor_meta') {
+                setDisplayValorMeta('0,00');
+            } else {
+                setDisplayValorRealizado('0,00');
+            }
+            setFormData(prev => ({ ...prev, [fieldName]: 0 }));
+            return;
+        }
+
+        try {
+            // Clean the input value
+            const cleanValue = displayValue.replace(/R\$\s?/g, '').replace(/\./g, '').replace(',', '.');
+            const numericValue = parseFloat(cleanValue) || 0;
+
+            // Format for display using the imported function
             const formatted = numericValue.toLocaleString('pt-BR', {
                 minimumFractionDigits: 2,
                 maximumFractionDigits: 2
             });
 
+            // Update both the display value and the form data
             if (fieldName === 'valor_meta') {
                 setDisplayValorMeta(formatted);
             } else {
@@ -324,16 +351,19 @@ export default function MetaIndividualModal({
             }
 
             setFormData(prev => ({ ...prev, [fieldName]: numericValue }));
-        } else {
+        } catch (error) {
+            console.error('Error formatting currency value:', error);
+
+            // In case of error, reset to 0,00
             if (fieldName === 'valor_meta') {
                 setDisplayValorMeta('0,00');
             } else {
                 setDisplayValorRealizado('0,00');
             }
-
             setFormData(prev => ({ ...prev, [fieldName]: 0 }));
         }
     };
+
 
     const validateForm = () => {
         const newErrors = {};

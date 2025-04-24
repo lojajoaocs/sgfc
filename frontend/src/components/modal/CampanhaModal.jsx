@@ -15,26 +15,18 @@ registerLocale('pt-BR', ptBR);
 export default function CampanhaModal({
   isOpen,
   onClose,
-  campanha,
+  campanha, // Accept the full campanha object
   onSave,
   canCreate = false,
-  canEdit = false
+  canEdit = false,
 }) {
   const {
-    useCampanhaById,
     createCampanha,
     updateCampanha,
     isCreating,
     isUpdating,
     campanhas
   } = useCampanhas();
-
-  // Fetch campanha details using the hook if campanha.id is provided
-  const {
-    data: campanhaData,
-    isLoading: isLoadingCampanha,
-    error: campanhaError
-  } = useCampanhaById(campanha?.id);
 
   // Initial form state
   const getInitialFormState = () => ({
@@ -63,11 +55,12 @@ export default function CampanhaModal({
   // Process campanha data when it's loaded
   useEffect(() => {
     if (isOpen) {
-      if (campanha && campanhaData) {
+      if (campanha) {
+        // Format dates for the form
         const formattedData = {
-          ...campanhaData,
-          data_inicial: campanhaData.data_inicial ? campanhaData.data_inicial.split('T')[0] : new Date().toISOString().split('T')[0],
-          data_final: campanhaData.data_final ? campanhaData.data_final.split('T')[0] : new Date().toISOString().split('T')[0],
+          ...campanha,
+          data_inicial: campanha.data_inicial ? campanha.data_inicial.split('T')[0] : new Date().toISOString().split('T')[0],
+          data_final: campanha.data_final ? campanha.data_final.split('T')[0] : new Date().toISOString().split('T')[0],
         };
 
         setFormData(formattedData);
@@ -79,14 +72,7 @@ export default function CampanhaModal({
         setOriginalData(initialState);
       }
     }
-  }, [isOpen, campanha, campanhaData]);
-
-  // Show error toast if campanha fetch fails
-  useEffect(() => {
-    if (campanhaError) {
-      toast.error('Falha ao carregar detalhes da campanha');
-    }
-  }, [campanhaError]);
+  }, [isOpen, campanha]);
 
   const hasDataChanged = useCallback(() => {
     if (!originalData) return true;
@@ -272,7 +258,7 @@ export default function CampanhaModal({
 
   // Show permission warning if needed
   const showPermissionWarning = (campanha && !canEdit) || (!campanha && !canCreate);
-  const isLoading = isLoadingCampanha || isCreating || isUpdating || isSubmitting;
+  const isLoading = isCreating || isUpdating || isSubmitting;
 
   return (
     <dialog open={isOpen} className="modal modal-bottom sm:modal-middle">
@@ -447,6 +433,4 @@ export default function CampanhaModal({
     </dialog>
   );
 }
-
-
 

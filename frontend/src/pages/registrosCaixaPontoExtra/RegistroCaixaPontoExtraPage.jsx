@@ -17,6 +17,8 @@ import DateFilterButtons from '../../components/filters/DateFilterButtons';
 import SummaryCards from '../../components/summary/SummaryCards';
 import FiltersPanel from '../../components/filters/FiltersPanel';
 import CaixaGroupItem from '../../components/caixa/CaixaGroupItem';
+import AdvancedExportButtons from '../../components/export/AdvancedExportButtons';
+
 
 export default function RegistroCaixaPontoExtraPage() {
     // Custom hooks
@@ -466,6 +468,29 @@ export default function RegistroCaixaPontoExtraPage() {
                         {expandAll ? <FaChevronUp className="mr-1" /> : <FaChevronDown className="mr-1" />}
                         {expandAll ? 'Recolher Todos' : 'Expandir Todos'}
                     </button>
+                    {/*  AdvancedExportButtons component */}
+                    <AdvancedExportButtons
+                        data={groupedData.flatMap(g => g.registros)}
+                        fileName="registros_caixa_ponto_extra"
+                        title="Relatório de Registros de Caixa - Pontos Extras"
+                        type="pontoExtra"
+                        disabled={isLoading || groupedData.length === 0}
+                        filterParams={{
+                            startDate,
+                            endDate,
+                            lojaId: selectedLoja,
+                            tipoPagamentoId: selectedTipo,
+                            categoriaPagamentoId: selectedCategoria,
+                            pontoExtraId: selectedPontoExtra,
+                            searchQuery
+                        }}
+                        initialServerSide={false}
+                        showOptions={true}
+                        lojas={lojas}
+                        tiposPagamento={tiposPagamento}
+                        categoriasPagamento={categoriasPagamento}
+                        pontosExtra={pontosExtras}
+                    />
                 </div>
             </div>
 
@@ -839,7 +864,7 @@ export default function RegistroCaixaPontoExtraPage() {
                 console.log('pontosExtras being passed to modal:', pontosExtras),
                 console.log('selectedLoja:', selectedLoja),
                 console.log('lojas:', lojas),
-                
+
                 <RegistroCaixaPontoExtraModal
                     isOpen={modalOpen}
                     onClose={() => handleCloseModal(false)}

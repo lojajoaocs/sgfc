@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useMemo } from 'react';
-import { FaPlus, FaUserAlt, FaStore, FaUserTag, FaEye, FaUsers } from 'react-icons/fa';
+import { FaPlus, FaUserAlt, FaStore, FaUserTag, FaEye, FaUsers, FaDownload } from 'react-icons/fa';
 import Loading from '../../components/Loading';
 import UserModal from '../../components/modal/UserProfileModal';
 import useUsuarios from '../../hooks/useUsuarios';
@@ -10,6 +10,7 @@ import ComprovanteModal from '../../components/modal/ComprovanteModal';
 import ProfileImage from '../../components/common/ProfileImage';
 import EnhancedDataTable from '../../components/common/EnhancedDataTable';
 import { confirmToastObject } from '../../utils/toastObject';
+import AdvancedExportButtons from '../../components/export/AdvancedExportButtons';
 
 export default function UserList() {
     // Use the useUsuarios hook for all user-related operations
@@ -54,6 +55,10 @@ export default function UserList() {
     const [searchQuery, setSearchQuery] = useState('');
     const [showOnlyActive, setShowOnlyActive] = useState(true);
     const [selectedLoja, setSelectedLoja] = useState('');
+    // Export filter states
+    const [exportGroupByStore, setExportGroupByStore] = useState(false);
+    const [exportSelectedLoja, setExportSelectedLoja] = useState('');
+
 
     // Combined loading state
     const isLoading = isLoadingUsers || isLoadingLojas;
@@ -514,58 +519,126 @@ export default function UserList() {
 
     return (
         <div className="flex flex-col items-center justify-center mt-4 my-4">
-            <div className="px-4">
-                <EnhancedDataTable
-                    data={filteredUsers}
-                    columns={columns}
-                    isLoading={isLoading || isUpdating || isDeleting}
-                    title="Usuários"
-                    titleIcon={<FaUsers size={24} />}
-                    subtitle="Gerencie os usuários do sistema"
-                    emptyMessage="Nenhum usuário encontrado. Crie um novo usuário para começar."
-                    onSearch={setSearchQuery}
-                    showActiveFilter={true}
-                    activeFilterValue={showOnlyActive}
-                    onActiveFilterChange={setShowOnlyActive}
+            <div className="flex justify-center">
+                <div className="overflow-x-auto">
+                    {/* Add Export Dropdown here, before the EnhancedDataTable */}
+                    <div className="mb-4 flex justify-end">
+                        <div className="dropdown dropdown-end">
+                            <label tabIndex={0} className="btn btn-sm btn-outline">
+                                <FaDownload className="mr-1" /> Exportar
+                            </label>
+                            <div tabIndex={0} className="dropdown-content z-[1] menu p-3 shadow bg-base-100 rounded-box w-72">
+                                <div className="mb-3">
+                                    <h3 className="font-medium mb-2">Opções de Exportação</h3>
 
-                    // Add these props for store filtering
-                    lojaFilterOptions={lojas}
-                    lojaFilterValue={selectedLoja}
-                    onLojaFilterChange={setSelectedLoja}
+                                    {/* Group by store toggle */}
+                                    <div className="form-control">
+                                        <label className="label cursor-pointer justify-start gap-2">
+                                            <input
+                                                type="checkbox"
+                                                className="checkbox checkbox-sm"
+                                                checked={exportGroupByStore}
+                                                onChange={() => setExportGroupByStore(!exportGroupByStore)}
+                                            />
+                                            <span className="label-text">Agrupar por loja</span>
+                                        </label>
+                                    </div>
 
-                    canCreate={canCreate}
-                    onCreateClick={handleNewUser}
-                    createButtonLabel="Novo Usuário"
-                    expandableConfig={expandableConfig}
-                    searchPlaceholder="Buscar usuários..."
-                    containerWidth="max-w-6xl"
-                    createButtonPosition="top"
-                    actions={{
-                        // Update these to use the new permission variables
-                        canToggleActive: (user) => user.id === currentUser?.id ? canToggleOwnStatus : canToggleOthersStatus,
-                        onToggleActive: handleActiveChange,
-                        isUpdatingStatus: isUpdating,
-                        activeField: 'ativo',
+                                    {/* Store selection (only shown when grouping by store) */}
+                                    {exportGroupByStore && (
+                                        <div className="form-control mt-2">
+                                            <label className="label">
+                                                <span className="label-text">Selecionar loja específica</span>
+                                            </label>
+                                            <select
+                                                className="select select-sm select-bordered w-full"
+                                                value={exportSelectedLoja}
+                                                onChange={(e) => setExportSelectedLoja(e.target.value)}
+                                            >
+                                                <option value="">Todas as lojas</option>
+                                                {lojas?.map(loja => (
+                                                    <option key={loja.id} value={loja.id}>{loja.nome}</option>
+                                                ))}
+                                            </select>
+                                        </div>
+                                    )}
+                                </div>
 
-                        canEdit: (user) => user.id === currentUser?.id ? canEditSelf : canEditOthers,
-                        onEdit: handleEditClick,
-                        editLabel: 'Editar',
+                                {/* Export buttons */}
+                                <div className="flex justify-end gap-2 mt-2">
+                                    <AdvancedExportButtons
+                                        data={filteredUsers}
+                                        fileName="usuarios"
+                                        title="Relatório de Usuários"
+                                        type="usuarios"
+                                        showToast={true}
+                                        disabled={isLoading || filteredUsers.length === 0}
+                                        filterParams={{
+                                            groupByStore: exportGroupByStore,
+                                            lojaId: exportSelectedLoja,
+                                            searchQuery: searchQuery,
+                                            showOnlyActive: showOnlyActive
+                                        }}
+                                        showOptions={true}
+                                        initialServerSide={true}
+                                    />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
 
-                        canDelete,
-                        onDelete: handleDeleteClick,
-                        isDeleting,
-                        deleteLabel: 'Excluir'
-                    }}
-                />
+                    <EnhancedDataTable
+                        data={filteredUsers}
+                        columns={columns}
+                        isLoading={isLoading || isUpdating || isDeleting}
+                        title="Usuários"
+                        titleIcon={<FaUsers size={24} />}
+                        subtitle="Gerencie os usuários do sistema"
+                        emptyMessage="Nenhum usuário encontrado. Crie um novo usuário para começar."
+                        onSearch={setSearchQuery}
+                        showActiveFilter={true}
+                        activeFilterValue={showOnlyActive}
+                        onActiveFilterChange={setShowOnlyActive}
+
+                        // Add these props for store filtering
+                        lojaFilterOptions={lojas}
+                        lojaFilterValue={selectedLoja}
+                        onLojaFilterChange={setSelectedLoja}
+
+                        canCreate={canCreate}
+                        onCreateClick={handleNewUser}
+                        createButtonLabel="Novo Usuário"
+                        expandableConfig={expandableConfig}
+                        searchPlaceholder="Buscar usuários..."
+                        containerWidth="max-w-6xl"
+                        createButtonPosition="top"
+                        actions={{
+                            // Update these to use the new permission variables
+                            canToggleActive: (user) => user.id === currentUser?.id ? canToggleOwnStatus : canToggleOthersStatus,
+                            onToggleActive: handleActiveChange,
+                            isUpdatingStatus: isUpdating,
+                            activeField: 'ativo',
+
+                            canEdit: (user) => user.id === currentUser?.id ? canEditSelf : canEditOthers,
+                            onEdit: handleEditClick,
+                            editLabel: 'Editar',
+
+                            canDelete,
+                            onDelete: handleDeleteClick,
+                            isDeleting,
+                            deleteLabel: 'Excluir'
+                        }}
+                    />
+
+                    {/* User Modal */}
+                    <UserModal
+                        isOpen={isModalOpen}
+                        onClose={() => setIsModalOpen(false)}
+                        userId={selectedUserId}
+                        onSave={handleSaveUser}
+                    />
+                </div>
             </div>
-
-            {/* User Modal */}
-            <UserModal
-                isOpen={isModalOpen}
-                onClose={() => setIsModalOpen(false)}
-                userId={selectedUserId}
-                onSave={handleSaveUser}
-            />
 
             {/* Profile Image Modal */}
             {isImageModalOpen && (
@@ -578,5 +651,6 @@ export default function UserList() {
             )}
         </div>
     );
+
 }
 

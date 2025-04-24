@@ -12,6 +12,7 @@ import { usePermissions } from '../../hooks/usePermissions';
 import { calculateDateSummaries, formatCurrency, getDateRangeForFilter } from '../../utils/formattDateCurrency';
 import { useDebounce } from '../../hooks/useDebounce';
 import { toast } from 'react-toastify';
+import { confirmToastObject } from '../../utils/toastObject';
 
 // Import the new components
 import DateFilterButtons from '../../components/filters/DateFilterButtons';
@@ -52,12 +53,6 @@ export default function RegistroDespesaPage() {
     // Modal states
     const [modalOpen, setModalOpen] = useState(false);
     const [modalData, setModalData] = useState(null);
-
-    // Delete modal states
-    const [deleteModalOpen, setDeleteModalOpen] = useState(false);
-    const [deleteModalData, setDeleteModalData] = useState(null);
-    const [multiDeleteModalOpen, setMultiDeleteModalOpen] = useState(false);
-    const [multiDeleteData, setMultiDeleteData] = useState([]);
 
     // Comprovante states
     const [comprovanteThumbnails, setComprovanteThumbnails] = useState({});
@@ -359,71 +354,111 @@ export default function RegistroDespesaPage() {
         }
     }, [refetchRegistrosDespesa]);
 
+     // Confirm delete handler
+     const confirmDelete = useCallback(async (id) => {
+        try {
+            await deleteRegistroDespesa(id);
+            toast.success('Registro de despesa excluído com sucesso');
+            refetchRegistrosDespesa();
+        } catch (error) {
+            console.error('Error deleting registro despesa:', error);
+            toast.error('Erro ao excluir registro de despesa');
+        }
+    }, [deleteRegistroDespesa, refetchRegistrosDespesa]);
+
+    // Confirm multi-delete handler
+    const confirmMultiDelete = useCallback(async (registros) => {
+        if (!registros.length) return;
+    
+        try {
+            // Show loading toast
+            const loadingToast = toast.loading(`Excluindo ${registros.length} registros...`);
+    
+            // Process deletions sequentially to avoid overwhelming the server
+            for (const registro of registros) {
+                await deleteRegistroDespesa(registro.id);
+            }
+    
+            // Update toast to success
+            toast.update(loadingToast, {
+                render: `${registros.length} registros de despesa excluídos com sucesso`,
+                type: "success",
+                isLoading: false,
+                autoClose: 3000
+            });
+    
+            refetchRegistrosDespesa();
+        } catch (error) {
+            console.error('Error deleting multiple registros despesa:', error);
+            toast.error('Erro ao excluir registros de despesa');
+        }
+    }, [deleteRegistroDespesa, refetchRegistrosDespesa]);
+
     // Delete handlers
     const handleDeleteClick = useCallback((registro) => {
         if (!checkPermission(['DELETE_DESPESA', 'ADMIN', 'GERENCIAR_DESPESAS'])) {
             toast.warning('Você não tem permissão para excluir despesas');
             return;
         }
-
-        setDeleteModalData(registro);
-        setDeleteModalOpen(true);
-    }, [checkPermission]);
+        
+        toast.warn(
+            <div>
+                <p>Tem certeza que deseja excluir a despesa "{registro.descricao}"?</p>
+                <p className="text-xs mt-1">Esta ação não pode ser desfeita.</p>
+                <div className="flex justify-end mt-2 gap-2">
+                    <button
+                        className="btn btn-xs btn-outline"
+                        onClick={() => toast.dismiss()}
+                    >
+                        Cancelar
+                    </button>
+                    <button
+                        className="btn btn-xs btn-error"
+                        onClick={() => {
+                            toast.dismiss();
+                            confirmDelete(registro.id);
+                        }}
+                    >
+                        Excluir
+                    </button>
+                </div>
+            </div>,
+            confirmToastObject
+        );
+    }, [checkPermission, confirmDelete]);
 
     const handleMultiDeleteClick = useCallback((group) => {
         if (!checkPermission(['DELETE_DESPESA', 'ADMIN', 'GERENCIAR_DESPESAS'])) {
             toast.warning('Você não tem permissão para excluir despesas');
             return;
         }
-
-        setMultiDeleteData(group.registros);
-        setMultiDeleteModalOpen(true);
-    }, [checkPermission]);
-
-    // Confirm delete handler
-    const confirmDelete = async () => {
-        if (!deleteModalData) return;
-
-        try {
-            await deleteRegistroDespesa(deleteModalData.id);
-            toast.success('Registro de despesa excluído com sucesso');
-            setDeleteModalOpen(false);
-            refetchRegistrosDespesa();
-        } catch (error) {
-            console.error('Error deleting registro despesa:', error);
-            toast.error('Erro ao excluir registro de despesa');
-        }
-    };
-
-    // Confirm multi-delete handler
-    const confirmMultiDelete = async () => {
-        if (!multiDeleteData.length) return;
-
-        try {
-            // Show loading toast
-            const loadingToast = toast.loading(`Excluindo ${multiDeleteData.length} registros...`);
-
-            // Process deletions sequentially to avoid overwhelming the server
-            for (const registro of multiDeleteData) {
-                await deleteRegistroDespesa(registro.id);
-            }
-
-            // Update toast to success
-            toast.update(loadingToast, {
-                render: `${multiDeleteData.length} registros de despesa excluídos com sucesso`,
-                type: "success",
-                isLoading: false,
-                autoClose: 3000
-            });
-
-            setMultiDeleteModalOpen(false);
-            refetchRegistrosDespesa();
-        } catch (error) {
-            console.error('Error deleting multiple registros despesa:', error);
-            toast.error('Erro ao excluir registros de despesa');
-        }
-    };
-
+    
+        toast.warn(
+            <div>
+                <p>Tem certeza que deseja excluir todos os {group.registros.length} registros deste dia desta loja?</p>
+                <p className="text-xs mt-1">Esta ação não pode ser desfeita.</p>
+                <div className="flex justify-end mt-2 gap-2">
+                    <button
+                        className="btn btn-xs btn-outline"
+                        onClick={() => toast.dismiss()}
+                    >
+                        Cancelar
+                    </button>
+                    <button
+                        className="btn btn-xs btn-error"
+                        onClick={() => {
+                            toast.dismiss();
+                            confirmMultiDelete(group.registros);
+                        }}
+                    >
+                        Excluir
+                    </button>
+                </div>
+            </div>,
+            confirmToastObject
+        );
+    }, [checkPermission, confirmMultiDelete]);
+   
     // Calculate summary data for cards
     const summaryData = useMemo(() => {
         return calculateDateSummaries(registrosDespesa);
@@ -571,24 +606,6 @@ export default function RegistroDespesaPage() {
                     userId={user?.id}
                 />
             )}
-
-            {/* Single Delete Modal */}
-            <DeleteModal
-                isOpen={deleteModalOpen}
-                onClose={() => setDeleteModalOpen(false)}
-                onConfirm={confirmDelete}
-                title="Excluir Despesa"
-                message={`Tem certeza que deseja excluir a despesa "${deleteModalData?.descricao}"? Esta ação não pode ser desfeita.`}
-            />
-
-            {/* Multiple Delete Modal */}
-            <DeleteModal
-                isOpen={multiDeleteModalOpen}
-                onClose={() => setMultiDeleteModalOpen(false)}
-                onConfirm={confirmMultiDelete}
-                title="Excluir Múltiplas Despesas"
-                message={`Tem certeza que deseja excluir todos os ${multiDeleteData.length} registros deste dia desta loja? Esta ação não pode ser desfeita.`}
-            />
 
             {/* Comprovante Modal */}
             {isComprovanteModalOpen && (

@@ -29,6 +29,26 @@ export default function Sidebar({ children, user }) {
   // Use state to store the profile image URL
   const [userImgSrc, setUserImgSrc] = useState(avatar);
 
+  const hasRequiredCapacidades = (requiredCapacidades, userCapacidades) => {
+    // If no capacidades required, show the item
+    if (!requiredCapacidades || requiredCapacidades.length === 0) {
+      return true;
+    }
+
+    // Admin always has access
+    if (userCapacidades.includes('ADMIN')) {
+      return true;
+    }
+
+    // If requiredCapacidades is a string, convert it to an array
+    const requiredArray = Array.isArray(requiredCapacidades)
+      ? requiredCapacidades
+      : [requiredCapacidades];
+
+    // Check if user has at least one of the required capacidades
+    return requiredArray.some(cap => userCapacidades.includes(cap));
+  };
+
   useEffect(() => {
     if (user?.profile_img) {
       // If it's a full URL
@@ -48,19 +68,19 @@ export default function Sidebar({ children, user }) {
       setUserImgSrc(profileImageUrl);
     }
   }, [profileImageUrl]);
-  
+
 
   // Update when profileImageUrl changes
   useEffect(() => {
     // Function to handle the user profile update event
     const handleUserProfileUpdate = (event) => {
       const updatedUserData = event.detail;
-      
+
       // Only update if this is the current user
       if (updatedUserData && user && updatedUserData.id === user.id) {
         // Update userDetails with the new data
         setUserDetails(updatedUserData);
-        
+
         // Update the profile image if it changed
         if (updatedUserData.profile_img !== user.profile_img) {
           // If it's a full URL
@@ -77,19 +97,19 @@ export default function Sidebar({ children, user }) {
             setProfileImagePublicId(null);
           }
         }
-        
+
         console.log("Sidebar updated from event:", updatedUserData);
       }
     };
-    
+
     // Add event listener
     document.addEventListener('user-profile-updated', handleUserProfileUpdate);
-    
+
     // Clean up the event listener when component unmounts
     return () => {
       document.removeEventListener('user-profile-updated', handleUserProfileUpdate);
     };
-  }, [user]); 
+  }, [user]);
 
   const openModal = () => {
     setIsModalOpen(true);
@@ -139,30 +159,25 @@ export default function Sidebar({ children, user }) {
     {
       title: 'Dashboard',
       icon: <FaHome className="w-5 h-5" />,
-      path: '/dashboard',
-      capacidade: 'COD2'
+      path: '/home/dashboard',
+      capacidade: ['COD2']
     },
     {
       title: 'Users',
       icon: <FaUsers className="w-5 h-5" />,
-      capacidade: 'COD2',
+      capacidade: ['COD2'],
       submenu: [
         {
           title: 'All Users',
-          path: '/users',
-          capacidade: 'COD2'
+          path: '/home/users',
+          capacidade: ['COD2']
         },
-        {
-          title: 'Add User',
-          path: '/users/add',
-          capacidade: 'COD2'
-        }
       ]
     },
     {
       title: 'Reports',
       icon: <FaFile className="w-5 h-5" />,
-      capacidade: 'COD2',
+      capacidade: ['COD2'],
       submenu: [
         { title: 'Sales Report', path: '/reports/sales' },
         { title: 'Analytics', path: '/reports/analytics' }
@@ -172,78 +187,78 @@ export default function Sidebar({ children, user }) {
       title: 'Statistics',
       icon: <FaChartBar className="w-5 h-5" />,
       path: '/statistics',
-      capacidade: 'COD2'
+      capacidade: ['COD2']
     },
     {
       title: 'Settings',
       icon: <FaTools className="w-5 h-5" />,
       path: '/settings',
-      capacidade: 'COD2'
+      capacidade: ['COD2']
     },
     {
       title: 'Cadastros',
       icon: <FaFileAlt className="w-5 h-5" />,
-      capacidade: 'COD2',
+      capacidade: ['COD2'],
       submenu: [
         {
           title: 'Usuários',
           path: '/home/users',
-          capacidade: 'COD2'
+          capacidade: ['COD2']
         },
         {
           title: 'Categoria de despesa',
-          path: '/users/',
-          capacidade: 'COD2'
+          path: '/home/categorias-despesas/',
+          capacidade: ['COD2']
         },
         {
           title: 'Categoria de Pagamento',
-          path: '/users/',
-          capacidade: 'COD2'
+          path: '/home/categorias-pagamentos/',
+          capacidade: ['COD2']
         },
         {
           title: 'Campanha',
           path: '/home/campanhas',
-          capacidade: 'COD2'
+          capacidade: ['COD2']
         },
         {
           title: 'Função',
           path: '/home/funcoes',
-          capacidade: 'COD2'
+          capacidade: ['COD2']
         },
         {
           title: 'Loja',
           path: '/home/lojas',
-          capacidade: 'COD2'
+          capacidade: ['COD2']
         },
         {
           title: 'Meta',
-          path: '/users/',
-          capacidade: 'COD2'
+          path: '/home/metas',
+          capacidade: ['COD2']
         },
         {
           title: 'Meta individual',
-          path: '/users/',
-          capacidade: 'COD2'
+          path: '/home/metas-individuais',
+          capacidade: ['COD2']
         },
         {
           title: 'Ponto extra',
-          path: '/users/',
-          capacidade: 'COD2'
+          path: '/home/pontos-extras',
+          capacidade: ['COD2']
         },
         {
           title: 'Tipo de despesa',
-          path: '/users/',
-          capacidade: 'COD2'
+          path: '/home/tipos-despesas/',
+          capacidade: ['COD2']
         },
         {
-          title: 'Venda direta',
-          path: '/users/',
-          capacidade: 'COD2'
+          title: 'Venda corporativas',
+          path: '/home/vendas-corporativas/',
+          capacidade: ['COD2']
         },
         {
           title: 'Permissões',
-          path: '/users/',
-          capacidade: 'COD2'
+          path: '/home/capacidades',
+          capacidade: ['COD2']
         }
       ]
     },
@@ -313,10 +328,9 @@ export default function Sidebar({ children, user }) {
         <div className="py-4 overflow-y-auto">
           {menuItems.map((item, index) => (
             <div key={index}>
-              {(capacidades.includes(item.capacidade) || capacidades.includes('ADMIN')) && (
+              {hasRequiredCapacidades(item.capacidades, capacidades) && (
                 <div
-                  className={`flex items-center px-4 py-3 cursor-pointer hover:bg-white hover:text-yellow-950 rounded transition-colors ${item.submenu ? 'justify-between' : ''
-                    }`}
+                  className={`flex items-center px-4 py-3 cursor-pointer hover:bg-white hover:text-yellow-950 rounded transition-colors ${item.submenu ? 'justify-between' : ''}`}
                   onClick={() => item.submenu ? toggleSubmenu(index) : navigate(item.path)}
                 >
                   <div className="flex items-center">
@@ -325,8 +339,7 @@ export default function Sidebar({ children, user }) {
                   </div>
                   {isOpen && item.submenu && (
                     <FaChevronDown
-                      className={`w-5 h-5 transition-transform ${expandedMenus[index] ? 'rotate-180' : ''
-                        }`}
+                      className={`w-5 h-5 transition-transform ${expandedMenus[index] ? 'rotate-180' : ''}`}
                     />
                   )}
                 </div>
@@ -334,8 +347,7 @@ export default function Sidebar({ children, user }) {
               {isOpen && item.submenu && expandedMenus[index] && (
                 <div className="bg-base-200 rounded-lg max-h-48 overflow-y-auto">
                   {item.submenu.map((subItem, subIndex) => (
-                    ((capacidades.includes(subItem.capacidade)
-                      || capacidades.includes('ADMIN')) &&
+                    hasRequiredCapacidades(subItem.capacidades, capacidades) && (
                       <div
                         key={subIndex}
                         className="flex items-center pl-12 py-2 cursor-pointer hover:bg-white hover:text-yellow-950 rounded transition-colors"
@@ -343,7 +355,8 @@ export default function Sidebar({ children, user }) {
                       >
                         <FaChevronRight className="w-4 h-4 mr-2" />
                         <span className="text-sm">{subItem.title}</span>
-                      </div>)
+                      </div>
+                    )
                   ))}
                 </div>
               )}

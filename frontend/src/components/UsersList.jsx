@@ -3,7 +3,7 @@ import { FaPlus } from 'react-icons/fa';
 import DataTable from '../../components/common/DataTable';
 import Loading from '../../components/Loading';
 import UserModal from '../../components/modal/UserProfileModal';
-import ConfirmationModal from '../../components/modal/ConfirmationModal';
+import { confirmToastObject } from '../utils/toastObject';
 import useUsuarios from '../../hooks/useUsuarios';
 import { useLojas } from '../../hooks/useLojas';
 import { usePermissions } from '../../hooks/usePermissions';
@@ -38,9 +38,7 @@ export default function UserList() {
     // Local state for modals
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [selectedUserId, setSelectedUserId] = useState(null);
-    const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
-    const [userToDelete, setUserToDelete] = useState(null);
-    const [userNameToDelete, setUserNameToDelete] = useState("");
+
 
     // Filter states
     const [filteredData, setFilteredData] = useState([]);
@@ -114,22 +112,43 @@ export default function UserList() {
             return;
         }
 
-        setUserToDelete(id);
-        setUserNameToDelete(username);
-        setIsDeleteModalOpen(true);
-    }, [checkSpecificPermission]);
+        // Use toast for confirmation instead of modal
+        toast.warn(
+            <div>
+                <p>Tem certeza que deseja excluir o usuário "{username}"?</p>
+                <p className="text-xs mt-1">Esta ação não pode ser desfeita.</p>
+                <div className="flex justify-end mt-2 gap-2">
+                    <button
+                        className="btn btn-xs btn-outline"
+                        onClick={() => toast.dismiss()}
+                    >
+                        Cancelar
+                    </button>
+                    <button
+                        className="btn btn-xs btn-error"
+                        onClick={() => {
+                            toast.dismiss(); // Dismiss the toast first
+                            handleDeleteUser(id); // Then call the delete function
+                        }}
+                    >
+                        Excluir
+                    </button>
+                </div>
+            </div>,
+            confirmToastObject
+        );
+    }, [checkSpecificPermission, handleDeleteUser]);
 
     // Handle delete user confirmation
-    const handleDeleteUser = useCallback(async () => {
+    const handleDeleteUser = useCallback(async (id) => {
         if (!checkSpecificPermission(['COD2'])) {
             toast.warning('Você não tem permissão para excluir usuários');
             return false;
         }
 
         try {
-            await deleteColaborador(userToDelete);
+            await deleteColaborador(id);
             toast.success('Usuário excluído com sucesso');
-            setIsDeleteModalOpen(false);
             refetchColaboradores();
             return true;
         } catch (error) {
@@ -137,7 +156,7 @@ export default function UserList() {
             toast.error('Falha ao excluir usuário');
             return false;
         }
-    }, [userToDelete, checkSpecificPermission, deleteColaborador, refetchColaboradores]);
+    }, [checkSpecificPermission, deleteColaborador, refetchColaboradores]);
 
     // Row click handler
     const handleRowClick = useCallback((row) => {
@@ -176,15 +195,15 @@ export default function UserList() {
     const handleSave = useCallback((userData) => {
         setIsModalOpen(false);
         setSelectedUserId(null);
-        
+
         // Refresh the user list
         refetchColaboradores();
-        
+
         // If this is the current user, dispatch an event to update the sidebar
         if (currentUser && userData && userData.id === currentUser.id) {
             // Dispatch a custom event with the updated user data
-            document.dispatchEvent(new CustomEvent('user-profile-updated', { 
-                detail: userData 
+            document.dispatchEvent(new CustomEvent('user-profile-updated', {
+                detail: userData
             }));
         }
     }, [refetchColaboradores, currentUser]);
@@ -221,8 +240,8 @@ export default function UserList() {
                 accessor: 'profile_img',
                 className: 'w-[50px]',
                 render: (row) => (
-                    <ProfileImage 
-                        publicId={row.profile_img} 
+                    <ProfileImage
+                        publicId={row.profile_img}
                         size="w-8 h-8"
                     />
                 )
@@ -230,21 +249,21 @@ export default function UserList() {
             {
                 header: 'Nome',
                 accessor: 'username',
-                className: 'min-w-[150px]'
+                className: 'min-w-[100px]'
             },
             {
                 header: 'E-mail',
                 accessor: 'email',
-                className: 'min-w-[200px]'
+                className: 'min-w-[100px]'
             },
             buildStoreColumn('Lojas', {
                 maxItems: 2,
                 showDefault: true,
-                className: 'min-w-[150px]'
+                className: 'min-w-[100px]'
             }),
             buildFunctionColumn('Funções', {
                 maxItems: 2,
-                className: 'min-w-[150px]'
+                className: 'min-w-[100px]'
             })
         ];
     }, [colaboradores]);
@@ -321,64 +340,55 @@ export default function UserList() {
                         </label>
                     </div>
                 </div>
-            </div>
 
-            {isLoading ? (
-                <Loading />
-            ) : (
-                <div className="flex justify-center">
-                    <div className="overflow-x-auto">
-                        <DataTable
-                            data={filteredData}
-                            columns={columns}
-                            searchable={false} // We're handling search manually
-                            onRowClick={handleRowClick}
-                            emptyMessage="Nenhum usuário encontrado"
-                            className="table-auto"
-                            // Add these props to match MetaPage approach
-                            includeStatusColumn={true}
-                            statusColumnOptions={{
-                                handleActiveChange: handleActiveChange,
-                                permissionOptions
-                            }}
-                            includeActionsColumn={true}
-                            actionsColumnOptions={{
-                                handlers: {
-                                    onEdit: handleEditUser,
-                                    onDelete: openDeleteModal
-                                },
-                                permissionOptions,
-                                options: {
-                                    showEdit: true,
-                                    showDelete: true,
-                                    nameField: 'username'
-                                }
-                            }}
-                        />
+
+                {isLoading ? (
+                    <Loading />
+                ) : (
+                    <div className="flex justify-center">
+                        <div className="overflow-x-auto">
+                            <DataTable
+                                data={filteredData}
+                                columns={columns}
+                                searchable={false} // We're handling search manually
+                                onRowClick={handleRowClick}
+                                emptyMessage="Nenhum usuário encontrado"
+                                className="table-auto"
+                                // Add these props to match MetaPage approach
+                                includeStatusColumn={true}
+                                statusColumnOptions={{
+                                    handleActiveChange: handleActiveChange,
+                                    permissionOptions
+                                }}
+                                includeActionsColumn={true}
+                                actionsColumnOptions={{
+                                    handlers: {
+                                        onEdit: handleEditUser,
+                                        onDelete: openDeleteModal
+                                    },
+                                    permissionOptions,
+                                    options: {
+                                        showEdit: true,
+                                        showDelete: true,
+                                        nameField: 'username'
+                                    }
+                                }}
+                            />
+                        </div>
                     </div>
-                </div>
-            )}
+                )}
 
-            <UserModal
-                isOpen={isModalOpen}
-                onClose={() => {
-                    setIsModalOpen(false);
-                    setSelectedUserId(null);
-                }}
-                userId={selectedUserId}
-                onSave={handleSave}
-                lojas={lojas}
-            />
-
-            <ConfirmationModal
-                isOpen={isDeleteModalOpen}
-                onClose={() => setIsDeleteModalOpen(false)}
-                onConfirm={handleDeleteUser}
-                title="Excluir Usuário"
-                message={`Tem certeza que deseja excluir o usuário "${userNameToDelete}"? Esta ação não pode ser desfeita.`}
-                confirmText="Excluir"
-                confirmButtonClass="btn-error"
-            />
+                <UserModal
+                    isOpen={isModalOpen}
+                    onClose={() => {
+                        setIsModalOpen(false);
+                        setSelectedUserId(null);
+                    }}
+                    userId={selectedUserId}
+                    onSave={handleSave}
+                    lojas={lojas}
+                />
+            </div>
         </div>
     );
 }

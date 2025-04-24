@@ -8,6 +8,7 @@ import { errorToastObject } from '../utils/toastObject';
 const fetchVendasCorporativas = async () => {
   try {
     const response = await instance.get('venda-corporativa/all');
+    console.log('Vendas corporativas fetched:', response.data);
     return response.data;
   } catch (error) {
     console.error('Error fetching vendas corporativas:', error);

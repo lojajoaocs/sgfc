@@ -9,6 +9,7 @@ import {
 } from "../controller/user.controller.js";
 //import { authMiddleware } from "../middleware/authMiddleware.js";
 import { userAtivo, validateToken } from "../middleware/auth.js";
+import { exportUsuariosToExcel,exportUsuariosToPDF } from "../controller/export.controller.js";
 
 const router = express.Router();
 
@@ -28,5 +29,11 @@ router.put("/update/password/id", validateToken, userAtivo,  updateUserPassword)
 
 router.post("/upload-profile-image", validateToken, userAtivo, upload.single('profile_img'), uploadProfileImage);
 router.delete("/delete-profile-image", validateToken, userAtivo, deleteProfileImage);
+
+//relatótios
+router.get("/export/excel", validateToken, userAtivo, exportUsuariosToExcel)
+router.get("/export/pdf", validateToken, userAtivo, exportUsuariosToPDF)
+router.post("/export/excel", validateToken, userAtivo, exportUsuariosToExcel)
+router.post("/export/pdf", validateToken, userAtivo, exportUsuariosToPDF)
 
 export default router;

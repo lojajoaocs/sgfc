@@ -8,6 +8,7 @@ import { instance } from '../services/axios';
 const fetchCampanhas = async () => {
   try {
     const response = await instance.get('campanha/all');
+    console.log('Fetched campanhas:', response.data);
     return response.data;
   } catch (error) {
     console.error('Error fetching campanhas:', error);

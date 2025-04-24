@@ -16,6 +16,12 @@ import DateFilterButtons from '../../components/filters/DateFilterButtons';
 import SummaryCards from '../../components/summary/SummaryCards';
 import FiltersPanel from '../../components/filters/FiltersPanel';
 import CaixaGroupItem from '../../components/caixa/CaixaGroupItem';
+import AdvancedExportButtons from '../../components/export/AdvancedExportButtons';
+
+import * as XLSX from 'xlsx';
+
+
+
 
 export default function RegistroCaixaPage() {
     // Custom hooks
@@ -53,6 +59,37 @@ export default function RegistroCaixaPage() {
     // Modal states
     const [modalOpen, setModalOpen] = useState(false);
     const [modalData, setModalData] = useState(null);
+
+    /////DELETER
+    const SimpleExportButton = ({ data }) => {
+        const handleExport = () => {
+            // Format data
+            const formattedData = data.map(item => ({
+                'Data': new Date(item.data).toLocaleDateString('pt-BR'),
+                'Descrição': item.descricao || '',
+                'Valor': item.valor
+            }));
+
+            // Create worksheet
+            const worksheet = XLSX.utils.json_to_sheet(formattedData);
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, 'Dados');
+
+            // Generate file
+            XLSX.writeFile(workbook, 'simple_export.xlsx');
+
+            toast.success('Arquivo exportado com sucesso!');
+        };
+
+        return (
+            <button
+                onClick={handleExport}
+                className="btn btn-sm btn-primary"
+            >
+                Export Simples
+            </button>
+        );
+    };
 
     // Handle date filter changes
     const handleDateFilterChange = useCallback((filter) => {
@@ -462,10 +499,8 @@ export default function RegistroCaixaPage() {
     return (
         <div className="p-2 md:p-4 max-w-screen-lg mx-auto">
             <h2 className="text-xl md:text-2xl font-bold my-3 text-center">Registros de Caixa</h2>
-
             {/* Summary Cards */}
             <SummaryCards summaryData={summaryData} isIncome={true} />
-
             {/* Action Buttons */}
             <div className="w-full max-w-6xl mb-4">
                 <div className="flex flex-wrap gap-2 justify-center">
@@ -496,9 +531,31 @@ export default function RegistroCaixaPage() {
                     >
                         {expandAll ? 'Recolher Todos' : 'Expandir Todos'}
                     </button>
+
+                    {/* Add the AdvancedExportButtons component */}
+                    <AdvancedExportButtons
+                        data={groupedData.flatMap(g => g.registros)}
+                        fileName="registros_caixa"
+                        title="Relatório de Registros de Caixa"
+                        type="caixa"
+                        disabled={isLoading || groupedData.length === 0}
+                        filterParams={{
+                            startDate,
+                            endDate,
+                            lojaId: selectedLoja,
+                            tipoPagamentoId: selectedTipo,
+                            categoriaPagamentoId: selectedCategoria,
+                            searchQuery: searchQuery
+                        }}
+                        initialServerSide={false}
+                        showOptions={true}
+                        lojas={lojas}
+                        tiposPagamento={tiposPagamento}
+                        categoriasPagamento={categoriasPagamento}
+                    />
+
                 </div>
             </div>
-
             {/* Date Filter Buttons */}
             <DateFilterButtons
                 activeFilter={dateFilter}

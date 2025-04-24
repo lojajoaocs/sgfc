@@ -9,6 +9,7 @@ import { usePermissions } from '../../hooks/usePermissions';
 import { useDebounce } from '../../hooks/useDebounce';
 import { toast } from 'react-toastify';
 import { formatCurrency } from '../../utils/formattDateCurrency';
+import AdvancedExportButtons from '../../components/export/AdvancedExportButtons';
 
 // Toast confirmation component
 const ToastWithConfirmation = ({ closeToast, onConfirm, metaName }) => (
@@ -51,7 +52,7 @@ export default function MetaPage() {
     } = useMetas();
 
     const { lojas, isLoading: isLoadingLojas } = useLojas();
-    const { isLoading: isLoadingCampanhas } = useCampanhas();
+    const { campanhas, isLoading: isLoadingCampanhas } = useCampanhas();
 
     // Use the usePermissions hook which handles both admin status and specific capabilities
     const { checkPermission } = usePermissions();
@@ -182,19 +183,19 @@ export default function MetaPage() {
     // Calculate progress percentage for a meta
     const calculateProgress = useCallback((meta) => {
         if (!meta.valor || meta.valor === 0) return 0;
-    
+
         // Convert values to numbers if they're strings
         let targetValue = meta.valor;
         let realizedValue = meta.valor_realizado || 0;
-    
+
         if (typeof targetValue === 'string') {
             targetValue = parseFloat(targetValue.replace(/\./g, '').replace(',', '.')) || 0;
         }
-    
+
         if (typeof realizedValue === 'string') {
             realizedValue = parseFloat(realizedValue.replace(/\./g, '').replace(',', '.')) || 0;
         }
-    
+
         // Remove the Math.min(100, ...) to allow progress to exceed 100%
         return Math.round((realizedValue / targetValue) * 100);
     }, []);
@@ -202,11 +203,11 @@ export default function MetaPage() {
     // Determine status based on progress and percentages
     const getMetaStatus = useCallback((meta) => {
         const progress = calculateProgress(meta);
-        
+
         // Calculate the threshold values based on percentages
         const desafioThreshold = 100 + (meta.desafio_percentual || 30);
         const superMetaThreshold = 100 + (meta.super_meta_percentual || 50);
-        
+
         if (progress >= superMetaThreshold) {
             return { status: 'super', label: 'Super Meta', color: 'text-accent' };
         } else if (progress >= desafioThreshold) {
@@ -333,6 +334,18 @@ export default function MetaPage() {
         return Math.min(100, Math.round((grandTotal.realizado / grandTotal.meta) * 100));
     }, [grandTotal]);
 
+    // Export filter parameters
+    const exportFilterParams = useMemo(() => {
+        return {
+            lojaId: selectedLoja || undefined,
+            showActive: showActive || undefined,
+            searchQuery: searchQuery || undefined
+        };
+    }, [selectedLoja, showActive, searchQuery]);
+
+    // Check if user has export permission
+    const canExport = useMemo(() => checkPermission(['EXPORT_META', 'ADMIN']), [checkPermission]);
+
     return (
         <div className="p-2 md:p-4 max-w-screen-lg mx-auto">
             <h2 className="text-xl md:text-2xl font-bold my-3 text-center">Metas</h2>
@@ -367,6 +380,22 @@ export default function MetaPage() {
                     >
                         {expandAll ? 'Recolher Todos' : 'Expandir Todos'}
                     </button>
+
+                    {/* Add the AdvancedExportButtons component with showOptions=true like in CampanhaPage */}
+                    <AdvancedExportButtons
+                        data={filteredMetas}
+                        fileName="metas"
+                        title="Relatório de Metas"
+                        type="metas"
+                        disabled={isLoading || filteredMetas.length === 0 || !canExport}
+                        filterParams={exportFilterParams}
+                        initialServerSide={true}
+                        showOptions={true}
+                        lojas={lojas}
+                        campanhas={campanhas}
+                        excludeFields={['id', 'created_at', 'updated_at']}
+                    />
+
                 </div>
             </div>
 

@@ -8,6 +8,8 @@ import { usePermissions } from '../../hooks/usePermissions';
 import { confirmToastObject } from '../../utils/toastObject';
 import { formatDate } from '../../utils/formattDateCurrency';
 import { getCampaignIconComponent } from '../../utils/campaignIcons';
+import { useLojas } from '../../hooks/useLojas'; // Add this import
+import AdvancedExportButtons from '../../components/export/AdvancedExportButtons'; // Add this import
 
 export default function CampanhaPage() {
   // State for modal
@@ -30,12 +32,16 @@ export default function CampanhaPage() {
     deleteCampanha
   } = useCampanhas();
 
+  // Get lojas data for export
+  const { lojas } = useLojas();
+
   // Check permissions
   const canCreate = useMemo(() => checkPermission(['CREATE_CAMPANHA', 'ADMIN']), [checkPermission]);
   const canEdit = useMemo(() => checkPermission(['EDIT_CAMPANHA', 'ADMIN']), [checkPermission]);
   const canDelete = useMemo(() => checkPermission(['DELETE_CAMPANHA', 'ADMIN']), [checkPermission]);
   const canToggleActive = useMemo(() => checkPermission(['TOGGLE_CAMPANHA', 'ADMIN']), [checkPermission]);
   const hasFullAccess = useMemo(() => checkPermission(['ALL-CAMPANHAS', 'ADMIN']), [checkPermission]);
+  const canExport = useMemo(() => checkPermission(['EXPORT_CAMPANHA', 'ADMIN']), [checkPermission]);
 
   // Filter campanhas based on user permissions
   const filteredCampanhas = useMemo(() => {
@@ -66,6 +72,20 @@ export default function CampanhaPage() {
       return matchesActive && matchesSearch;
     });
   }, [campanhas, showOnlyActive, searchQuery, hasFullAccess, user]);
+
+  const isExpired = useCallback((dataFinal) => {
+    if (!dataFinal) return false;
+
+    // Create date objects for comparison
+    const endDate = new Date(dataFinal);
+    endDate.setHours(23, 59, 59, 999); // Set to end of day
+
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    yesterday.setHours(23, 59, 59, 999); // Set to end of yesterday
+
+    return endDate <= yesterday;
+  }, []);
 
   // Handle row click
   const handleRowClick = useCallback((campanha) => {
@@ -214,12 +234,15 @@ export default function CampanhaPage() {
     {
       header: 'Nome',
       accessor: 'nome',
-      className: 'min-w-[150px]',
+      className: 'min-w-[100px]',
       render: (campanha) => (
         <div className="font-medium text-primary">
           {campanha.nome}
           {!campanha.ativo && (
             <span className="ml-2 badge badge-sm badge-ghost">Inativo</span>
+          )}
+          {campanha.ativo && isExpired(campanha.data_final) && (
+            <span className="ml-2 badge badge-sm badge-warning">Vencida</span>
           )}
         </div>
       )
@@ -227,29 +250,29 @@ export default function CampanhaPage() {
     {
       header: 'Descrição',
       accessor: 'descricao',
-      className: 'min-w-[200px]',
+      className: 'min-w-[100px]',
       render: (campanha) => (
-        <div className="text-sm text-gray-600 truncate max-w-xs">
+        <div className="text-sm text-white truncate max-w-xs">
           {campanha.descricao || 'Sem descrição'}
         </div>
       )
     },
     {
       header: 'Data Início',
-      accessor: 'data_inicio',
-      className: 'w-28',
-      render: (campanha) => formatDate(campanha.data_inicio)
+      accessor: 'data_inicial', // Changed from data_inicio to data_inicial
+      className: 'min-w-[28px]',
+      render: (campanha) => formatDate(campanha.data_inicial) // Changed from data_inicio to data_inicial
     },
     {
       header: 'Data Fim',
-      accessor: 'data_fim',
-      className: 'w-28',
-      render: (campanha) => formatDate(campanha.data_fim)
+      accessor: 'data_final', // Changed from data_fim to data_final
+      className: 'min-w-[28px]',
+      render: (campanha) => formatDate(campanha.data_final) // Changed from data_fim to data_final
     },
     {
       header: 'Lojas',
       accessor: 'lojaCampanhas',
-      className: 'w-20',
+      className: 'min-w-[20px]',
       render: (campanha) => {
         const count = campanha.lojaCampanhas?.length || 0;
         return (
@@ -259,7 +282,7 @@ export default function CampanhaPage() {
         );
       }
     }
-  ], []);
+  ], [isExpired]);
 
   // Create custom search and filters
   const customSearchAndFilters = useMemo(() => (
@@ -294,8 +317,26 @@ export default function CampanhaPage() {
           </>
         )}
       </button>
+
+      {/* Add Export Buttons */}
+      <div className="ml-auto">
+        <AdvancedExportButtons
+          data={filteredCampanhas}
+          fileName="campanhas"
+          title="Relatório de Campanhas"
+          type="campanhas"
+          disabled={isLoading || filteredCampanhas.length === 0 || !canExport}
+          filterParams={{
+            showOnlyActive: showOnlyActive,
+            searchQuery: searchQuery
+          }}
+          initialServerSide={true}
+          showOptions={true}
+          lojas={lojas}
+        />
+      </div>
     </div>
-  ), [showOnlyActive]);
+  ), [showOnlyActive, filteredCampanhas, isLoading, lojas, canExport, searchQuery]);
 
   return (
     <>
@@ -310,14 +351,15 @@ export default function CampanhaPage() {
             subtitle="Gerencie as campanhas do sistema"
             emptyMessage="Nenhuma campanha encontrada. Crie uma nova campanha para começar."
             onRowClick={handleRowClick}
-            showActiveFilter={false} // We're handling this in customSearchAndFilters
+            showActiveFilter={false}
             canCreate={canCreate}
             onCreateClick={handleAddClick}
             createButtonLabel="Nova Campanha"
             searchPlaceholder="Buscar campanhas..."
-            containerWidth="max-w-5xl w-full"
+            containerWidth="max-w-5xl"
             createButtonPosition="top"
             customSearchAndFilters={customSearchAndFilters}
+            getRowClassName={(row) => isExpired(row.data_final) && row.ativo ? 'bg-warning bg-opacity-20' : ''}
             actions={{
               canToggleActive,
               onToggleActive: handleToggleActive,
@@ -342,7 +384,7 @@ export default function CampanhaPage() {
         <CampanhaModal
           isOpen={isModalOpen}
           onClose={handleCloseModal}
-          campanhaId={selectedCampanhaId}
+          campanha={selectedCampanhaId ? campanhas.find(c => c.id === selectedCampanhaId) : null}
           onSave={handleSave}
           canCreate={canCreate}
           canEdit={canEdit}
@@ -353,3 +395,4 @@ export default function CampanhaPage() {
     </>
   );
 }
+

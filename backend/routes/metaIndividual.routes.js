@@ -1,6 +1,7 @@
 import express from 'express';
 import { createMetaIndividual, deleteMetaIndividual, getAllMetaIndividual, getAllMetaIndividualByUser, getMetaIndividual,  updateMetaIndividual } from '../controller/metaIndividual.controller.js';
 import { validateToken } from '../middleware/auth.js';
+import { exportLojasToPDF, exportMetasIndividuaisToExcel, exportMetasIndividuaisToPDF } from '../controller/export.controller.js';
 
 const router = express.Router();
 
@@ -11,5 +12,11 @@ router.post("/all-individual-metas/id", validateToken, getAllMetaIndividualByUse
 router.post("/create", validateToken, createMetaIndividual);
 router.put("/update/id", validateToken, updateMetaIndividual);
 router.delete("/delete/id", validateToken, deleteMetaIndividual);
+
+//relatorios
+router.get("/export/excel", validateToken, exportMetasIndividuaisToExcel);
+router.get("/export/pdf", validateToken, exportMetasIndividuaisToPDF);
+router.post("/export/excel", validateToken, exportMetasIndividuaisToExcel);
+router.post("/export/pdf", validateToken, exportMetasIndividuaisToPDF);
 
 export default router;

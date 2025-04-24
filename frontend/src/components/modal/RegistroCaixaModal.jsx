@@ -16,7 +16,6 @@ import {
     FaChevronDown,
     FaChevronUp
 } from 'react-icons/fa';
-import ConfirmationModal from './ConfirmationModal';
 import Loading from '../Loading';
 import {
     formatCurrencyInput,
