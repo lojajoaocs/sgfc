@@ -36,7 +36,7 @@ import lojaCampanhaRoute from "./routes/lojaCampanha.routes.js";
 import vendaCorporativaFuncionarioRoute from "./routes/vendaCorporativaFuncionario.routes.js";
 import pontoExtraFuncionarioRoute from "./routes/pontoExtraFunctionario.routes.js";
 import lojaFuncionarioRoute from "./routes/lojaFuncionario.routes.js";
-
+import dashboardRoute from "./routes/dashboard.routes.js";
 
 
 import { errorHandler } from "./middleware/errorHandler.js"
@@ -112,6 +112,7 @@ app.use('/api/loja-campanha', lojaCampanhaRoute);
 app.use('/api/ponto-extra-funcionario', pontoExtraFuncionarioRoute);
 app.use('/api/venda-corporativa-funcionario', vendaCorporativaFuncionarioRoute);
 app.use('/api/loja-funcionario', lojaFuncionarioRoute);
+app.use('/api/dashboard', dashboardRoute);
 
 app.listen(PORT, () => {
   console.log(`Server Listen on port ${PORT}`);

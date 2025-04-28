@@ -1,15 +1,17 @@
 import { useNavigate } from 'react-router-dom';
 import {
   FaBars, FaSignOutAlt, FaHome, FaTools, FaUsers, FaChartBar,
-  FaCog, FaChevronDown, FaChevronRight, FaFile, FaRegUser, FaSignInAlt, FaFileAlt
+  FaCog, FaChevronDown, FaChevronRight, FaFile, FaRegUser, FaSignInAlt, FaFileAlt,
+  FaCashRegister
 } from 'react-icons/fa';
-import { useEffect, useState } from 'react';
+import { GiExpense } from "react-icons/gi";
+
+import { useEffect, useState, useMemo } from 'react';
 import PropTypes from 'prop-types';
 import avatar from '../assets/avatar.jpg';
 import CurrentUserModal from './modal/CurrentUserModal.jsx';
-import getCapacidades from '../services/getCapacidades.js';
 import useUsuarios from '../hooks/useUsuarios.js';
-
+import { usePermissions } from '../hooks/usePermissions.js';
 
 export default function Sidebar({ children, user }) {
 
@@ -29,25 +31,26 @@ export default function Sidebar({ children, user }) {
   // Use state to store the profile image URL
   const [userImgSrc, setUserImgSrc] = useState(avatar);
 
-  const hasRequiredCapacidades = (requiredCapacidades, userCapacidades) => {
-    // If no capacidades required, show the item
-    if (!requiredCapacidades || requiredCapacidades.length === 0) {
-      return true;
-    }
+  // Get the checkPermission function from usePermissions
+  const { checkPermission } = usePermissions();
 
-    // Admin always has access
-    if (userCapacidades.includes('ADMIN')) {
-      return true;
-    }
+  // Check if user has admin or view-all-menu permissions
+  const hasFullMenuAccess = useMemo(() =>
+    checkPermission(['ADMIN', 'VIEW-ALL-MENU']),
+    [checkPermission]
+  );
 
-    // If requiredCapacidades is a string, convert it to an array
-    const requiredArray = Array.isArray(requiredCapacidades)
-      ? requiredCapacidades
-      : [requiredCapacidades];
+  // Check if user has permission to view a menu item
+  const hasMenuPermission = useMemo(() => (permissionCode) => {
+    // If user has full menu access (ADMIN or VIEW-ALL-MENU), always return true
+    if (hasFullMenuAccess) return true;
 
-    // Check if user has at least one of the required capacidades
-    return requiredArray.some(cap => userCapacidades.includes(cap));
-  };
+    // If no permission code is provided, allow access
+    if (!permissionCode) return true;
+
+    // Check for specific permission
+    return checkPermission([permissionCode]);
+  }, [checkPermission, hasFullMenuAccess]);
 
   useEffect(() => {
     if (user?.profile_img) {
@@ -145,121 +148,163 @@ export default function Sidebar({ children, user }) {
     console.log("Updated User Details:", data);
   };
 
-
-  //let userImg;
-
-  let capacidades = [];
-  if (user?.capacidades) {
-    capacidades = getCapacidades(user?.capacidades);
-  }
-
-  //user?.profileImg ? userImg = user?.profileImg : userImg = avatar;
-
   const menuItems = [
     {
       title: 'Dashboard',
       icon: <FaHome className="w-5 h-5" />,
       path: '/home/dashboard',
-      capacidade: ['COD2']
+      permission: 'VIEW-MENU-DASHBOARD'
     },
     {
-      title: 'Users',
+      title: 'Usuários',
       icon: <FaUsers className="w-5 h-5" />,
-      capacidade: ['COD2'],
+      permission: 'VIEW-MENU-USERS',
       submenu: [
         {
           title: 'All Users',
           path: '/home/users',
-          capacidade: ['COD2']
+          permission: 'VIEW-MENU-USERS-ALL'
         },
       ]
     },
     {
-      title: 'Reports',
+      title: 'Relatórios',
       icon: <FaFile className="w-5 h-5" />,
-      capacidade: ['COD2'],
+      permission: 'VIEW-MENU-REPORTS',
       submenu: [
-        { title: 'Sales Report', path: '/reports/sales' },
-        { title: 'Analytics', path: '/reports/analytics' }
+        {
+          title: 'Sales Report',
+          path: '/reports/sales',
+          permission: 'VIEW-MENU-REPORTS-SALES'
+        },
+        {
+          title: 'Analytics',
+          path: '/reports/analytics',
+          permission: 'VIEW-MENU-REPORTS-ANALYTICS'
+        }
       ]
     },
     {
-      title: 'Statistics',
+      title: 'Estatísticas',
       icon: <FaChartBar className="w-5 h-5" />,
       path: '/statistics',
-      capacidade: ['COD2']
+      permission: 'VIEW-MENU-STATISTICS'
     },
     {
       title: 'Settings',
       icon: <FaTools className="w-5 h-5" />,
       path: '/settings',
-      capacidade: ['COD2']
+      permission: 'VIEW-MENU-SETTINGS'
     },
     {
       title: 'Cadastros',
       icon: <FaFileAlt className="w-5 h-5" />,
-      capacidade: ['COD2'],
+      permission: 'VIEW-MENU-CADASTROS',
       submenu: [
         {
           title: 'Usuários',
           path: '/home/users',
-          capacidade: ['COD2']
+          permission: 'VIEW-MENU-CADASTROS-USUARIOS'
         },
         {
           title: 'Categoria de despesa',
           path: '/home/categorias-despesas/',
-          capacidade: ['COD2']
+          permission: 'VIEW-MENU-CADASTROS-CATEGORIAS-DESPESAS'
         },
         {
           title: 'Categoria de Pagamento',
           path: '/home/categorias-pagamentos/',
-          capacidade: ['COD2']
+          permission: 'VIEW-MENU-CADASTROS-CATEGORIAS-PAGAMENTOS'
         },
         {
           title: 'Campanha',
           path: '/home/campanhas',
-          capacidade: ['COD2']
+          permission: 'VIEW-MENU-CADASTROS-CAMPANHAS'
         },
         {
           title: 'Função',
           path: '/home/funcoes',
-          capacidade: ['COD2']
+          permission: 'VIEW-MENU-CADASTROS-FUNCOES'
         },
         {
           title: 'Loja',
           path: '/home/lojas',
-          capacidade: ['COD2']
+          permission: 'VIEW-MENU-CADASTROS-LOJAS'
         },
         {
           title: 'Meta',
           path: '/home/metas',
-          capacidade: ['COD2']
+          permission: 'VIEW-MENU-CADASTROS-METAS'
         },
         {
           title: 'Meta individual',
           path: '/home/metas-individuais',
-          capacidade: ['COD2']
+          permission: 'VIEW-MENU-CADASTROS-METAS-INDIVIDUAIS'
         },
         {
           title: 'Ponto extra',
           path: '/home/pontos-extras',
-          capacidade: ['COD2']
+          permission: 'VIEW-MENU-CADASTROS-PONTOS-EXTRAS'
         },
         {
           title: 'Tipo de despesa',
           path: '/home/tipos-despesas/',
-          capacidade: ['COD2']
+          permission: 'VIEW-MENU-CADASTROS-TIPOS-DESPESAS'
         },
         {
           title: 'Venda corporativas',
           path: '/home/vendas-corporativas/',
-          capacidade: ['COD2']
+          permission: 'VIEW-MENU-CADASTROS-VENDAS-CORPORATIVAS'
         },
         {
           title: 'Permissões',
           path: '/home/capacidades',
-          capacidade: ['COD2']
+          permission: 'VIEW-MENU-CADASTROS-PERMISSOES'
         }
+      ]
+    },
+    {
+      title: 'Caixas',
+      icon: <FaCashRegister className="w-5 h-5" />,
+      permission: 'VIEW-MENU-CAIXAS',
+      submenu: [
+        {
+          title: 'Caixa',
+          path: '/home/registros-caixas',
+          permission: 'VIEW-MENU-CAIXAS-REGISTROS'
+        },
+        {
+          title: 'Ponto Extra',
+          path: '/home/registros-caixas-pe',
+          permission: 'VIEW-MENU-CAIXAS-PONTOS-EXTRAS'
+        },
+        {
+          title: 'VCG',
+          path: '/home/registros-caixas-vcg',
+          permission: 'VIEW-MENU-CAIXAS-VCG'
+        },
+      ]
+    },
+    {
+      title: 'Despesas',
+      icon: <GiExpense className="w-5 h-5" />,
+      permission: 'VIEW-MENU-DESPESAS',
+      submenu: [
+        {
+          title: 'Despesas',
+          path: '/home/registros-despesas',
+          permission: 'VIEW-MENU-DESPESAS-REGISTROS'
+        },
+        {
+          title: 'Ponto Extra',
+          path: '/home/registros-despesas-pe',
+          permission: 'VIEW-MENU-DESPESAS-PONTOS-EXTRAS'
+        },
+        {
+          title: 'VCG',
+          path: '/home/registros-despesas-vcg',
+          permission: 'VIEW-MENU-DESPESAS-VCG'
+        },
       ]
     },
   ];
@@ -295,11 +340,9 @@ export default function Sidebar({ children, user }) {
 
         {/* User Profile Section */}
         <div className="flex flex-col items-center pt-8 pb-6 border-b border-white">
-          {/*<div className="relative" onClick={() => setIsProfileOpen(true)}>*/}
           <div className="relative" onClick={openModal}>
             <div className="w-16 h-16 rounded-full bg-white overflow-hidden cursor-pointer hover:opacity-80 transition-opacity">
               <img
-                //src={!userImg ? avatar : userImg}
                 src={userImgSrc}
                 alt="Profile"
                 className="w-full h-full object-cover"
@@ -328,7 +371,7 @@ export default function Sidebar({ children, user }) {
         <div className="py-4 overflow-y-auto">
           {menuItems.map((item, index) => (
             <div key={index}>
-              {hasRequiredCapacidades(item.capacidades, capacidades) && (
+              {hasMenuPermission(item.permission) && (
                 <div
                   className={`flex items-center px-4 py-3 cursor-pointer hover:bg-white hover:text-yellow-950 rounded transition-colors ${item.submenu ? 'justify-between' : ''}`}
                   onClick={() => item.submenu ? toggleSubmenu(index) : navigate(item.path)}
@@ -347,7 +390,7 @@ export default function Sidebar({ children, user }) {
               {isOpen && item.submenu && expandedMenus[index] && (
                 <div className="bg-base-200 rounded-lg max-h-48 overflow-y-auto">
                   {item.submenu.map((subItem, subIndex) => (
-                    hasRequiredCapacidades(subItem.capacidades, capacidades) && (
+                    hasMenuPermission(subItem.permission) && (
                       <div
                         key={subIndex}
                         className="flex items-center pl-12 py-2 cursor-pointer hover:bg-white hover:text-yellow-950 rounded transition-colors"
@@ -399,8 +442,9 @@ export default function Sidebar({ children, user }) {
     </div>
   );
 };
-
+/* 
 Sidebar.propTypes = {
   children: PropTypes.node.isRequired,
+  user: PropTypes.object
 };
-
+ */
