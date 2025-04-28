@@ -95,7 +95,8 @@ export const useMetasIndividuais = () => {
       queryKey: ['metaIndividual', id],
       queryFn: () => fetchMetaIndividualById(id),
       enabled: !!id, // Only run if ID is provided
-      staleTime: 5 * 60 * 1000,
+      staleTime: 0,
+      cacheTime: 5 * 60 * 1000,
       onError: (error) => {
         console.error(`Failed to fetch meta individual with id ${id}:`, error);
         toast.error('Falha ao carregar detalhes da meta individual', errorToastObject);

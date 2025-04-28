@@ -38,9 +38,9 @@ const fetchMetaById = async (id) => {
 
 const fetchAvailableUsers = async ({ metaId, userId }) => {
   try {
-    const response = await instance.post('meta/all-user-available/id', { 
+    const response = await instance.post('meta/all-user-available/id', {
       meta_id: metaId,
-      user_id: userId 
+      user_id: userId
     });
     return response.data;
   } catch (error) {
@@ -85,6 +85,16 @@ const deleteMeta = async (id) => {
     return response.data;
   } catch (error) {
     console.error('Error deleting meta:', error);
+    throw error;
+  }
+};
+
+const updateMetaIndividualWithParent = async (data) => {
+  try {
+    const response = await instance.put('meta-individual/update-with-parent/id', data);
+    return response.data;
+  } catch (error) {
+    console.error('Error updating meta individual with parent:', error);
     throw error;
   }
 };
@@ -180,6 +190,19 @@ export const useMetas = () => {
     }
   });
 
+  const updateMetaIndividualWithParentMutation = useMutation({
+    mutationFn: updateMetaIndividualWithParent,
+    onSuccess: () => {  // Remove the unused 'data' parameter
+      queryClient.invalidateQueries({ queryKey: ['metas'] });
+      queryClient.invalidateQueries({ queryKey: ['metasIndividuais'] });
+      toast.success('Meta atualizada com sucesso!');
+    },
+    onError: (error) => {
+      console.error('Error updating meta individual with parent:', error);
+      toast.error(error.response?.data?.error || 'Erro ao atualizar meta individual', errorToastObject);
+    }
+  });
+
   // Mutation to update meta status
   const statusMutation = useMutation({
     mutationFn: updateMetaStatus,
@@ -210,7 +233,7 @@ export const useMetas = () => {
   // Use useMemo for filtering
   const filteredMetas = useMemo(() => {
     let filtered = metas;
-    
+
     if (searchQuery) {
       filtered = metas.filter(meta => {
         if (searchField === 'valor') {
@@ -222,15 +245,15 @@ export const useMetas = () => {
         }
       });
     }
-    
+
     if (showActive) {
       filtered = filtered.filter(meta => meta.ativo);
     }
-    
+
     if (selectedLoja) {
       filtered = filtered.filter(meta => meta.loja_id === selectedLoja);
     }
-    
+
     return filtered;
   }, [metas, searchQuery, searchField, showActive, selectedLoja]);
 
@@ -243,7 +266,7 @@ export const useMetas = () => {
     // Data
     metas,
     filteredMetas,
-    
+
     // Filters
     searchField,
     searchQuery,
@@ -253,7 +276,7 @@ export const useMetas = () => {
     setSearchQuery,
     setShowActive,
     setSelectedLoja,
-    
+
     // Status
     isLoading,
     error,
@@ -261,7 +284,8 @@ export const useMetas = () => {
     isUpdating: updateMutation.isPending,
     isUpdatingStatus: statusMutation.isPending,
     isDeleting: deleteMutation.isPending,
-    
+    isUpdatingWithParent: updateMetaIndividualWithParentMutation.isPending,
+
     // Actions
     refetchMetas,
     getMetaById,
@@ -271,7 +295,8 @@ export const useMetas = () => {
     createMeta: createMutation.mutateAsync,
     updateMeta: updateMutation.mutateAsync,
     updateMetaStatus: statusMutation.mutateAsync,
-    deleteMeta: deleteMutation.mutateAsync
+    deleteMeta: deleteMutation.mutateAsync,
+    updateMetaIndividualWithParent: updateMetaIndividualWithParentMutation.mutateAsync
   };
 };
 
@@ -284,6 +309,7 @@ export const metaService = {
   createMeta,
   updateMeta,
   updateMetaStatus,
-  deleteMeta
+  deleteMeta,
+  updateMetaIndividualWithParent
 };
 

@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useMemo } from 'react';
-import { FaPlus, FaFilter, FaChevronDown, FaChevronRight, FaEdit, FaTrash, FaCalendarAlt, FaChartLine } from 'react-icons/fa';
+import { FaPlus, FaFilter, FaChevronDown, FaChevronRight, FaEdit, FaTrash, FaCalendarAlt, FaChartLine, FaTrophy, FaUserAlt } from 'react-icons/fa';
 import Loading from '../../components/Loading';
 import MetaIndividualModal from '../../components/modal/MetaIndividualModal';
 import { useMetasIndividuais } from '../../hooks/useMetasIndividuais';
@@ -11,6 +11,7 @@ import { formatCurrency } from '../../utils/formattDateCurrency';
 import { toast } from 'react-toastify';
 import AdvancedExportButtons from '../../components/export/AdvancedExportButtons';
 import { useLojas } from '../../hooks/useLojas';
+import EnhancedDataTable from '../../components/common/EnhancedDataTable';
 
 export default function MetaIndividualPage() {
     // Custom hooks for data and state management
@@ -33,38 +34,97 @@ export default function MetaIndividualPage() {
     const { metas } = useMetas();
     const { lojas } = useLojas();
 
-    const { colaboradores } = useUsuarios({
+    const { colaboradores, useCurrentUser } = useUsuarios({
         initialFetch: true,
         useCache: true
     });
 
     const { checkPermission } = usePermissions();
+    const { data: currentUser } = useCurrentUser();
 
     // Local state for modals
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [selectedMetaIndividualId, setSelectedMetaIndividualId] = useState(null);
 
     // State for expandable rows
-    const [expandedGroups, setExpandedGroups] = useState({});
+    //const [expandedGroups, setExpandedGroups] = useState({});
     const [expandAll, setExpandAll] = useState(false);
     const [showFilters, setShowFilters] = useState(false);
+    const [expandedRowId, setExpandedRowId] = useState(null);
 
     // Debounced search
     const debouncedSearch = useDebounce((query) => {
         setSearchQuery(query);
     }, 300);
 
+    // Permission checks
+    const hasFullAccess = useMemo(() =>
+        checkPermission(['ADMIN', 'ALL-META-INDIVIDUAL']),
+        [checkPermission]
+    );
+
+    const canCreateMeta = useMemo(() =>
+        checkPermission(['ADMIN', 'CREATE_META_INDIVIDUAL']),
+        [checkPermission]
+    );
+
+    const canEditSelf = useMemo(() =>
+        checkPermission(['ADMIN', 'EDIT_META_INDIVIDUAL']),
+        [checkPermission]
+    );
+
+    const canEditOthers = useMemo(() =>
+        checkPermission(['ADMIN', 'ALL-META-INDIVIDUAL-EDIT']),
+        [checkPermission]
+    );
+
+    const canDeleteSelf = useMemo(() =>
+        checkPermission(['ADMIN', 'DELETE_META_INDIVIDUAL']),
+        [checkPermission]
+    );
+
+    const canDeleteOthers = useMemo(() =>
+        checkPermission(['ADMIN', 'ALL-META-INDIVIDUAL-DELETE']),
+        [checkPermission]
+    );
+
+    const canToggleStatus = useMemo(() =>
+        checkPermission(['ADMIN', 'UPDATE_META_INDIVIDUAL_STATUS']),
+        [checkPermission]
+    );
+
+    const canExport = useMemo(() =>
+        checkPermission(['EXPORT_META_INDIVIDUAL', 'ADMIN', 'ALL-META-INDIVIDUAL']),
+        [checkPermission]
+    );
+
+    // Get visible metas based on permissions
+    const visibleMetas = useMemo(() => {
+        if (hasFullAccess) {
+            return filteredMetasIndividuais;
+        }
+        return filteredMetasIndividuais.filter(meta => meta.colaborador_id === currentUser?.id);
+    }, [filteredMetasIndividuais, hasFullAccess, currentUser]);
+
     // Optimized handleActiveChange with permission check
-    const handleActiveChange = useCallback(async (id, ativo) => {
-        if (!checkPermission(['ADMIN', 'UPDATE_META_INDIVIDUAL_STATUS'])) {
-            toast.warning('Você não tem permissão para alterar o status');
+    const handleActiveChange = useCallback(async (metaIndividual) => {
+        // Check if this is the user's own meta or if they have permission to toggle status
+        const isOwnMeta = metaIndividual.colaborador_id === currentUser?.id;
+
+        if (isOwnMeta && !canToggleStatus) {
+            toast.warning('Você não tem permissão para alterar o status da sua meta');
+            return;
+        }
+
+        if (!isOwnMeta && !canToggleStatus) {
+            toast.warning('Você não tem permissão para alterar o status de metas de outros usuários');
             return;
         }
 
         try {
             await updateMetaIndividual({
-                id,
-                ativo: !ativo
+                id: metaIndividual.id,
+                ativo: !metaIndividual.ativo
             });
             toast.success('Status atualizado com sucesso');
             // Refresh the data to update totals
@@ -73,19 +133,27 @@ export default function MetaIndividualPage() {
             console.error('Failed to update status:', error);
             toast.error('Falha ao atualizar status');
         }
-    }, [checkPermission, updateMetaIndividual, refetchMetasIndividuais]);
+    }, [canToggleStatus, updateMetaIndividual, refetchMetasIndividuais, currentUser]);
 
-    // Define the delete function inside openDeleteModal
-    const openDeleteModal = useCallback((id, nome) => {
-        if (!checkPermission(['ADMIN', 'DELETE_META_INDIVIDUAL'])) {
-            toast.warning('Você não tem permissão para excluir metas individuais');
+    // Define the delete function
+    const handleDeleteMetaIndividual = useCallback((metaIndividual) => {
+        // Check if this is the user's own meta or if they have permission to delete others
+        const isOwnMeta = metaIndividual.colaborador_id === currentUser?.id;
+
+        if (isOwnMeta && !canDeleteSelf) {
+            toast.warning('Você não tem permissão para excluir suas metas individuais');
+            return;
+        }
+
+        if (!isOwnMeta && !canDeleteOthers) {
+            toast.warning('Você não tem permissão para excluir metas individuais de outros usuários');
             return;
         }
 
         // Use toast with confirmation buttons instead of a modal
         toast.info(
             <div>
-                <p>Tem certeza que deseja excluir a meta individual "{nome}"?</p>
+                <p>Tem certeza que deseja excluir a meta individual "{metaIndividual.meta?.nome || 'Meta'}"?</p>
                 <p className="text-sm text-error mt-1">Esta ação não pode ser desfeita.</p>
                 <div className="flex justify-end gap-2 mt-2">
                     <button
@@ -98,9 +166,10 @@ export default function MetaIndividualPage() {
                         className="btn btn-xs btn-error"
                         onClick={async () => {
                             try {
-                                await deleteMetaIndividual(id);
+                                await deleteMetaIndividual(metaIndividual.id);
                                 toast.success('Meta individual excluída com sucesso');
                                 toast.dismiss();
+                                refetchMetasIndividuais();
                             } catch (error) {
                                 console.error('Failed to delete meta individual:', error);
                                 toast.error('Falha ao excluir meta individual');
@@ -118,36 +187,50 @@ export default function MetaIndividualPage() {
                 draggable: false
             }
         );
-    }, [checkPermission, deleteMetaIndividual]);
+    }, [canDeleteSelf, canDeleteOthers, deleteMetaIndividual, currentUser, refetchMetasIndividuais]);
 
     // Row click handler with permission check
     const handleRowClick = useCallback((metaIndividual) => {
-        // Allow viewing details for all users
-        setSelectedMetaIndividualId(metaIndividual.id);
-        setIsModalOpen(true);
-    }, []);
+        // Check if this is the user's own meta or if they have permission to view others
+        const isOwnMeta = metaIndividual.colaborador_id === currentUser?.id;
+
+        if (!isOwnMeta && !hasFullAccess) {
+            toast.warning('Você não tem permissão para visualizar metas individuais de outros usuários');
+            return;
+        }
+
+        setExpandedRowId(expandedRowId === metaIndividual.id ? null : metaIndividual.id);
+    }, [hasFullAccess, currentUser, expandedRowId]);
 
     // New meta handler with permission check
     const handleNewMetaIndividual = useCallback(() => {
-        if (!checkPermission(['ADMIN', 'CREATE_META_INDIVIDUAL'])) {
+        if (!canCreateMeta) {
             toast.warning('Você não tem permissão para criar metas individuais');
             return;
         }
 
         setSelectedMetaIndividualId(null);
         setIsModalOpen(true);
-    }, [checkPermission]);
+    }, [canCreateMeta]);
 
     // Edit meta handler with permission check
-    const handleEditMetaIndividual = useCallback((id) => {
-        if (!checkPermission(['ADMIN', 'EDIT_META_INDIVIDUAL'])) {
-            toast.warning('Você não tem permissão para editar metas individuais');
+    const handleEditMetaIndividual = useCallback((metaIndividual) => {
+        // Check if this is the user's own meta or if they have permission to edit others
+        const isOwnMeta = metaIndividual.colaborador_id === currentUser?.id;
+
+        if (isOwnMeta && !canEditSelf) {
+            toast.warning('Você não tem permissão para editar suas metas individuais');
             return;
         }
 
-        setSelectedMetaIndividualId(id);
+        if (!isOwnMeta && !canEditOthers) {
+            toast.warning('Você não tem permissão para editar metas individuais de outros usuários');
+            return;
+        }
+
+        setSelectedMetaIndividualId(metaIndividual.id);
         setIsModalOpen(true);
-    }, [checkPermission]);
+    }, [canEditSelf, canEditOthers, currentUser]);
 
     const handleCloseModal = useCallback(() => {
         setIsModalOpen(false);
@@ -163,16 +246,21 @@ export default function MetaIndividualPage() {
         debouncedSearch(e.target.value);
     };
 
-    // Toggle expanded state for a group
-    const toggleGroup = useCallback((colaboradorId) => {
-        setExpandedGroups(prev => ({ ...prev, [colaboradorId]: !prev[colaboradorId] }));
-    }, []);
+    /*  // Toggle expanded state for a group
+     const toggleGroup = useCallback((colaboradorId) => {
+         setExpandedGroups(prev => ({ ...prev, [colaboradorId]: !prev[colaboradorId] }));
+     }, []); */
 
     // Group metas by colaborador
     const groupedMetasIndividuais = useMemo(() => {
         if (!filteredMetasIndividuais || filteredMetasIndividuais.length === 0) return {};
 
-        return filteredMetasIndividuais.reduce((acc, metaIndividual) => {
+        // If user doesn't have full access, only show their own metas
+        const visibleMetas = hasFullAccess
+            ? filteredMetasIndividuais
+            : filteredMetasIndividuais.filter(meta => meta.colaborador_id === currentUser?.id);
+
+        return visibleMetas.reduce((acc, metaIndividual) => {
             // Include all metas, both active and inactive
             const colaboradorId = metaIndividual.colaborador_id || 'unknown';
             const colaboradorName = metaIndividual.colaborador?.username || metaIndividual.colaborador?.email || 'Colaborador Desconhecido';
@@ -188,26 +276,24 @@ export default function MetaIndividualPage() {
             acc[colaboradorId].metasIndividuais.push(metaIndividual);
             return acc;
         }, {});
-    }, [filteredMetasIndividuais]);
+    }, [filteredMetasIndividuais, hasFullAccess, currentUser]);
 
     // Toggle expand all groups
     const toggleExpandAll = useCallback(() => {
         const newExpandAll = !expandAll;
         setExpandAll(newExpandAll);
 
-        const newExpandedGroups = {};
-        if (groupedMetasIndividuais) {
-            Object.keys(groupedMetasIndividuais).forEach(colaboradorId => {
-                newExpandedGroups[colaboradorId] = newExpandAll;
-            });
+        // If we're expanding all, set expandedRowId to the first item's ID
+        // If we're collapsing all, set expandedRowId to null
+        if (newExpandAll && visibleMetas.length > 0) {
+            setExpandedRowId(visibleMetas[0].id);
+        } else {
+            setExpandedRowId(null);
         }
-
-        setExpandedGroups(newExpandedGroups);
-    }, [expandAll, groupedMetasIndividuais]);
+    }, [expandAll, visibleMetas]);
 
     // Calculate total value for each colaborador
     const groupTotals = useMemo(() => {
-        // Existing code...
         if (!groupedMetasIndividuais) return [];
 
         return Object.values(groupedMetasIndividuais).map(group => {
@@ -275,13 +361,16 @@ export default function MetaIndividualPage() {
         };
     }, [selectedMeta, selectedColaborador, searchQuery, searchField]);
 
-    // Check if user has export permission
-    const canExport = useMemo(() => checkPermission(['EXPORT_META_INDIVIDUAL', 'ADMIN']), [checkPermission]);
-
+    // Calculate achievement counts
     const achievementCounts = useMemo(() => {
         if (!filteredMetasIndividuais) return { desafio: 0, super: 0 };
 
-        return filteredMetasIndividuais.reduce((counts, meta) => {
+        // If user doesn't have full access, only count their own metas
+        const visibleMetas = hasFullAccess
+            ? filteredMetasIndividuais
+            : filteredMetasIndividuais.filter(meta => meta.colaborador_id === currentUser?.id);
+
+        return visibleMetas.reduce((counts, meta) => {
             // Skip inactive metas
             if (!meta.ativo) return counts;
 
@@ -305,10 +394,357 @@ export default function MetaIndividualPage() {
 
             return counts;
         }, { desafio: 0, super: 0 });
-    }, [filteredMetasIndividuais]);
+    }, [filteredMetasIndividuais, hasFullAccess, currentUser]);
+
+    // Define columns for the data table
+    const columns = useMemo(() => [
+        {
+            header: 'Meta',
+            accessor: 'meta.nome',
+            className: 'min-w-[150px]',
+            render: (meta) => (
+                <div className="font-medium">
+                    {meta.meta?.nome || '-'}
+                    {!meta.ativo && (
+                        <span className="ml-2 badge badge-sm badge-ghost">Inativo</span>
+                    )}
+                </div>
+            )
+        },
+        {
+            header: 'Colaborador',
+            accessor: 'colaborador.username',
+            className: 'min-w-[150px]',
+            render: (meta) => (
+                <div className="font-medium">
+                    {meta.colaborador?.username || meta.colaborador?.email || 'N/A'}
+                </div>
+            )
+        },
+        {
+            header: 'Meta Individual',
+            accessor: 'valor_meta',
+            className: 'text-right min-w-[120px]',
+            render: (meta) => (
+                <div className="font-medium">
+                    {typeof meta.valor_meta === 'number'
+                        ? `R$ ${formatCurrency(meta.valor_meta)}`
+                        : `R$ ${meta.valor_meta || '0,00'}`}
+                </div>
+            )
+        },
+        {
+            header: 'Realizado',
+            accessor: 'valor_realizado',
+            className: 'text-right min-w-[120px]',
+            render: (meta) => (
+                <div className="font-medium">
+                    {typeof meta.valor_realizado === 'number'
+                        ? `R$ ${formatCurrency(meta.valor_realizado)}`
+                        : `R$ ${meta.valor_realizado || '0,00'}`}
+                </div>
+            )
+        },
+        {
+            header: 'Progresso',
+            accessor: 'progresso',
+            className: 'text-center min-w-[120px]',
+            render: (meta) => {
+                // Calculate percentage for this meta
+                let valorMeta = 0;
+                let valorRealizado = 0;
+
+                if (typeof meta.valor_meta === 'number') {
+                    valorMeta = meta.valor_meta;
+                } else if (typeof meta.valor_meta === 'string') {
+                    valorMeta = parseFloat(meta.valor_meta.replace(/\./g, '').replace(',', '.')) || 0;
+                }
+
+                if (typeof meta.valor_realizado === 'number') {
+                    valorRealizado = meta.valor_realizado;
+                } else if (typeof meta.valor_realizado === 'string') {
+                    valorRealizado = parseFloat(meta.valor_realizado.replace(/\./g, '').replace(',', '.')) || 0;
+                }
+
+                const percentage = valorMeta > 0 ? (valorRealizado / valorMeta) * 100 : 0;
+
+                // Calculate achievement level
+                const desafioThreshold = 100 + (meta.desafio_percentual || 30);
+                const superMetaThreshold = 100 + (meta.super_meta_percentual || 50);
+
+                let progressClass = 'progress-success';
+
+                if (percentage >= superMetaThreshold) {
+                    progressClass = 'progress-secondary';
+                } else if (percentage >= desafioThreshold) {
+                    progressClass = 'progress-info';
+                }
+
+                return (
+                    <div className="flex items-center justify-center gap-1">
+                        <progress
+                            className={`progress ${progressClass} w-16`}
+                            value={Math.min(100, percentage)}
+                            max="100"
+                        ></progress>
+                        <span className="text-xs">{percentage.toFixed(1)}%</span>
+                    </div>
+                );
+            }
+        },
+        {
+            header: 'Status',
+            accessor: 'status',
+            className: 'text-center min-w-[100px]',
+            render: (meta) => {
+                // Calculate percentage for this meta
+                let valorMeta = 0;
+                let valorRealizado = 0;
+
+                if (typeof meta.valor_meta === 'number') {
+                    valorMeta = meta.valor_meta;
+                } else if (typeof meta.valor_meta === 'string') {
+                    valorMeta = parseFloat(meta.valor_meta.replace(/\./g, '').replace(',', '.')) || 0;
+                }
+
+                if (typeof meta.valor_realizado === 'number') {
+                    valorRealizado = meta.valor_realizado;
+                } else if (typeof meta.valor_realizado === 'string') {
+                    valorRealizado = parseFloat(meta.valor_realizado.replace(/\./g, '').replace(',', '.')) || 0;
+                }
+
+                const percentage = valorMeta > 0 ? (valorRealizado / valorMeta) * 100 : 0;
+                const desafioThreshold = 100 + (meta.desafio_percentual || 30);
+                const superMetaThreshold = 100 + (meta.super_meta_percentual || 50);
+
+                if (percentage >= superMetaThreshold) {
+                    return <span className="badge badge-sm badge-secondary">Super Meta</span>;
+                } else if (percentage >= desafioThreshold) {
+                    return <span className="badge badge-sm badge-info">Desafio</span>;
+                } else if (percentage >= 100) {
+                    return <span className="badge badge-sm badge-success">Completa</span>;
+                } else {
+                    return <span className="badge badge-sm badge-primary">Pendente</span>;
+                }
+            }
+        },
+        {
+            header: 'Período',
+            accessor: 'periodo',
+            className: 'text-center min-w-[120px]',
+            render: (meta) => (
+                <div className="text-xs">
+                    <div>{new Date(meta.data_inicial).toLocaleDateString('pt-BR')}</div>
+                    <div>até {new Date(meta.data_final).toLocaleDateString('pt-BR')}</div>
+                </div>
+            )
+        }
+    ], []);
+
+    // Define expandable row configuration
+    const expandableConfig = useMemo(() => ({
+        isRowExpanded: (meta) => meta.id === expandedRowId,
+        onRowClick: handleRowClick,
+        renderExpandedContent: (meta) => {
+            // Calculate percentage for this meta
+            let valorMeta = 0;
+            let valorRealizado = 0;
+
+            if (typeof meta.valor_meta === 'number') {
+                valorMeta = meta.valor_meta;
+            } else if (typeof meta.valor_meta === 'string') {
+                valorMeta = parseFloat(meta.valor_meta.replace(/\./g, '').replace(',', '.')) || 0;
+            }
+
+            if (typeof meta.valor_realizado === 'number') {
+                valorRealizado = meta.valor_realizado;
+            } else if (typeof meta.valor_realizado === 'string') {
+                valorRealizado = parseFloat(meta.valor_realizado.replace(/\./g, '').replace(',', '.')) || 0;
+            }
+
+            const percentage = valorMeta > 0 ? (valorRealizado / valorMeta) * 100 : 0;
+            const desafioThreshold = 100 + (meta.desafio_percentual || 30);
+            const superMetaThreshold = 100 + (meta.super_meta_percentual || 50);
+
+            // Determine achievement status
+            let achievementStatus = { level: 'normal', label: 'Normal', color: 'text-gray-500' };
+
+            if (percentage >= superMetaThreshold) {
+                achievementStatus = { level: 'super', label: 'Super Meta', color: 'text-purple-500' };
+            } else if (percentage >= desafioThreshold) {
+                achievementStatus = { level: 'desafio', label: 'Desafio', color: 'text-blue-500' };
+            } else if (percentage >= 100) {
+                achievementStatus = { level: 'completa', label: 'Completa', color: 'text-green-500' };
+            }
+
+            // Check if this is the user's own meta
+            const isOwnMeta = meta.colaborador_id === currentUser?.id;
+            const canEditThisMeta = isOwnMeta ? canEditSelf : canEditOthers;
+            const canDeleteThisMeta = isOwnMeta ? canDeleteSelf : canDeleteOthers;
+
+            return (
+                <div className="p-2 space-y-3">
+                    {/* Meta Details */}
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                        {/* Basic Information */}
+                        <div className="card bg-base-100 shadow-sm">
+                            <div className="card-body p-3">
+                                <h3 className="text-xs font-bold flex items-center gap-1 mb-1">
+                                    <FaUserAlt className="text-primary" size={10} />
+                                    Informações Básicas
+                                </h3>
+                                <div className="divider my-0.5"></div>
+                                <div className="space-y-1 text-xs">
+                                    <div className="flex justify-between">
+                                        <span className="text-gray-500">Colaborador:</span>
+                                        <span className="font-medium">{meta.colaborador?.username || meta.colaborador?.email || 'N/A'}</span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                        <span className="text-gray-500">Meta:</span>
+                                        <span className="font-medium">{meta.meta?.nome || 'N/A'}</span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                        <span className="text-gray-500">Status:</span>
+                                        <span className="font-medium">{meta.ativo ? 'Ativo' : 'Inativo'}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Progress Information */}
+                        <div className="card bg-base-100 shadow-sm">
+                            <div className="card-body p-3">
+                                <h3 className="text-xs font-bold flex items-center gap-1 mb-1">
+                                    <FaChartLine className="text-success" size={10} />
+                                    Progresso
+                                </h3>
+                                <div className="divider my-0.5"></div>
+                                <div className="space-y-1 text-xs">
+                                    <div className="flex justify-between">
+                                        <span className="text-gray-500">Meta:</span>
+                                        <span className="font-medium">
+                                            {typeof meta.valor_meta === 'number'
+                                                ? `R$ ${formatCurrency(meta.valor_meta)}`
+                                                : `R$ ${meta.valor_meta || '0,00'}`}
+                                        </span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                        <span className="text-gray-500">Realizado:</span>
+                                        <span className="font-medium">
+                                            {typeof meta.valor_realizado === 'number'
+                                                ? `R$ ${formatCurrency(meta.valor_realizado)}`
+                                                : `R$ ${meta.valor_realizado || '0,00'}`}
+                                        </span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                        <span className="text-gray-500">Progresso:</span>
+                                        <span className="font-medium">{percentage.toFixed(1)}%</span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                        <span className="text-gray-500">Status:</span>
+                                        <span className={`font-medium ${achievementStatus.color}`}>{achievementStatus.label}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Achievement Thresholds */}
+                        <div className="card bg-base-100 shadow-sm">
+                            <div className="card-body p-3">
+                                <h3 className="text-xs font-bold flex items-center gap-1 mb-1">
+                                    <FaTrophy className="text-secondary" size={10} />
+                                    Metas Adicionais
+                                </h3>
+                                <div className="divider my-0.5"></div>
+                                <div className="space-y-1 text-xs">
+                                    <div className="flex justify-between">
+                                        <span className="text-gray-500">Desafio:</span>
+                                        <span className="font-medium">
+                                            {meta.desafio_percentual || 30}% ({(valorMeta * (1 + (meta.desafio_percentual || 30) / 100)).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })})
+                                        </span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                        <span className="text-gray-500">Super Meta:</span>
+                                        <span className="font-medium">
+                                            {meta.super_meta_percentual || 50}% ({(valorMeta * (1 + (meta.super_meta_percentual || 50) / 100)).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })})
+                                        </span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                        <span className="text-gray-500">Período:</span>
+                                        <span className="font-medium">
+                                            {new Date(meta.data_inicial).toLocaleDateString('pt-BR')} até {new Date(meta.data_final).toLocaleDateString('pt-BR')}
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Progress Bar */}
+                    <div className="card bg-base-100 shadow-sm">
+                        <div className="card-body p-3">
+                            <div className="flex justify-between items-center mb-1">
+                                <span className="text-xs font-medium">Progresso: {percentage.toFixed(1)}%</span>
+                                <span className={`text-xs ${achievementStatus.color} font-bold`}>{achievementStatus.label}</span>
+                            </div>
+                            <div className="w-full bg-gray-200 rounded-full h-2.5">
+                                <div
+                                    className={`h-2.5 rounded-full ${achievementStatus.level === 'super'
+                                        ? 'bg-purple-500'
+                                        : achievementStatus.level === 'desafio'
+                                            ? 'bg-blue-500'
+                                            : 'bg-green-500'
+                                        }`}
+                                    style={{ width: `${Math.min(100, percentage)}%` }}
+                                ></div>
+                            </div>
+                            <div className="flex justify-between text-xs mt-1">
+                                <span>0%</span>
+                                <span>Meta: 100%</span>
+                                <span>Desafio: {desafioThreshold}%</span>
+                                <span>Super: {superMetaThreshold}%</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Actions */}
+                    <div className="flex justify-end gap-2 pt-1.5 border-t border-base-300">
+                        {canToggleStatus && (
+                            <div className="flex items-center gap-1">
+                                <span className="text-xs">Status:</span>
+                                <input
+                                    type="checkbox"
+                                    className={`toggle toggle-sm ${meta.ativo ? 'toggle-success' : 'toggle-error'}`}
+                                    checked={meta.ativo}
+                                    onChange={() => handleActiveChange(meta)}
+                                    title={meta.ativo ? "Ativo" : "Inativo"}
+                                />
+                            </div>
+                        )}
+                        {canEditThisMeta && (
+                            <button
+                                onClick={() => handleEditMetaIndividual(meta)}
+                                className="btn btn-xs btn-primary"
+                            >
+                                <FaEdit className="mr-1" /> Editar
+                            </button>
+                        )}
+                        {canDeleteThisMeta && (
+                            <button
+                                onClick={() => handleDeleteMetaIndividual(meta)}
+                                className="btn btn-xs btn-error"
+                            >
+                                <FaTrash className="mr-1" /> Excluir
+                            </button>
+                        )}
+                    </div>
+                </div>
+            );
+        }
+    }), [expandedRowId, handleRowClick, currentUser, canEditSelf, canEditOthers, canDeleteSelf, canDeleteOthers, canToggleStatus, handleActiveChange, handleEditMetaIndividual, handleDeleteMetaIndividual]);
 
     return (
-        <div className="p-2 md:p-4 max-w-screen-lg mx-auto">
+        <div className="p-2 md:p-4 max-w-screen-2lg mx-auto">
             <h2 className="text-xl md:text-2xl font-bold my-3 text-center">Metas Individuais</h2>
 
             {/* Action Buttons */}
@@ -316,10 +752,10 @@ export default function MetaIndividualPage() {
                 <div className="flex flex-wrap gap-2 justify-center">
                     <button
                         onClick={handleNewMetaIndividual}
-                        className={`btn btn-sm ${checkPermission(['ADMIN', 'CREATE_META_INDIVIDUAL'])
+                        className={`btn btn-sm ${canCreateMeta
                             ? 'btn-outline'
                             : 'btn-disabled'}`}
-                        disabled={!checkPermission(['ADMIN', 'CREATE_META_INDIVIDUAL'])}
+                        disabled={!canCreateMeta}
                     >
                         <FaPlus className="mr-1" /> Nova Meta Individual
                     </button>
@@ -357,54 +793,53 @@ export default function MetaIndividualPage() {
                 </div>
             </div>
 
-
             {/* Filters Panel */}
-            {
-                showFilters && (
-                    <div className="w-full max-w-6xl px-4 mb-4">
-                        <div className="flex flex-wrap gap-4 items-center justify-center bg-base-200 p-4 rounded-lg">
-                            {/* Search by Name */}
-                            <div className="form-control">
-                                <input
-                                    type="text"
-                                    placeholder="Pesquisar..."
-                                    className="input input-bordered input-sm min-w-[200px] w-auto"
-                                    value={searchQuery}
-                                    onChange={handleSearchChange}
-                                />
-                            </div>
+            {showFilters && (
+                <div className="w-full max-w-6xl px-4 mb-4">
+                    <div className="flex flex-wrap gap-4 items-center justify-center bg-base-200 p-4 rounded-lg">
+                        {/* Search by Name */}
+                        <div className="form-control">
+                            <input
+                                type="text"
+                                placeholder="Pesquisar..."
+                                className="input input-bordered input-sm min-w-[200px] w-auto"
+                                value={searchQuery}
+                                onChange={handleSearchChange}
+                            />
+                        </div>
 
-                            {/* Search Field Dropdown */}
-                            <div className="form-control">
-                                <select
-                                    className="select select-bordered select-sm min-w-[150px] w-auto"
-                                    value={searchField}
-                                    onChange={(e) => setSearchField(e.target.value)}
-                                >
-                                    <option value="colaborador">Colaborador</option>
-                                    <option value="meta">Meta</option>
-                                    <option value="valor_meta">Valor Meta</option>
-                                    <option value="valor_realizado">Valor Realizado</option>
-                                </select>
-                            </div>
+                        {/* Search Field Dropdown */}
+                        <div className="form-control">
+                            <select
+                                className="select select-bordered select-sm min-w-[150px] w-auto"
+                                value={searchField}
+                                onChange={(e) => setSearchField(e.target.value)}
+                            >
+                                <option value="colaborador">Colaborador</option>
+                                <option value="meta">Meta</option>
+                                <option value="valor_meta">Meta Individual</option>
+                                <option value="valor_realizado">Valor Realizado</option>
+                            </select>
+                        </div>
 
-                            {/* Meta Dropdown */}
-                            <div className="form-control">
-                                <select
-                                    className="select select-bordered select-sm min-w-[150px] w-auto"
-                                    value={selectedMeta}
-                                    onChange={(e) => setSelectedMeta(e.target.value)}
-                                >
-                                    <option value="">Todas as Metas</option>
-                                    {metas.map(meta => (
-                                        <option key={meta.id} value={meta.id}>
-                                            {meta.nome}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
+                        {/* Meta Dropdown */}
+                        <div className="form-control">
+                            <select
+                                className="select select-bordered select-sm min-w-[150px] w-auto"
+                                value={selectedMeta}
+                                onChange={(e) => setSelectedMeta(e.target.value)}
+                            >
+                                <option value="">Todas as Metas</option>
+                                {metas.map(meta => (
+                                    <option key={meta.id} value={meta.id}>
+                                        {meta.nome}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
 
-                            {/* Colaborador Dropdown */}
+                        {/* Colaborador Dropdown - Only show if user has full access */}
+                        {hasFullAccess && (
                             <div className="form-control">
                                 <select
                                     className="select select-bordered select-sm min-w-[150px] w-auto"
@@ -419,10 +854,10 @@ export default function MetaIndividualPage() {
                                     ))}
                                 </select>
                             </div>
-                        </div>
+                        )}
                     </div>
-                )
-            }
+                </div>
+            )}
 
             {/* Summary Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-2 mb-4">
@@ -480,227 +915,60 @@ export default function MetaIndividualPage() {
                 </div>
             </div>
 
-            {
-                isLoading ? (
-                    <Loading />
-                ) : groupTotals.length === 0 ? (
-                    <div className="text-center p-8 bg-base-200 rounded-lg">
-                        <p className="text-lg">Nenhuma meta individual encontrada</p>
+            {/* Choose between the original grouped view or the EnhancedDataTable based on a flag */}
+            {isLoading ? (
+                <Loading />
+            ) : visibleMetas.length === 0 ? (
+                <div className="text-center p-8 bg-base-200 rounded-lg">
+                    <p className="text-lg">Nenhuma meta individual encontrada</p>
+                </div>
+            ) : (
+                <div className="flex justify-center">
+                    <div className="overflow-x-auto">
+                        {/* EnhancedDataTable */}
+                        <EnhancedDataTable
+                            data={visibleMetas}
+                            columns={columns}
+                            isLoading={isLoading}
+                            title="Metas Individuais"
+                            titleIcon={<FaChartLine size={24} />}
+                            subtitle="Gerencie as metas individuais dos colaboradores"
+                            emptyMessage="Nenhuma meta individual encontrada. Crie uma nova meta individual para começar."
+                            onSearch={setSearchQuery}
+                            searchValue={searchQuery}
+                            searchPlaceholder="Buscar metas individuais..."
+                            canCreate={canCreateMeta}
+                            onCreateClick={handleNewMetaIndividual}
+                            createButtonLabel="Nova Meta Individual"
+                            expandableConfig={expandableConfig}
+                            containerWidth="w-full"
+                            createButtonPosition="top"
+                            actions={{
+                                canToggleActive: (meta) => {
+                                    const isOwnMeta = meta.colaborador_id === currentUser?.id;
+                                    return isOwnMeta ? canToggleStatus : canToggleStatus;
+                                },
+                                onToggleActive: handleActiveChange,
+                                activeField: 'ativo',
+
+                                canEdit: (meta) => {
+                                    const isOwnMeta = meta.colaborador_id === currentUser?.id;
+                                    return isOwnMeta ? canEditSelf : canEditOthers;
+                                },
+                                onEdit: handleEditMetaIndividual,
+                                editLabel: 'Editar',
+
+                                canDelete: (meta) => {
+                                    const isOwnMeta = meta.colaborador_id === currentUser?.id;
+                                    return isOwnMeta ? canDeleteSelf : canDeleteOthers;
+                                },
+                                onDelete: handleDeleteMetaIndividual,
+                                deleteLabel: 'Excluir'
+                            }}
+                        />
                     </div>
-                ) : (
-                    <div className="space-y-4">
-                        {/* Grouped Metas Individuais */}
-                        {groupTotals.map(group => (
-                            <div key={group.id} className="card bg-base-200 shadow-sm overflow-hidden">
-                                {/* Group Header - Always visible */}
-                                <div
-                                    className="p-3 flex items-center justify-between cursor-pointer hover:bg-base-300"
-                                    onClick={() => toggleGroup(group.id)}
-                                >
-                                    <div className="flex items-center gap-2">
-                                        {expandedGroups[group.id] ? <FaChevronDown /> : <FaChevronRight />}
-                                        <h3 className="font-bold">{group.nome}</h3>
-                                    </div>
-                                    <div className="flex items-center gap-4">
-                                        <div className="hidden sm:flex items-center gap-2">
-                                            <span className="text-sm">Meta:</span>
-                                            <span className="font-bold">{formatCurrency(group.totalMeta)}</span>
-                                        </div>
-                                        <div className="hidden sm:flex items-center gap-2">
-                                            <span className="text-sm">Realizado:</span>
-                                            <span className="font-bold">{formatCurrency(group.totalRealizado)}</span>
-                                        </div>
-                                        <div className="flex items-center gap-2">
-                                            <div className="w-24 hidden sm:block">
-                                                <progress
-                                                    className="progress progress-success"
-                                                    value={Math.min(100, group.progressPercentage)}
-                                                    max="100"
-                                                ></progress>
-                                            </div>
-                                            <span className="text-sm font-bold">{group.progressPercentage.toFixed(1)}%</span>
-                                            {/* Removed the badges for Desafio and Super Meta */}
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {/* Mobile Summary - Only visible on small screens */}
-                                <div className="p-3 pt-0 sm:hidden">
-                                    <div className="grid grid-cols-2 gap-2">
-                                        <div>
-                                            <span className="text-xs">Meta:</span>
-                                            <span className="font-bold ml-1">{formatCurrency(group.totalMeta)}</span>
-                                        </div>
-                                        <div>
-                                            <span className="text-xs">Realizado:</span>
-                                            <span className="font-bold ml-1">{formatCurrency(group.totalRealizado)}</span>
-                                        </div>
-                                    </div>
-                                    <div className="mt-1">
-                                        <progress
-                                            className="progress w-full progress-success"
-                                            value={Math.min(100, group.progressPercentage)}
-                                            max="100"
-                                        ></progress>
-                                    </div>
-                                </div>
-                                {/* Group Details - Expandable */}
-                                {expandedGroups[group.id] && (
-                                    <div className="p-3 pt-0 border-t border-base-300">
-                                        <div className="overflow-x-auto ml-3">
-                                            <table className="table table-xs w-full table-auto">
-                                                <thead>
-                                                    <tr>
-                                                        <th className="w-auto min-w-[40px]">Meta</th>
-                                                        <th className="text-right  w-auto  min-w-[40px]">Valor Meta</th>
-                                                        <th className="text-right w-auto  min-w-[40px]">Realizado</th>
-                                                        <th className="text-center w-auto  min-w-[40px]">Progresso</th>
-                                                        <th className="text-center w-auto min-w-[40px]">Desafio</th>
-                                                        <th className="text-center w-auto min-w-[40px]">Super Meta</th>
-                                                        <th className="text-center w-auto  min-w-[40px]">Período</th>
-                                                        <th className="text-center w-auto  min-w-[40px]">Ações</th>
-                                                    </tr>
-                                                </thead>
-                                                <tbody>
-                                                    {group.metasIndividuais.map(metaIndividual => {
-                                                        // Calculate percentage for this meta
-                                                        let valorMeta = 0;
-                                                        let valorRealizado = 0;
-
-                                                        if (typeof metaIndividual.valor_meta === 'number') {
-                                                            valorMeta = metaIndividual.valor_meta;
-                                                        } else if (typeof metaIndividual.valor_meta === 'string') {
-                                                            valorMeta = parseFloat(metaIndividual.valor_meta.replace(/\./g, '').replace(',', '.')) || 0;
-                                                        }
-
-                                                        if (typeof metaIndividual.valor_realizado === 'number') {
-                                                            valorRealizado = metaIndividual.valor_realizado;
-                                                        } else if (typeof metaIndividual.valor_realizado === 'string') {
-                                                            valorRealizado = parseFloat(metaIndividual.valor_realizado.replace(/\./g, '').replace(',', '.')) || 0;
-                                                        }
-
-                                                        const percentage = valorMeta > 0 ? (valorRealizado / valorMeta) * 100 : 0;
-
-                                                        // Calculate achievement level with corrected thresholds
-                                                        const calculateAchievementLevel = (percentage) => {
-                                                            if (!metaIndividual.desafio_percentual || !metaIndividual.super_meta_percentual) {
-                                                                return { level: 'normal', label: 'Normal' };
-                                                            }
-
-                                                            const desafioThreshold = 100 + metaIndividual.desafio_percentual;
-                                                            const superMetaThreshold = 100 + metaIndividual.super_meta_percentual;
-
-                                                            if (percentage >= superMetaThreshold) {
-                                                                return { level: 'super', label: 'Super Meta', color: 'text-purple-500' };
-                                                            } else if (percentage >= desafioThreshold) {
-                                                                return { level: 'desafio', label: 'Desafio', color: 'text-blue-500' };
-                                                            } else {
-                                                                return { level: 'normal', label: 'Normal', color: 'text-gray-500' };
-                                                            }
-                                                        };
-
-                                                        const achievementStatus = calculateAchievementLevel(percentage);
-
-                                                        return (
-                                                            <tr
-                                                                key={metaIndividual.id}
-                                                                className="hover:bg-base-300 cursor-pointer"
-                                                                onClick={() => handleRowClick(metaIndividual)}
-                                                            >
-                                                                <td className="w-auto min-w-[50px]">{metaIndividual.meta?.nome || '-'}</td>
-                                                                <td className="text-right w-auto min-w-[50px]">
-                                                                    {typeof metaIndividual.valor_meta === 'number'
-                                                                        ? `R$ ${formatCurrency(metaIndividual.valor_meta)}`
-                                                                        : `R$ ${metaIndividual.valor_meta || '0,00'}`}
-                                                                </td>
-                                                                <td className="text-right w-auto  min-w-[50px]">
-                                                                    {typeof metaIndividual.valor_realizado === 'number'
-                                                                        ? `R$ ${formatCurrency(metaIndividual.valor_realizado)}`
-                                                                        : `R$ ${metaIndividual.valor_realizado || '0,00'}`}
-                                                                </td>
-                                                                <td className="text-center w-auto min-w-[50px]">
-                                                                    <div className="flex items-center justify-center gap-1">
-                                                                        <progress
-                                                                            className={`progress ${achievementStatus.level === 'super'
-                                                                                ? 'progress-secondary'
-                                                                                : achievementStatus.level === 'desafio'
-                                                                                    ? 'progress-info'
-                                                                                    : 'progress-success'
-                                                                                } w-18`}
-                                                                            value={Math.min(100, percentage)}
-                                                                            max="100"
-                                                                        ></progress>
-                                                                        <span className="text-xs">{percentage.toFixed(1)}%</span>
-                                                                        <span className={`text-xs ml-1 ${achievementStatus.color} font-bold`}>
-                                                                            {achievementStatus.label}
-                                                                        </span>
-                                                                    </div>
-                                                                </td>
-                                                                <td className="text-center w-auto min-w-[50px]">
-                                                                    <div className="flex flex-col items-center text-xs">
-                                                                        <span className="font-semibold">{metaIndividual.desafio_percentual || 30}%</span>
-                                                                    </div>
-                                                                </td>
-                                                                <td className="text-center w-auto min-w-[50px]">
-                                                                    <div className="flex flex-col items-center text-xs">
-                                                                        <span className="font-semibold">{metaIndividual.super_meta_percentual || 50}%</span>
-                                                                    </div>
-                                                                </td>
-                                                                <td className="text-center w-auto min-w-[50px]">
-                                                                    <div className="flex flex-col items-center text-xs">
-                                                                        <span>
-                                                                            <FaCalendarAlt className="inline mr-1" />
-                                                                            {new Date(metaIndividual.data_inicial).toLocaleDateString('pt-BR')}
-                                                                        </span>
-                                                                        <span>até {new Date(metaIndividual.data_final).toLocaleDateString('pt-BR')}</span>
-                                                                    </div>
-                                                                </td>
-                                                                <td className="text-center w-auto min-w-[50px]" onClick={(e) => e.stopPropagation()}>
-                                                                    <div className="flex justify-center items-center gap-1">
-                                                                        <input
-                                                                            type="checkbox"
-                                                                            className={`toggle toggle-sm ${metaIndividual.ativo ? 'toggle-success' : 'toggle-error'}`}
-                                                                            checked={metaIndividual.ativo}
-                                                                            onChange={() => handleActiveChange(metaIndividual.id, metaIndividual.ativo)}
-                                                                            disabled={!checkPermission(['ADMIN', 'UPDATE_META_INDIVIDUAL_STATUS'])}
-                                                                            title={metaIndividual.ativo ? "Ativo" : "Inativo"}
-                                                                        />
-                                                                        <button
-                                                                            className="btn btn-sm btn-ghost text-info"
-                                                                            onClick={(e) => {
-                                                                                e.stopPropagation();
-                                                                                handleEditMetaIndividual(metaIndividual.id);
-                                                                            }}
-                                                                            disabled={!checkPermission(['ADMIN', 'EDIT_META_INDIVIDUAL'])}
-                                                                        >
-                                                                            <FaEdit className="text-lg" />
-                                                                        </button>
-                                                                        <button
-                                                                            className="btn btn-sm btn-ghost text-error"
-                                                                            onClick={(e) => {
-                                                                                e.stopPropagation();
-                                                                                openDeleteModal(metaIndividual.id, metaIndividual.meta?.nome || 'Meta');
-                                                                            }}
-                                                                            disabled={!checkPermission(['ADMIN', 'DELETE_META_INDIVIDUAL'])}
-                                                                        >
-                                                                            <FaTrash className="text-lg" />
-                                                                        </button>
-                                                                    </div>
-                                                                </td>
-                                                            </tr>
-                                                        );
-                                                    })}
-                                                </tbody>
-                                            </table>
-                                        </div>
-                                    </div>
-                                )}
-
-                            </div>
-                        ))}
-                    </div>
-                )
-            }
+                </div>
+            )}
 
             {/* Meta Individual Modal */}
             <MetaIndividualModal
@@ -711,9 +979,15 @@ export default function MetaIndividualPage() {
                 colaboradores={colaboradores}
                 metas={metas}
                 metasIndividuais={filteredMetasIndividuais}
+                currentUser={currentUser}
+                canEditSelf={canEditSelf}
+                canEditOthers={canEditOthers}
             />
-        </div >
+        </div>
     );
 }
+
+
+
 
 

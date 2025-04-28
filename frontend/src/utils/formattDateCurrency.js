@@ -623,3 +623,53 @@ export const calculateDateSummaries = (records) => {
 };
 
 
+/**
+ * Safely parses a currency value from various formats
+ * @param {string|number} value - The value to parse
+ * @returns {number} The parsed numeric value
+ */
+export const parseCurrencyValue = (value) => {
+  if (typeof value === 'number') return value;
+  if (!value) return 0;
+  
+  try {
+    // Remove thousand separators and replace comma with dot
+    return parseFloat(value.toString().replace(/\./g, '').replace(',', '.')) || 0;
+  } catch (e) {
+    console.error("Error parsing currency value:", e, value);
+    return 0;
+  }
+};
+
+/*
+export const safeFormatDateForDisplay = (dateString) => {
+  if (!dateString) return formatDateForDisplay(new Date());
+  
+  try {
+    // Handle different date formats
+    let date;
+    if (typeof dateString === 'string') {
+      // Check if it's in DD-MM-YYYY format
+      if (/^\d{2}-\d{2}-\d{4}/.test(dateString)) {
+        const [day, month, year] = dateString.split('-');
+        date = new Date(`${year}-${month}-${day}T12:00:00`);
+      } else {
+        // Assume it's in a format Date can parse
+        date = new Date(dateString);
+      }
+    } else {
+      date = new Date(dateString);
+    }
+    
+    // Check if date is valid
+    if (isNaN(date.getTime())) {
+      console.warn("Invalid date:", dateString);
+      return formatDateForDisplay(new Date());
+    }
+    
+    return formatDateForDisplay(date);
+  } catch (e) {
+    console.error("Error formatting date:", e, dateString);
+    return formatDateForDisplay(new Date());
+  }
+}; */

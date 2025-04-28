@@ -4,14 +4,14 @@ import { toast } from 'react-toastify';
 import { errorToastObject } from '../../utils/toastObject';
 import Loading from '../Loading';
 import {
-
     formatDateForDisplay,
     formatDateForBackend,
     formatDateForDateInput,
+    formatCurrencyInput
 } from '../../utils/formattDateCurrency';
 import { useMetasIndividuais } from '../../hooks/useMetasIndividuais';
+import { useMetas } from '../../hooks/useMetas';
 import { haveMetaIndividualRecordsChanged } from '../../utils/recordComparison';
-
 
 export default function MetaIndividualModal({
     isOpen,
@@ -20,20 +20,24 @@ export default function MetaIndividualModal({
     onSave,
     metasIndividuais = [],
     metas = [],
-    colaboradores = []
+    colaboradores = [],
+    currentUser,
+    canEditSelf,
+    canEditOthers
 }) {
     // Create a function to get the initial state - this ensures dates are always fresh
     const getInitialFormState = useCallback(() => ({
         id: '',
         meta_id: '',
-        colaborador_id: '',
+        colaborador_id: currentUser?.id || '',
         valor_meta: 0,
         valor_realizado: 0,
         desafio_percentual: 30,
         super_meta_percentual: 50,
         data_inicial: formatDateForDisplay(new Date()),
-        data_final: formatDateForDisplay(new Date())
-    }), []);
+        data_final: formatDateForDisplay(new Date()),
+        ativo: true
+    }), [currentUser]);
 
     const [formData, setFormData] = useState(getInitialFormState());
     const [errors, setErrors] = useState({});
@@ -46,34 +50,61 @@ export default function MetaIndividualModal({
     const isInitialMount = useRef(true);
     const dataInitialized = useRef(false);
     const metaIdChanged = useRef(false);
+    const [valorMetaManuallyEdited, setValorMetaManuallyEdited] = useState(false);
 
     // Filter active metas from the passed metas prop
     const activeMetas = metas.filter(meta => meta.ativo);
-    const [valorMetaManuallyEdited, setValorMetaManuallyEdited] = useState(false);
-
 
     // Use the metasIndividuais hook for CRUD operations
     const {
         createMetaIndividual,
-        updateMetaIndividual,
         isCreating,
         isUpdating,
         useMetaIndividualById
     } = useMetasIndividuais();
 
+    const {
+        updateMetaIndividualWithParent,
+        isUpdatingWithParent
+    } = useMetas();
+
     // Fetch meta individual details if editing
     const {
         data: metaIndividualData,
-        isLoading: isLoadingMetaIndividual
+        isLoading: isLoadingMetaIndividual,
+        refetch: refetchMetaIndividual
     } = useMetaIndividualById(metaIndividualId);
 
+    // Force refetch when modal opens or metaIndividualId changes
+    useEffect(() => {
+        if (isOpen && metaIndividualId) {
+            // Reset the initialization flag
+            dataInitialized.current = false;
+            // Force refetch the data
+            refetchMetaIndividual();
+        }
+    }, [isOpen, metaIndividualId, refetchMetaIndividual]);
+
     // Determine if we're in a loading state
-    const isLoading = isLoadingMetaIndividual || isCreating || isUpdating;
+    const isLoading = isLoadingMetaIndividual || isCreating || isUpdating || isUpdatingWithParent;
+
+    // Check if user can edit this meta individual
+    const canEditThisMeta = useCallback(() => {
+        if (!metaIndividualData) return true; // For new metas
+
+        const isOwnMeta = metaIndividualData.colaborador_id === currentUser?.id;
+        return isOwnMeta ? canEditSelf : canEditOthers;
+    }, [metaIndividualData, currentUser, canEditSelf, canEditOthers]);
 
     // Function to filter available colaboradores based on meta_id
-    // Use useCallback to memoize this function to prevent infinite loops
     const filterAvailableColaboradores = useCallback((metaId, currentColaboradorId = null) => {
         if (!metaId) {
+            // If user doesn't have permission to edit others, only show themselves
+            if (!canEditOthers && currentUser) {
+                setAvailableColaboradores(colaboradores.filter(c => c.id === currentUser.id));
+                return;
+            }
+
             setAvailableColaboradores(colaboradores);
             return;
         }
@@ -84,13 +115,18 @@ export default function MetaIndividualModal({
             .map(meta => meta.colaborador_id);
 
         // Filter out colaboradores who already have this meta, but include the current one if editing
-        const available = colaboradores.filter(colaborador =>
+        let available = colaboradores.filter(colaborador =>
             !assignedColaboradorIds.includes(colaborador.id) ||
             colaborador.id === currentColaboradorId
         );
 
+        // If user doesn't have permission to edit others, only show themselves
+        if (!canEditOthers && currentUser) {
+            available = available.filter(c => c.id === currentUser.id);
+        }
+
         setAvailableColaboradores(available);
-    }, [colaboradores, metasIndividuais, metaIndividualId]);
+    }, [colaboradores, metasIndividuais, metaIndividualId, canEditOthers, currentUser]);
 
     // Initialize form when modal opens or metaIndividualId changes
     useEffect(() => {
@@ -107,14 +143,14 @@ export default function MetaIndividualModal({
                 setDisplayValorRealizado('0,00');
                 dataInitialized.current = true;
 
-                // Initialize with all colaboradores
-                setAvailableColaboradores(colaboradores);
+                // Initialize with appropriate colaboradores
+                filterAvailableColaboradores(null);
             } else {
                 // Reset the initialization flag when editing
                 dataInitialized.current = false;
             }
         }
-    }, [isOpen, metaIndividualId, getInitialFormState, colaboradores]);
+    }, [isOpen, metaIndividualId, getInitialFormState, filterAvailableColaboradores]);
 
     // Update form when meta individual data is loaded
     useEffect(() => {
@@ -128,7 +164,8 @@ export default function MetaIndividualModal({
             data_inicial: formatDateForDisplay(metaIndividualData.data_inicial),
             data_final: formatDateForDisplay(metaIndividualData.data_final),
             desafio_percentual: metaIndividualData.desafio_percentual || 30,
-            super_meta_percentual: metaIndividualData.super_meta_percentual || 50
+            super_meta_percentual: metaIndividualData.super_meta_percentual || 50,
+            ativo: metaIndividualData.ativo !== undefined ? metaIndividualData.ativo : true
         };
 
         setFormData(formattedData);
@@ -182,7 +219,6 @@ export default function MetaIndividualModal({
     }, [metaIndividualData, filterAvailableColaboradores]);
 
     // Handle meta_id changes separately to avoid loops
-    // Handle meta_id changes separately to avoid loops
     useEffect(() => {
         if (isInitialMount.current) {
             isInitialMount.current = false;
@@ -234,6 +270,21 @@ export default function MetaIndividualModal({
                         data_final: formatDateForDisplay(new Date(selectedMeta.data_final))
                     }));
                 }
+
+                // Set percentages from the selected meta if available
+                if (selectedMeta.desafio_percentual) {
+                    setFormData(prev => ({
+                        ...prev,
+                        desafio_percentual: selectedMeta.desafio_percentual
+                    }));
+                }
+
+                if (selectedMeta.super_meta_percentual) {
+                    setFormData(prev => ({
+                        ...prev,
+                        super_meta_percentual: selectedMeta.super_meta_percentual
+                    }));
+                }
             }
         }
 
@@ -251,9 +302,9 @@ export default function MetaIndividualModal({
     // Reset available colaboradores when no meta is selected
     useEffect(() => {
         if (!formData.meta_id) {
-            setAvailableColaboradores(colaboradores);
+            filterAvailableColaboradores(null);
         }
-    }, [formData.meta_id, colaboradores]);
+    }, [formData.meta_id, filterAvailableColaboradores]);
 
     const hasDataChanged = () => {
         if (!originalData) return true;
@@ -261,33 +312,43 @@ export default function MetaIndividualModal({
     };
 
     const handleChange = (e) => {
-        const { name, value, type } = e.target;
+        const { name, value, type, checked } = e.target;
 
-        if (['valor_meta', 'valor_realizado'].includes(name)) {
+        if (type === 'checkbox') {
+            setFormData(prev => ({ ...prev, [name]: checked }));
+        } else if (['valor_meta', 'valor_realizado'].includes(name)) {
             // Set flag when valor_meta is manually edited
             if (name === 'valor_meta') {
                 setValorMetaManuallyEdited(true);
-                setDisplayValorMeta(value);
-            } else {
-                setDisplayValorRealizado(value);
             }
 
-            // Only update the numeric value in formData if it's a valid number
-            if (value.trim() !== '') {
-                try {
-                    // Remove R$, dots, and replace comma with dot for calculation
-                    const cleanValue = value.replace(/R\$\s?/g, '').replace(/\./g, '').replace(',', '.');
-                    const numericValue = parseFloat(cleanValue);
-
-                    if (!isNaN(numericValue)) {
-                        setFormData(prev => ({ ...prev, [name]: numericValue }));
-                    }
-                } catch (error) {
-                    console.error('Error parsing currency value:', error);
+            // For currency field - use the formatCurrencyInput function
+            if (value === '') {
+                if (name === 'valor_meta') {
+                    setDisplayValorMeta('');
+                } else {
+                    setDisplayValorRealizado('');
                 }
-            } else {
-                // If the field is empty, set the value to 0
                 setFormData(prev => ({ ...prev, [name]: 0 }));
+            } else {
+                // Allow numeric input, comma, and dot
+                if (/^[0-9.,]*$/.test(value)) {
+                    // Remove existing formatting to get clean input
+                    const cleanValue = value.replace(/\./g, '').replace(',', '');
+
+                    // Format with thousands separators
+                    const formattedValue = formatCurrencyInput(cleanValue);
+
+                    if (name === 'valor_meta') {
+                        setDisplayValorMeta(formattedValue);
+                    } else {
+                        setDisplayValorRealizado(formattedValue);
+                    }
+
+                    // Convert to number for form data (replace formatting for parsing)
+                    const numericValue = parseFloat(formattedValue.replace(/\./g, '').replace(',', '.')) || 0;
+                    setFormData(prev => ({ ...prev, [name]: numericValue }));
+                }
             }
         } else if (['data_inicial', 'data_final'].includes(name) && type === 'date') {
             if (value) {
@@ -364,7 +425,6 @@ export default function MetaIndividualModal({
         }
     };
 
-
     const validateForm = () => {
         const newErrors = {};
 
@@ -414,6 +474,13 @@ export default function MetaIndividualModal({
     const handleSubmit = async (e) => {
         e.preventDefault();
 
+        // Check if user can edit this meta
+        if (metaIndividualId && !canEditThisMeta()) {
+            toast.warning('Você não tem permissão para editar esta meta individual');
+            onClose();
+            return;
+        }
+
         if (!validateForm()) {
             return;
         }
@@ -451,12 +518,14 @@ export default function MetaIndividualModal({
             valor_meta: (formData.valor_meta).toString(),
             valor_realizado: (formData.valor_realizado).toString(),
             desafio_percentual: formData.desafio_percentual,
-            super_meta_percentual: formData.super_meta_percentual
+            super_meta_percentual: formData.super_meta_percentual,
+            ativo: formData.ativo
         };
 
         try {
             if (metaIndividualId) {
-                await updateMetaIndividual(dataToSubmit);
+                // Use updateMetaIndividualWithParent instead of updateMetaIndividual
+                await updateMetaIndividualWithParent(dataToSubmit);
             } else {
                 await createMetaIndividual(dataToSubmit);
             }
@@ -522,9 +591,6 @@ export default function MetaIndividualModal({
 
     if (!isOpen) return null;
 
-    // Keep all the imports and component logic the same, only changing the JSX return part
-
-    // In the return statement, update the modal container and form elements:
     return (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-2">
             <div className="bg-base-100 rounded-lg shadow-xl w-full max-w-xs max-h-[90vh] overflow-y-auto">
@@ -704,6 +770,20 @@ export default function MetaIndividualModal({
                                 </div>
                             </div>
 
+                            {/* Status (Ativo/Inativo) */}
+                            <div className="form-control">
+                                <label className="label cursor-pointer justify-start gap-2 py-1">
+                                    <input
+                                        type="checkbox"
+                                        name="ativo"
+                                        checked={formData.ativo}
+                                        onChange={handleChange}
+                                        className="checkbox checkbox-xs checkbox-success"
+                                    />
+                                    <span className="label-text text-xs">Meta Ativa</span>
+                                </label>
+                            </div>
+
                             <div className="flex justify-end gap-2 mt-3">
                                 <button
                                     type="button"
@@ -727,7 +807,6 @@ export default function MetaIndividualModal({
             </div>
         </div>
     );
-
 }
 
 

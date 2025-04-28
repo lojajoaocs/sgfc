@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { toast } from 'react-toastify';
 import {
     FaTimes,
@@ -31,13 +31,12 @@ import { haveCaixaRecordsChanged } from '../../utils/recordComparison';
 export default function RegistroCaixaModal({
     isOpen,
     onClose,
-    registroCaixa,
+    initialData = null,
     multipleEntries: initialMultipleEntries = false,
-    initialRegistros = [],
     onSave,
-    tiposPagamento,
-    categoriasPagamento,
-    lojas,
+    tiposPagamento = [],
+    categoriasPagamento = [],
+    lojas = [],
     userId,
     isSistema = false, // New prop to indicate if this is a system record
     allowEditSistema = false // New prop to control if system records can be edited
@@ -48,6 +47,8 @@ export default function RegistroCaixaModal({
         createManyRegistrosCaixa,
         updateRegistroCaixa,
         updateManyRegistrosCaixa,
+        deleteRegistroCaixa,
+
     } = useRegistroCaixa();
 
     const [isLoading, setIsLoading] = useState(false);
@@ -138,7 +139,7 @@ export default function RegistroCaixaModal({
     }, [multipleEntries, registros, lojas]);
 
     // Get payment type icon based on name
-    const getPaymentIcon = (nome) => {
+    const getPaymentIcon = useCallback((nome) => {
         if (!nome) return <FaWallet />;
 
         const lowerName = nome.toLowerCase();
@@ -147,149 +148,183 @@ export default function RegistroCaixaModal({
         if (lowerName.includes('débito')) return <FaCreditCard className="text-info" />;
         if (lowerName.includes('pix')) return <FaWallet className="text-warning" />;
         return <FaWallet />;
-    };
+    }, []);
+
+    // Helper function to safely parse currency values
+    const parseCurrencyValue = useCallback((value) => {
+        if (typeof value === 'number') return value;
+        if (!value) return 0;
+
+        try {
+            return parseFloat(value.toString().replace(/\./g, '').replace(',', '.')) || 0;
+        } catch (e) {
+            console.error("Error parsing currency value:", e, value);
+            return 0;
+        }
+    }, []);
+
+    // Helper function to safely format dates
+    const safeFormatDate = useCallback((dateString) => {
+        if (!dateString) return formatDateForDisplay(new Date());
+
+        try {
+            // Handle different date formats
+            let date;
+            if (typeof dateString === 'string') {
+                // Check if it's in DD-MM-YYYY format
+                if (/^\d{2}-\d{2}-\d{4}/.test(dateString)) {
+                    const [day, month, year] = dateString.split('-');
+                    date = new Date(`${year}-${month}-${day}T12:00:00`);
+                } else {
+                    // Assume it's in a format Date can parse
+                    date = new Date(dateString);
+                }
+            } else {
+                date = new Date(dateString);
+            }
+
+            // Check if date is valid
+            if (isNaN(date.getTime())) {
+                console.warn("Invalid date:", dateString);
+                return formatDateForDisplay(new Date());
+            }
+
+            return formatDateForDisplay(date);
+        } catch (e) {
+            console.error("Error formatting date:", e, dateString);
+            return formatDateForDisplay(new Date());
+        }
+    }, []);
+
+    // Initialize batch edit mode
+    const initializeBatchEdit = useCallback(() => {
+        if (!initialData?.initialRegistros) return;
+
+        setMultipleEntries(true);
+
+        // Format and set registros
+        const formattedRegistros = initialData.initialRegistros.map(registro => ({
+            ...registro,
+            data: safeFormatDate(registro.data),
+            displayValue: formatCurrency(parseCurrencyValue(registro.valor)),
+            sistema: registro.sistema || isSistema,
+            tipoPagamento: registro.tipoPagamento || tiposPagamento?.find(t => t.id === registro.tipo_pagamento_id),
+            categoriaPagamento: registro.categoriaPagamento || categoriasPagamento?.find(c => c.id === registro.categoria_pagamento_id)
+        }));
+
+        setRegistros(formattedRegistros);
+
+        // Set base form data
+        setBaseFormData({
+            id: '',
+            data: formatDateForDisplay(new Date()),
+            loja_id: initialData.lojaId || (formattedRegistros[0]?.loja_id || ''),
+            descricao: '',
+            userId: userId || '',
+            sistema: isSistema
+        });
+
+        // Reset payment form
+        setPaymentForm({
+            tipo_pagamento_id: '',
+            categoria_pagamento_id: '',
+            valor: 0,
+            displayValue: ''
+        });
+
+        setOriginalData(null);
+    }, [initialData, isSistema, tiposPagamento, categoriasPagamento, userId, safeFormatDate, parseCurrencyValue]);
+
+    // Initialize single edit mode
+    const initializeSingleEdit = useCallback(() => {
+        if (!initialData) return;
+
+        setMultipleEntries(false);
+
+        const formattedDate = safeFormatDate(initialData.data);
+
+        // Set base form data
+        setBaseFormData({
+            id: initialData.id || '',
+            data: formattedDate,
+            loja_id: initialData.loja_id || (initialData.loja?.id || ''),
+            descricao: initialData.descricao || '',
+            userId: userId || initialData.user_id || '',
+            sistema: initialData.sistema || isSistema
+        });
+
+        // Set payment form
+        setPaymentForm({
+            tipo_pagamento_id: initialData.tipo_pagamento_id || '',
+            categoria_pagamento_id: initialData.categoria_pagamento_id || '',
+            valor: parseCurrencyValue(initialData.valor),
+            displayValue: formatCurrency(parseCurrencyValue(initialData.valor))
+        });
+
+        setOriginalData({ ...initialData, data: formattedDate });
+        setRegistros([]);
+    }, [initialData, isSistema, userId, safeFormatDate, parseCurrencyValue]);
+
+    // Initialize new record mode
+    const initializeNewRecord = useCallback(() => {
+        setMultipleEntries(initialMultipleEntries);
+
+        setBaseFormData({
+            id: '',
+            data: formatDateForDisplay(new Date()),
+            loja_id: '',
+            descricao: '',
+            userId: userId || '',
+            sistema: isSistema
+        });
+
+        setPaymentForm({
+            tipo_pagamento_id: '',
+            categoria_pagamento_id: '',
+            valor: 0,
+            displayValue: ''
+        });
+
+        setOriginalData(null);
+        setRegistros([]);
+    }, [initialMultipleEntries, isSistema, userId]);
+
+    const initializationCompleted = useRef(false);
 
     // Initialize form data when modal opens
     useEffect(() => {
-        if (isOpen) {
+        if (isOpen && !initializationCompleted.current) {
+            initializationCompleted.current = true;
+
+            console.log('Initializing modal with data:', initialData);
+
             // Handle batch edit mode
-            if (initialMultipleEntries && initialRegistros.length > 0) {
-                // Enable multiple entries mode
-                setMultipleEntries(true);
-
-                // Use the provided initialRegistros
-                setRegistros(initialRegistros.map(registro => {
-                    // Format the display value for currency
-                    const displayValue = typeof registro.valor === 'number'
-                        ? registro.valor.toLocaleString('pt-BR', {
-                            minimumFractionDigits: 2,
-                            maximumFractionDigits: 2
-                        })
-                        : registro.valor || '0,00';
-
-                    // Handle date with timezone awareness
-                    const datePart = registro.data.split('T')[0];
-                    const formattedDate = formatDateForDisplay(new Date(`${datePart}T12:00:00`));
-
-                    return {
-                        ...registro,
-                        data: formattedDate,
-                        displayValue: displayValue,
-                        sistema: registro.sistema || isSistema, // Preserve or set sistema flag
-                        // Also ensure we have the tipo and categoria objects for display
-                        tipoPagamento: tiposPagamento?.find(t => t.id === registro.tipo_pagamento_id),
-                        categoriaPagamento: categoriasPagamento?.find(c => c.id === registro.categoria_pagamento_id)
-                    };
-                }));
-
-                // Set form data to default or first item values for convenience
-                if (initialRegistros.length > 0) {
-                    const firstItem = initialRegistros[0];
-                    setBaseFormData({
-                        id: '',
-                        data: formatDateForDisplay(new Date()),
-                        loja_id: firstItem.loja_id || '',
-                        descricao: '',
-                        userId: userId || firstItem.userId || firstItem.user_id || '',
-                        sistema: isSistema // Set sistema flag
-                    });
-                } else {
-                    setBaseFormData({
-                        id: '',
-                        data: formatDateForDisplay(new Date()),
-                        loja_id: '',
-                        descricao: '',
-                        userId: userId || '',
-                        sistema: isSistema // Set sistema flag
-                    });
-                }
-
-                // Reset payment form
-                setPaymentForm({
-                    tipo_pagamento_id: '',
-                    categoria_pagamento_id: '',
-                    valor: 0,
-                    displayValue: ''
-                });
-
-                setOriginalData(null);
+            if (initialData?.batchEdit && Array.isArray(initialData.initialRegistros)) {
+                initializeBatchEdit();
             }
             // Handle single record edit
-            else if (registroCaixa) {
-                // Extract date part and create a date with noon time to avoid timezone issues
-                const datePart = registroCaixa.data.split('T')[0];
-                const dateWithNoon = new Date(`${datePart}T12:00:00`);
-
-                // Format dates for display
-                const formattedData = {
-                    ...registroCaixa,
-                    data: formatDateForDisplay(dateWithNoon)
-                };
-
-                setBaseFormData({
-                    id: formattedData.id || '',
-                    data: formattedData.data,
-                    loja_id: formattedData.loja_id || '',
-                    descricao: formattedData.descricao || '',
-                    userId: userId || formattedData.user_id || '',
-                    sistema: formattedData.sistema || isSistema // Preserve or set sistema flag
-                });
-
-                setOriginalData(formattedData);
-
-                // Set payment form with the registro's payment data
-                setPaymentForm({
-                    tipo_pagamento_id: registroCaixa.tipo_pagamento_id || '',
-                    categoria_pagamento_id: registroCaixa.categoria_pagamento_id || '',
-                    valor: typeof registroCaixa.valor === 'number' ? registroCaixa.valor :
-                        parseFloat(String(registroCaixa.valor).replace(/\./g, '').replace(',', '.')) || 0,
-                    displayValue: typeof registroCaixa.valor === 'number'
-                        ? registroCaixa.valor.toLocaleString('pt-BR', {
-                            minimumFractionDigits: 2,
-                            maximumFractionDigits: 2
-                        })
-                        : registroCaixa.valor || '0,00'
-                });
-
-                // Single record edit
-                setMultipleEntries(false);
-                setRegistros([]);
+            else if (initialData && !initialData.batchEdit) {
+                initializeSingleEdit();
             }
             // New record
             else {
-                setBaseFormData({
-                    id: '',
-                    data: formatDateForDisplay(new Date()),
-                    loja_id: '',
-                    descricao: '',
-                    userId: userId || '',
-                    sistema: isSistema // Set sistema flag
-                });
-
-                setOriginalData(null);
-
-                // Reset payment form
-                setPaymentForm({
-                    tipo_pagamento_id: '',
-                    categoria_pagamento_id: '',
-                    valor: 0,
-                    displayValue: ''
-                });
-
-                setRegistros([]);
-
-                // Use the provided multipleEntries flag
-                setMultipleEntries(initialMultipleEntries);
+                initializeNewRecord();
             }
 
             // Reset errors
             setErrors({});
+        } else if (!isOpen) {
+            initializationCompleted.current = false;
         }
-    }, [isOpen, registroCaixa, initialMultipleEntries, initialRegistros, userId, tiposPagamento, categoriasPagamento, isSistema]);
+    }, [isOpen, initialData, initializeBatchEdit, initializeSingleEdit, initializeNewRecord]);
 
-    const hasUnsavedChanges = () => {
+    // Check if there are unsaved changes
+    const hasUnsavedChanges = useCallback(() => {
         // For multiple entries mode
         if (multipleEntries && registros.length > 0) {
+            // Get initialRegistros from initialData if it exists
+            const initialRegistros = initialData?.initialRegistros || [];
+
             // If we have no original registros but have current ones, there are changes
             if (initialRegistros.length === 0) {
                 return true;
@@ -305,9 +340,7 @@ export default function RegistroCaixaModal({
                 // and normalize the data formats to ensure consistent comparison
                 const normalizedOriginal = initialRegistros.map(record => {
                     // Safely extract values with fallbacks
-                    const valor = typeof record.valor === 'string'
-                        ? parseFloat(record.valor.replace(/\./g, '').replace(',', '.'))
-                        : parseFloat(record.valor) || 0;
+                    const valor = parseCurrencyValue(record.valor);
 
                     // Handle date more safely
                     let dateStr = '';
@@ -322,9 +355,12 @@ export default function RegistroCaixaModal({
                                 const [day, month, year] = record.data.split('-');
                                 dateStr = `${year}-${month}-${day}`;
                             }
-                            // Otherwise try to parse as date
+                            // Otherwise try to parse as date with validation
                             else {
-                                dateStr = new Date(record.data).toISOString().split('T')[0];
+                                const date = new Date(record.data);
+                                if (!isNaN(date.getTime())) {  // Check if date is valid
+                                    dateStr = date.toISOString().split('T')[0];
+                                }
                             }
                         }
                     } catch (e) {
@@ -345,9 +381,7 @@ export default function RegistroCaixaModal({
 
                 const normalizedCurrent = registros.map(record => {
                     // Same safe extraction for current records
-                    const valor = typeof record.valor === 'string'
-                        ? parseFloat(record.valor.replace(/\./g, '').replace(',', '.'))
-                        : parseFloat(record.valor) || 0;
+                    const valor = parseCurrencyValue(record.valor);
 
                     // Handle date more safely
                     let dateStr = '';
@@ -362,9 +396,12 @@ export default function RegistroCaixaModal({
                                 const [day, month, year] = record.data.split('-');
                                 dateStr = `${year}-${month}-${day}`;
                             }
-                            // Otherwise try to parse as date
+                            // Otherwise try to parse as date with validation
                             else {
-                                dateStr = new Date(record.data).toISOString().split('T')[0];
+                                const date = new Date(record.data);
+                                if (!isNaN(date.getTime())) {  // Check if date is valid
+                                    dateStr = date.toISOString().split('T')[0];
+                                }
                             }
                         }
                     } catch (e) {
@@ -383,11 +420,7 @@ export default function RegistroCaixaModal({
                     };
                 });
 
-                console.log("Normalized original:", normalizedOriginal);
-                console.log("Normalized current:", normalizedCurrent);
-
                 // For simplicity, let's just compare the stringified versions
-                // This is a simpler approach that might work better
                 const originalJson = JSON.stringify(normalizedOriginal.sort((a, b) => (a.id || '').localeCompare(b.id || '')));
                 const currentJson = JSON.stringify(normalizedCurrent.sort((a, b) => (a.id || '').localeCompare(b.id || '')));
 
@@ -421,10 +454,10 @@ export default function RegistroCaixaModal({
             paymentForm.categoria_pagamento_id !== '';
 
         return hasEnteredData;
-    };
+    }, [multipleEntries, registros, initialData, originalData, baseFormData, paymentForm, parseCurrencyValue]);
 
     // Handle form input changes
-    const handleChange = (e) => {
+    const handleChange = useCallback((e) => {
         const { name, value } = e.target;
 
         if (name === 'data' && e.target.type === 'date') {
@@ -444,10 +477,10 @@ export default function RegistroCaixaModal({
         if (errors[name]) {
             setErrors(prev => ({ ...prev, [name]: null }));
         }
-    };
+    }, [errors]);
 
     // Handle payment form changes
-    const handlePaymentChange = (e) => {
+    const handlePaymentChange = useCallback((e) => {
         const { name, value } = e.target;
 
         if (name === 'valor') {
@@ -461,14 +494,11 @@ export default function RegistroCaixaModal({
             } else {
                 // Allow numeric input, comma, and dot
                 if (/^[0-9.,]*$/.test(value)) {
-                    // Remove existing formatting to get clean input
-                    const cleanValue = value.replace(/\./g, '').replace(',', '');
-
                     // Format with thousands separators
-                    const formattedValue = formatCurrencyInput(cleanValue);
+                    const formattedValue = formatCurrencyInput(value);
 
-                    // Convert to number for form data (replace formatting for parsing)
-                    const numericValue = parseFloat(formattedValue.replace(/\./g, '').replace(',', '.')) || 0;
+                    // Convert to number for form data
+                    const numericValue = parseCurrencyValue(formattedValue);
 
                     setPaymentForm(prev => ({
                         ...prev,
@@ -482,22 +512,19 @@ export default function RegistroCaixaModal({
         }
 
         // Clear payment errors
-        if (errors.payment) {
-            setErrors(prev => ({ ...prev, payment: null }));
+        if (errors.payment || errors[name]) {
+            setErrors(prev => ({ ...prev, payment: null, [name]: null }));
         }
-    };
+    }, [errors, parseCurrencyValue]);
 
     // Handle currency blur to format properly
-    const handleCurrencyBlur = () => {
+    const handleCurrencyBlur = useCallback(() => {
         if (paymentForm.displayValue) {
             // Convert the display value to a number
-            const numericValue = parseFloat(paymentForm.displayValue.replace(/\./g, '').replace(',', '.')) || 0;
+            const numericValue = parseCurrencyValue(paymentForm.displayValue);
 
             // Format with thousands separators and decimal comma
-            const formatted = numericValue.toLocaleString('pt-BR', {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2
-            });
+            const formatted = formatCurrency(numericValue);
 
             setPaymentForm(prev => ({
                 ...prev,
@@ -511,10 +538,10 @@ export default function RegistroCaixaModal({
                 valor: 0
             }));
         }
-    };
+    }, [paymentForm.displayValue, parseCurrencyValue]);
 
     // Validate the form
-    const validateForm = () => {
+    const validateForm = useCallback(() => {
         const newErrors = {};
 
         if (!baseFormData.loja_id) {
@@ -538,20 +565,20 @@ export default function RegistroCaixaModal({
 
         setErrors(newErrors);
         return Object.keys(newErrors).length === 0;
-    };
+    }, [baseFormData, paymentForm, multipleEntries]);
 
     // Check if editing is allowed based on sistema status
-    const isEditingAllowed = () => {
+    const isEditingAllowed = useCallback(() => {
         // If it's a system record, only allow editing if allowEditSistema is true
         if (baseFormData.sistema || isSistema) {
             return allowEditSistema;
         }
         // For regular records, always allow editing
         return true;
-    };
+    }, [baseFormData.sistema, isSistema, allowEditSistema]);
 
     // Add current form to batch registros
-    const addToBatch = () => {
+    const addToBatch = useCallback(() => {
         if (!validateForm()) {
             return;
         }
@@ -566,7 +593,7 @@ export default function RegistroCaixaModal({
         const newRegistro = {
             ...baseFormData,
             valor: paymentForm.valor,
-            displayValue: paymentForm.displayValue,
+            displayValue: formatCurrency(paymentForm.valor),
             tipo_pagamento_id: paymentForm.tipo_pagamento_id,
             categoria_pagamento_id: paymentForm.categoria_pagamento_id,
             // Include the tipo pagamento and categoria pagamento objects for display
@@ -585,10 +612,23 @@ export default function RegistroCaixaModal({
         });
 
         toast.success('Registro adicionado à lista');
-    };
+    }, [validateForm, isEditingAllowed, baseFormData, paymentForm, tiposPagamento, categoriasPagamento]);
+
+    // Remove a registro from the batch
+    const removeFromBatch = useCallback((index) => {
+        const registro = registros[index];
+
+        // Check if editing is allowed for system records
+        if (registro.sistema && !allowEditSistema) {
+            toast.warning('Registros do sistema não podem ser removidos sem permissão especial.');
+            return;
+        }
+
+        setRegistros(prev => prev.filter((_, i) => i !== index));
+    }, [registros, allowEditSistema]);
 
     // Edit a registro in the batch
-    const handleEditBatchItem = (index) => {
+    const handleEditBatchItem = useCallback((index) => {
         const registro = registros[index];
 
         // Check if editing is allowed for system records
@@ -612,12 +652,7 @@ export default function RegistroCaixaModal({
             tipo_pagamento_id: registro.tipo_pagamento_id || '',
             categoria_pagamento_id: registro.categoria_pagamento_id || '',
             valor: registro.valor || 0,
-            displayValue: registro.displayValue || (typeof registro.valor === 'number'
-                ? registro.valor.toLocaleString('pt-BR', {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2
-                })
-                : registro.valor || '0,00')
+            displayValue: registro.displayValue || formatCurrency(registro.valor)
         });
 
         // Remove this item from the registros array
@@ -625,25 +660,12 @@ export default function RegistroCaixaModal({
 
         // Scroll to the form
         setTimeout(() => {
-            document.querySelector('form').scrollIntoView({ behavior: 'smooth' });
+            document.querySelector('form')?.scrollIntoView({ behavior: 'smooth' });
         }, 100);
-    };
-
-    // Remove a registro from the batch
-    const removeFromBatch = (index) => {
-        const registro = registros[index];
-
-        // Check if editing is allowed for system records
-        if (registro.sistema && !allowEditSistema) {
-            toast.warning('Registros do sistema não podem ser removidos sem permissão especial.');
-            return;
-        }
-
-        setRegistros(prev => prev.filter((_, i) => i !== index));
-    };
+    }, [registros, allowEditSistema, isSistema, userId, removeFromBatch]);
 
     // Handle submit for both single and batch operations
-    const handleSubmit = async (e) => {
+    const handleSubmit = useCallback(async (e) => {
         e.preventDefault();
 
         // Check if editing is allowed for system records
@@ -653,7 +675,7 @@ export default function RegistroCaixaModal({
         }
 
         // If multiple entries mode is on and we have registros, submit those
-        if (multipleEntries && registros.length > 0) {
+        if (multipleEntries) {
             setIsLoading(true);
             try {
                 // Prepare data for submission
@@ -670,8 +692,14 @@ export default function RegistroCaixaModal({
                 }));
 
                 // Find original records to compare with current registros
+                const initialRegistros = initialData?.initialRegistros || [];
                 const recordsToUpdate = [];
                 const recordsToCreate = [];
+
+                // Track deleted records - records that were in initialRegistros but not in current registros
+                const recordsToDelete = initialRegistros.filter(
+                    originalRecord => !registros.some(r => r.id === originalRecord.id)
+                );
 
                 // Process each registro with improved change detection
                 for (const registro of registrosToSubmit) {
@@ -687,6 +715,16 @@ export default function RegistroCaixaModal({
                         // This is a new record
                         recordsToCreate.push(registro);
                     }
+                }
+
+                // If we have records to delete, that's a change
+                const hasChanges = recordsToUpdate.length > 0 || recordsToCreate.length > 0 || recordsToDelete.length > 0;
+
+                if (!hasChanges) {
+                    toast.info('Nenhuma alteração detectada');
+                    onClose();
+                    setIsLoading(false);
+                    return;
                 }
 
                 // Handle updates - use single or batch endpoint based on count
@@ -715,13 +753,25 @@ export default function RegistroCaixaModal({
                     }
                 }
 
-                // If nothing changed, show a message
-                if (recordsToUpdate.length === 0 && recordsToCreate.length === 0) {
-                    toast.info('Nenhuma alteração detectada');
+                // Handle deletes - if your API supports batch deletes
+                if (recordsToDelete.length > 0) {
+                    // If you have a batch delete endpoint, use it here
+                    // Otherwise, delete one by one
+                    for (const record of recordsToDelete) {
+                        if (record.id) {
+                            await deleteRegistroCaixa(record.id);
+                        }
+                    }
+
+                    if (recordsToDelete.length === 1) {
+                        toast.success('Registro removido com sucesso!');
+                    } else {
+                        toast.success(`${recordsToDelete.length} registros removidos com sucesso!`);
+                    }
                 }
 
                 if (onSave) onSave();
-                onClose();
+                onClose(true);
             } catch (error) {
                 console.error('Failed to save batch registro caixa:', error);
                 toast.error(error.response?.data?.message || 'Falha ao salvar registros de caixa', errorToastObject);
@@ -743,7 +793,7 @@ export default function RegistroCaixaModal({
         };
 
         // Check if data has changed using the utility function
-        if (registroCaixa && !haveCaixaRecordsChanged(combinedRecord, originalData)) {
+        if (originalData && !haveCaixaRecordsChanged(combinedRecord, originalData)) {
             toast.info('Nenhuma alteração detectada');
             onClose();
             return;
@@ -766,7 +816,7 @@ export default function RegistroCaixaModal({
                 sistema: baseFormData.sistema || isSistema // Include sistema flag
             };
 
-            if (registroCaixa) {
+            if (initialData && initialData.id) {
                 // Update existing registro
                 await updateRegistroCaixa(dataToSubmit);
                 toast.success('Registro de caixa atualizado com sucesso!');
@@ -777,17 +827,21 @@ export default function RegistroCaixaModal({
             }
 
             if (onSave) onSave();
-            onClose();
+            onClose(true);
         } catch (error) {
             console.error('Failed to save registro caixa:', error);
             toast.error(error.response?.data?.message || 'Falha ao salvar registro de caixa', errorToastObject);
         } finally {
             setIsLoading(false);
         }
-    };
+    }, [
+        isEditingAllowed, multipleEntries, registros, validateForm, initialData, originalData,
+        baseFormData, paymentForm, userId, isSistema, onSave, onClose,
+        updateRegistroCaixa, createRegistroCaixa, updateManyRegistrosCaixa, createManyRegistrosCaixa, deleteRegistroCaixa
+    ]);
 
     // Handle modal close
-    const handleCloseModal = () => {
+    const handleCloseModal = useCallback(() => {
         // Check if there are unsaved changes
         if (!hasUnsavedChanges()) {
             onClose();
@@ -825,16 +879,15 @@ export default function RegistroCaixaModal({
                 toastId: "discard-changes-confirm"
             }
         );
-    };
+    }, [hasUnsavedChanges, onClose]);
 
-    const handleBackdropClick = (e) => {
+    const handleBackdropClick = useCallback((e) => {
         // Only process if clicked directly on the backdrop
         if (e.target === e.currentTarget) {
             e.stopPropagation();
             handleCloseModal();
         }
-    };
-
+    }, [handleCloseModal]);
 
     // Filter categorias based on selected tipo
     const filteredCategorias = useMemo(() => {
@@ -856,8 +909,8 @@ export default function RegistroCaixaModal({
                         {baseFormData.sistema || isSistema ? (
                             <FaRobot className="text-info" title="Registro do Sistema" />
                         ) : null}
-                        {registroCaixa ? 'Editar Registro de Caixa' :
-                            initialMultipleEntries && initialRegistros.length > 0 ? 'Editar Registros em Lote' :
+                        {initialData && initialData.id ? 'Editar Registro de Caixa' :
+                            initialData?.batchEdit ? 'Editar Registros em Lote' :
                                 'Novo Registro de Caixa'}
                         {baseFormData.sistema || isSistema ? (
                             <span className="badge badge-sm badge-info">Sistema</span>
@@ -888,7 +941,7 @@ export default function RegistroCaixaModal({
                         )}
 
                         {/* Multiple entries toggle - only for new registros */}
-                        {!registroCaixa && !initialRegistros.length && (
+                        {!initialData?.id && !initialData?.batchEdit && (
                             <div className="form-control mb-2">
                                 <label className="label py-0 cursor-pointer justify-start gap-1">
                                     <input
@@ -904,7 +957,6 @@ export default function RegistroCaixaModal({
                         )}
 
                         {/* List of registros when in multiple mode */}
-
                         {multipleEntries && registros.length > 0 && (
                             <div className="mb-2">
                                 <h4 className="text-xs font-medium mb-1">Registros a serem salvos ({registros.length})</h4>
@@ -942,7 +994,7 @@ export default function RegistroCaixaModal({
                                                             </>
                                                         )}
                                                     </td>
-                                                    <td>{formatDateForDisplay(registro.data)}</td>
+                                                    <td>{registro.data}</td>
                                                     <td className="text-xs">
                                                         {registro.sistema ? (
                                                             <span className="flex items-center gap-1 text-info">
@@ -1020,7 +1072,6 @@ export default function RegistroCaixaModal({
                                                     <span className="text-sm font-bold text-info">{formatCurrency(totalSistema)}</span>
                                                 </div>
                                             )}
-                                            {/*Total Card*/}
                                             {/* Expandable Store Breakdown */}
                                             {isBreakdownExpanded && Object.keys(storeBreakdown).length > 0 && (
                                                 <div className="mt-2 w-full border-t border-base-300 pt-2">
@@ -1248,7 +1299,7 @@ export default function RegistroCaixaModal({
                                     <button
                                         type="button"
                                         className="btn btn-sm"
-                                        onClick={onClose}
+                                        onClick={() => onClose()}
                                     >
                                         <FaCheck size={12} className="mr-1" />
                                         <span className="text-xs">Fechar</span>
@@ -1264,5 +1315,4 @@ export default function RegistroCaixaModal({
         </dialog>
     );
 }
-
 

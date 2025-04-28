@@ -312,7 +312,7 @@ export const updateManyRegistroCaixa = async (req, res, next) => {
         // Process each registro update in a transaction
         const updatedRegistros = await prisma.$transaction(
             registros.map(registro => {
-                const { id, loja_id, categoria_pagamento_id, tipo_pagamento_id, data, descricao, userId: usuario_id } = registro;
+                const { id, loja_id, categoria_pagamento_id, tipo_pagamento_id, data, descricao, userId: usuario_id, sistema } = registro;
                 let { valor } = registro;
 
                 // Validate ID

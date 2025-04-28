@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { useDebounce } from '../../hooks/useDebounce';
 import { buildStatusColumn, buildActionsColumn } from '../../utils/columnBuilder.jsx';
-import { FaSearch, FaFilter, FaSort, FaSortUp, FaSortDown, FaEye } from 'react-icons/fa';
+import { FaSearch, FaFilter, FaSort, FaSortUp, FaSortDown, FaEye, FaChevronRight, FaChevronDown } from 'react-icons/fa';
 
 export default function DataTable({
   data = [],
@@ -22,13 +22,34 @@ export default function DataTable({
   expandableRowConfig = null,
   compact = false,
   title = '',
-  subtitle = ''
+  subtitle = '',
+  mobileCardView = true // New prop to enable mobile card view
 }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchField, setSearchField] = useState(defaultSearchField || (searchFields.length > 0 ? searchFields[0].value : ''));
   const [activeFilter, setActiveFilter] = useState(defaultFilter);
   const [sortConfig, setSortConfig] = useState({ key: null, direction: 'none' });
   const [hoveredRow, setHoveredRow] = useState(null);
+  const [isMobileView, setIsMobileView] = useState(window.innerWidth < 768);
+
+  // Add state for mobile card expanded rows
+  const [expandedCardRows, setExpandedCardRows] = useState({});
+
+  const safeExpandableConfig = expandableRowConfig || {
+    isRowExpanded: () => false,
+    onRowClick: () => { },
+    expandedContentRender: () => null
+  };
+
+  // Update mobile view state on window resize
+  React.useEffect(() => {
+    const handleResize = () => {
+      setIsMobileView(window.innerWidth < 768);
+    };
+
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
   // Combine provided columns with optional common columns
   const allColumns = useMemo(() => {
@@ -144,13 +165,21 @@ export default function DataTable({
 
   // Handle row click with expandable row support
   const handleRowClick = (row) => {
-    // If expandableRowConfig is provided and has onRowClick, call it
-    if (expandableRowConfig && expandableRowConfig.onRowClick) {
-      expandableRowConfig.onRowClick(row);
+    // If safeExpandableConfig has onRowClick, call it
+    if (safeExpandableConfig.onRowClick) {
+      safeExpandableConfig.onRowClick(row);
     }
     // Otherwise, use the default onRowClick if provided
     else if (onRowClick) {
       onRowClick(row);
+    }
+  
+    // For mobile card view, toggle expanded state
+    if (isMobileView && mobileCardView) {
+      setExpandedCardRows(prev => ({
+        ...prev,
+        [row.id]: !prev[row.id]
+      }));
     }
   };
 
@@ -193,11 +222,15 @@ export default function DataTable({
   };
 
   // Check if a row is expanded
-  const isRowExpanded = (row) => {
+  /* const isRowExpanded = (row) => {
     return expandableRowConfig &&
       expandableRowConfig.isRowExpanded &&
       expandableRowConfig.isRowExpanded(row);
+  }; */
+  const isRowExpanded = (row) => {
+    return safeExpandableConfig.isRowExpanded(row);
   };
+
 
   // Get sort icon for column header
   const getSortIcon = (key) => {
@@ -205,6 +238,81 @@ export default function DataTable({
     if (sortConfig.direction === 'ascending') return <FaSortUp className="text-primary ml-1" size={12} />;
     if (sortConfig.direction === 'descending') return <FaSortDown className="text-primary ml-1" size={12} />;
     return <FaSort className="text-gray-300 ml-1" size={12} />;
+  };
+
+  // Mobile card view renderer
+  const renderMobileCardView = () => {
+    return (
+      <div className="grid grid-cols-1 gap-3 p-2">
+        {filteredData.length > 0 ? (
+          filteredData.map((row, rowIndex) => {
+            const isExpanded = expandedCardRows[row.id] || isRowExpanded(row);
+
+            return (
+              <div
+                key={row.id || rowIndex}
+                className={`card bg-base-100 shadow-sm border ${isExpanded ? 'border-primary' : 'border-base-200'}`}
+              >
+                <div
+                  className="card-body p-3 cursor-pointer"
+                  onClick={() => handleRowClick(row)}
+                >
+                  {/* Card header with first column as title */}
+                  <div className="flex justify-between items-center mb-2">
+                    <h3 className="font-medium text-primary">
+                      {renderCell(row, allColumns[0])}
+                    </h3>
+                    <div className="flex items-center">
+                      {/* If there are actions in the last column, show them */}
+                      {allColumns[allColumns.length - 1].header === 'Ações' && (
+                        <div onClick={(e) => e.stopPropagation()}>
+                          {renderCell(row, allColumns[allColumns.length - 1])}
+                        </div>
+                      )}
+                      {/* Expand/collapse indicator */}
+                      {(onRowClick || expandableRowConfig) && (
+                        <div className="ml-2">
+                          {isExpanded ? <FaChevronDown size={14} /> : <FaChevronRight size={14} />}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Card content with other columns */}
+                  <div className="grid grid-cols-1 gap-1">
+                    {allColumns.slice(1, -1).map((column, colIndex) => (
+                      <div key={colIndex} className="flex justify-between items-start text-sm">
+                        <span className="text-xs font-medium text-base-content/70">{column.header}:</span>
+                        <div className="text-right ml-2">{renderCell(row, column)}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Expandable content */}
+                {isExpanded && expandableRowConfig && expandableRowConfig.expandedContentRender && (
+                  <div className="px-3 pb-3 border-t border-base-200">
+                    {expandableRowConfig.expandedContentRender(row)}
+                  </div>
+                )}
+              </div>
+            );
+          })
+        ) : (
+          <div className="flex flex-col items-center justify-center text-center py-8">
+            <div className="mb-4">
+              <FaEye size={32} className="text-base-content/30" />
+            </div>
+            <h3 className="font-semibold text-lg text-base-content mb-2">
+              Nenhum dado encontrado
+            </h3>
+            <p className="text-base-content/70 text-sm max-w-md">
+              {emptyMessage}
+            </p>
+          </div>
+        )}
+      </div>
+    );
   };
 
   return (
@@ -222,8 +330,8 @@ export default function DataTable({
         <div className="bg-base-100 p-3 border-b border-base-200">
           <div className="flex flex-wrap gap-2 items-center">
             {searchable && (
-              <div className="flex flex-1 gap-2">
-                <div className="relative flex-1">
+              <div className="flex flex-1 gap-2 flex-wrap">
+                <div className="relative flex-1 min-w-[200px]">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                     <FaSearch className="text-gray-400" size={14} />
                   </div>
@@ -237,7 +345,7 @@ export default function DataTable({
 
                 {searchFields.length > 0 && (
                   <select
-                    className="select select-bordered select-sm"
+                    className="select select-bordered select-sm min-w-[150px]"
                     value={searchField}
                     onChange={handleSearchFieldChange}
                   >
@@ -271,62 +379,75 @@ export default function DataTable({
         </div>
       )}
 
-      {/* Table */}
+      {/* Table or Mobile Card View */}
       <div className="overflow-x-auto">
         {filteredData.length > 0 ? (
-          <table className={`table w-full ${compact ? 'table-compact' : ''} ${className}`}>
-            <thead>
-              <tr className="bg-base-200/70 border-b border-base-300">
-                {allColumns.map((column, index) => (
-                  <th
-                    key={index}
-                    className={`${column.className || ''} text-base-content/80 font-semibold text-sm`}
-                    onClick={() => column.accessor ? requestSort(column.accessor) : null}
-                    style={{ cursor: column.accessor ? 'pointer' : 'default' }}
-                  >
-                    <div className="flex items-center">
-                      {column.header}
-                      {column.accessor && getSortIcon(column.accessor)}
-                    </div>
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {filteredData.map((row, rowIndex) => (
-                <React.Fragment key={row.id || rowIndex}>
-                  <tr
-                    className={getRowClassName(row, rowIndex)}
-                    onClick={() => handleRowClick(row)}
-                    onMouseEnter={() => setHoveredRow(rowIndex)}
-                    onMouseLeave={() => setHoveredRow(null)}
-                    {...getRowProps(row)}
-                  >
-                    {allColumns.map((column, colIndex) => (
-                      <td
-                        key={colIndex}
-                        className={`${column.cellClassName || ''} border-b border-base-200 py-3`}
-                      >
-                        {renderCell(row, column)}
-                      </td>
-                    ))}
-                  </tr>
-                  {/* Expandable content row */}
-                  {isRowExpanded(row) && expandableRowConfig.expandedContentRender && (
-                    <tr className="expanded-content">
-                      <td colSpan={allColumns.length} className="p-0 border-t-0 bg-base-100/50">
-                        <div className="p-3 border-l-4 border-primary/50 ml-4">
-                          {expandableRowConfig.expandedContentRender(row)}
-                        </div>
-                      </td>
+          isMobileView && mobileCardView ? (
+            // Mobile card view
+            renderMobileCardView()
+          ) : (
+            // Desktop table view
+            <table className={`table w-full ${compact ? 'table-compact' : ''} ${className}`}>
+              <thead>
+                <tr>
+                  {allColumns.map((column, index) => (
+                    <th
+                      key={index}
+                      className={`${column.className || ''} ${column.sortable ? 'cursor-pointer' : ''}`}
+                      onClick={() => column.sortable && requestSort(column.accessor)}
+                    >
+                      <div className="flex items-center">
+                        <span>{column.header}</span>
+                        {column.sortable && getSortIcon(column.accessor)}
+                      </div>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {filteredData.map((row, rowIndex) => (
+                  <React.Fragment key={row.id || rowIndex}>
+                    <tr
+                      className={getRowClassName(row, rowIndex)}
+                      onClick={() => handleRowClick(row)}
+                      onMouseEnter={() => setHoveredRow(rowIndex)}
+                      onMouseLeave={() => setHoveredRow(null)}
+                      {...getRowProps(row)}
+                    >
+                      {allColumns.map((column, colIndex) => (
+                        <td
+                          key={colIndex}
+                          className={column.cellClassName || ''}
+                        >
+                          {renderCell(row, column)}
+                        </td>
+                      ))}
                     </tr>
-                  )}
-                </React.Fragment>
-              ))}
-            </tbody>
-          </table>
+                    {isRowExpanded(row) && safeExpandableConfig.expandedContentRender && (
+                      <tr className="expanded-row">
+                        <td colSpan={allColumns.length} className="p-0 border-t-0">
+                          <div className="p-3 bg-base-200/30">
+                            {safeExpandableConfig.expandedContentRender(row)}
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                    {/* {isRowExpanded(row) && expandableRowConfig && expandableRowConfig.expandedContentRender && (
+                      <tr className="expanded-row">
+                        <td colSpan={allColumns.length} className="p-0 border-t-0">
+                          <div className="p-3 bg-base-200/30">
+                            {expandableRowConfig.expandedContentRender(row)}
+                          </div>
+                        </td>
+                      </tr>
+                    )} */}
+                  </React.Fragment>
+                ))}
+              </tbody>
+            </table>
+          )
         ) : (
-          <div className="flex flex-col items-center justify-center text-center py-8">
+          <div className="flex flex-col items-center justify-center text-center py-12">
             <div className="mb-4">
               <FaEye size={32} className="text-base-content/30" />
             </div>
@@ -339,13 +460,6 @@ export default function DataTable({
           </div>
         )}
       </div>
-
-      {/* Footer with pagination or summary */}
-      {filteredData.length > 0 && (
-        <div className="px-4 py-2 bg-base-200/30 border-t border-base-200 text-xs text-base-content/70">
-          Exibindo {filteredData.length} de {data.length} registros
-        </div>
-      )}
     </div>
   );
 }

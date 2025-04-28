@@ -1,15 +1,15 @@
-import React, { useState, useCallback, useMemo } from 'react';
-import { FaPlus, FaFilter, FaChevronDown, FaChevronRight, FaEdit, FaTrash, FaCalendarAlt, FaChartLine, FaTrophy, FaCheck } from 'react-icons/fa';
+import React, { useState, useCallback, useMemo, useEffect } from 'react';
+import { FaPlus, FaChartLine, FaCalendarAlt, FaTrophy, FaCheck, FaTable } from 'react-icons/fa';
 import Loading from '../../components/Loading';
 import MetaModal from '../../components/modal/MetaModal';
 import { useMetas } from '../../hooks/useMetas';
 import { useLojas } from '../../hooks/useLojas';
 import { useCampanhas } from '../../hooks/useCampanhas';
 import { usePermissions } from '../../hooks/usePermissions';
-import { useDebounce } from '../../hooks/useDebounce';
 import { toast } from 'react-toastify';
 import { formatCurrency } from '../../utils/formattDateCurrency';
 import AdvancedExportButtons from '../../components/export/AdvancedExportButtons';
+import EnhancedDataTable from '../../components/common/EnhancedDataTable';
 
 // Toast confirmation component
 const ToastWithConfirmation = ({ closeToast, onConfirm, metaName }) => (
@@ -52,7 +52,7 @@ export default function MetaPage() {
     } = useMetas();
 
     const { lojas, isLoading: isLoadingLojas } = useLojas();
-    const { campanhas, isLoading: isLoadingCampanhas } = useCampanhas();
+    const { isLoading: isLoadingCampanhas } = useCampanhas();
 
     // Use the usePermissions hook which handles both admin status and specific capabilities
     const { checkPermission } = usePermissions();
@@ -62,24 +62,24 @@ export default function MetaPage() {
     const [selectedMetaId, setSelectedMetaId] = useState(null);
 
     // State for expandable rows
-    const [expandedGroups, setExpandedGroups] = useState({});
-    const [expandAll, setExpandAll] = useState(false);
-    const [showFilters, setShowFilters] = useState(false);
+    const [expandedRowId, setExpandedRowId] = useState(null);
 
-    // Debounced search
-    const debouncedSearch = useDebounce((query) => {
-        setSearchQuery(query);
-    }, 300);
+    // Determine if we're in a loading state
+    const isLoading = isLoadingMetas || isLoadingLojas || isLoadingCampanhas;
+
+    useEffect(() => {
+        console.log("expandedRowId changed to:", expandedRowId);
+    }, [expandedRowId]);
 
     // Optimized handleActiveChange with permission check
-    const handleActiveChange = useCallback(async (id, ativo) => {
+    const handleActiveChange = useCallback(async (meta) => {
         if (!checkPermission(['ADMIN', 'UPDATE_STATUS'])) {
             toast.warning('Você não tem permissão para alterar o status');
             return;
         }
 
         try {
-            await updateMetaStatus({ id, ativo: !ativo });
+            await updateMetaStatus({ id: meta.id, ativo: !meta.ativo });
         } catch (error) {
             console.error('Failed to update status:', error);
         }
@@ -103,7 +103,7 @@ export default function MetaPage() {
         }
     }, [checkPermission, deleteMeta]);
 
-    const openDeleteModal = useCallback((id, nome) => {
+    const openDeleteModal = useCallback((meta) => {
         if (!checkPermission(['ADMIN', 'DELETE_META'])) {
             toast.warning('Você não tem permissão para excluir metas');
             return;
@@ -114,8 +114,8 @@ export default function MetaPage() {
             ({ closeToast }) => (
                 <ToastWithConfirmation
                     closeToast={closeToast}
-                    onConfirm={() => handleDeleteMetaConfirmed(id)}
-                    metaName={nome}
+                    onConfirm={() => handleDeleteMetaConfirmed(meta.id)}
+                    metaName={meta.nome}
                 />
             ),
             {
@@ -132,11 +132,15 @@ export default function MetaPage() {
         );
     }, [checkPermission, handleDeleteMetaConfirmed]);
 
-    // Row double-click handler with permission check
-    const handleRowDoubleClick = useCallback((meta) => {
-        // Allow viewing details for all users
-        setSelectedMetaId(meta.id);
-        setIsModalOpen(true);
+    // Row click handler with permission check
+    const handleRowClick = useCallback((meta) => {
+        console.log("Row clicked:", meta.id)
+        //setExpandedRowId(expandedRowId === meta.id ? null : meta.id);
+        setExpandedRowId(prevId => {
+            const newId = prevId === meta.id ? null : meta.id;
+            console.log("Setting expandedRowId to:", newId);
+            return newId;
+        });
     }, []);
 
     // New meta handler with permission check
@@ -151,13 +155,13 @@ export default function MetaPage() {
     }, [checkPermission]);
 
     // Edit meta handler with permission check
-    const handleEditMeta = useCallback((id) => {
+    const handleEditMeta = useCallback((meta) => {
         if (!checkPermission(['ADMIN', 'EDIT_META'])) {
             toast.warning('Você não tem permissão para editar metas');
             return;
         }
 
-        setSelectedMetaId(id);
+        setSelectedMetaId(meta.id);
         setIsModalOpen(true);
     }, [checkPermission]);
 
@@ -170,15 +174,6 @@ export default function MetaPage() {
         refetchMetas();
         setIsModalOpen(false);
     }, [refetchMetas]);
-
-    const handleSearchChange = (e) => {
-        debouncedSearch(e.target.value);
-    };
-
-    // Toggle expanded state for a group
-    const toggleGroup = useCallback((lojaId) => {
-        setExpandedGroups(prev => ({ ...prev, [lojaId]: !prev[lojaId] }));
-    }, []);
 
     // Calculate progress percentage for a meta
     const calculateProgress = useCallback((meta) => {
@@ -219,121 +214,6 @@ export default function MetaPage() {
         }
     }, [calculateProgress]);
 
-    // Group metas by loja
-    const groupedMetas = useMemo(() => {
-        if (!filteredMetas || filteredMetas.length === 0) return {};
-
-        return filteredMetas.reduce((acc, meta) => {
-            const lojaId = meta.lojaCampanha?.loja_id || 'unknown';
-            const lojaNome = meta.lojaCampanha?.loja?.nome || 'Loja Desconhecida';
-
-            if (!acc[lojaId]) {
-                acc[lojaId] = {
-                    id: lojaId,
-                    nome: lojaNome,
-                    metas: []
-                };
-            }
-
-            acc[lojaId].metas.push(meta);
-            return acc;
-        }, {});
-    }, [filteredMetas]);
-
-    // Toggle expand all groups
-    const toggleExpandAll = useCallback(() => {
-        const newExpandAll = !expandAll;
-        setExpandAll(newExpandAll);
-
-        const newExpandedGroups = {};
-        if (groupedMetas) {
-            Object.keys(groupedMetas).forEach(lojaId => {
-                newExpandedGroups[lojaId] = newExpandAll;
-            });
-        }
-
-        setExpandedGroups(newExpandedGroups);
-    }, [expandAll, groupedMetas]);
-
-    // Calculate total value for each loja
-    const groupTotals = useMemo(() => {
-        if (!groupedMetas) return [];
-
-        return Object.values(groupedMetas).map(group => {
-            const total = group.metas.reduce((sum, meta) => {
-                // Skip inactive metas
-                if (!meta.ativo) return sum;
-
-                // Handle both string and number values for valor
-                let valorAsNumber = 0;
-                if (typeof meta.valor === 'string') {
-                    valorAsNumber = parseFloat(meta.valor.replace(/\./g, '').replace(',', '.')) || 0;
-                } else {
-                    valorAsNumber = meta.valor || 0;
-                }
-
-                return sum + valorAsNumber;
-            }, 0);
-
-            const totalRealizado = group.metas.reduce((sum, meta) => {
-                // Skip inactive metas
-                if (!meta.ativo) return sum;
-
-                // Handle both string and number values for valor_realizado
-                let valorRealizadoAsNumber = 0;
-                if (typeof meta.valor_realizado === 'string') {
-                    valorRealizadoAsNumber = parseFloat(meta.valor_realizado.replace(/\./g, '').replace(',', '.')) || 0;
-                } else {
-                    valorRealizadoAsNumber = meta.valor_realizado || 0;
-                }
-
-                return sum + valorRealizadoAsNumber;
-            }, 0);
-
-            // Count achievements
-            const achievements = group.metas.reduce((counts, meta) => {
-                if (!meta.ativo) return counts;
-
-                const status = getMetaStatus(meta).status;
-                if (status === 'super') counts.super++;
-                else if (status === 'desafio') counts.desafio++;
-                else if (status === 'completa') counts.completa++;
-
-                return counts;
-            }, { super: 0, desafio: 0, completa: 0 });
-
-            return {
-                ...group,
-                total,
-                totalRealizado,
-                progressPercentage: total > 0 ? (totalRealizado / total) * 100 : 0,
-                achievements
-            };
-        }).sort((a, b) => a.nome.localeCompare(b.nome));
-    }, [groupedMetas, getMetaStatus]);
-
-    // Determine if we're in a loading state
-    const isLoading = isLoadingMetas || isLoadingLojas || isLoadingCampanhas;
-
-    // Calculate grand total
-    const grandTotal = useMemo(() => {
-        return {
-            meta: groupTotals.reduce((sum, group) => sum + group.total, 0),
-            realizado: groupTotals.reduce((sum, group) => sum + group.totalRealizado, 0),
-            achievements: {
-                super: groupTotals.reduce((sum, group) => sum + group.achievements.super, 0),
-                desafio: groupTotals.reduce((sum, group) => sum + group.achievements.desafio, 0),
-                completa: groupTotals.reduce((sum, group) => sum + group.achievements.completa, 0)
-            }
-        };
-    }, [groupTotals]);
-
-    // Calculate overall progress percentage
-    const overallProgress = useMemo(() => {
-        if (grandTotal.meta === 0) return 0;
-        return Math.min(100, Math.round((grandTotal.realizado / grandTotal.meta) * 100));
-    }, [grandTotal]);
-
     // Export filter parameters
     const exportFilterParams = useMemo(() => {
         return {
@@ -346,106 +226,314 @@ export default function MetaPage() {
     // Check if user has export permission
     const canExport = useMemo(() => checkPermission(['EXPORT_META', 'ADMIN']), [checkPermission]);
 
-    return (
-        <div className="p-2 md:p-4 max-w-screen-lg mx-auto">
-            <h2 className="text-xl md:text-2xl font-bold my-3 text-center">Metas</h2>
+    // Calculate grand total for summary cards
+    const grandTotal = useMemo(() => {
+        let totalMeta = 0;
+        let totalRealizado = 0;
+        let achievementCounts = { super: 0, desafio: 0, completa: 0 };
+        let lojasWithMetas = new Set();
 
-            {/* Action Buttons */}
-            <div className="w-full max-w-6xl mb-4">
-                <div className="flex flex-wrap gap-2 justify-center">
-                    <button
-                        onClick={handleNewMeta}
-                        className={`btn btn-sm ${checkPermission(['ADMIN', 'CREATE_META'])
-                            ? 'btn-outline'
-                            : 'btn-disabled'}`}
-                        disabled={!checkPermission(['ADMIN', 'CREATE_META'])}
-                    >
-                        <FaPlus className="mr-1" /> Nova Meta
-                    </button>
+        filteredMetas.forEach(meta => {
+            if (!meta.ativo) return;
 
-                    <button
-                        onClick={() => setShowFilters(!showFilters)}
-                        className={`btn btn-sm ${showFilters
-                            ? 'bg-white border-white text-base-200'
-                            : 'btn-outline'}`}
-                    >
-                        <FaFilter className="mr-1" /> {showFilters ? 'Ocultar Filtros' : 'Filtros'}
-                    </button>
+            // Add loja to set
+            if (meta.lojaCampanha?.loja_id) {
+                lojasWithMetas.add(meta.lojaCampanha.loja_id);
+            }
 
-                    <button
-                        onClick={toggleExpandAll}
-                        className={`btn btn-sm ${expandAll
-                            ? 'bg-white border-white text-base-200'
-                            : 'btn-outline'}`}
-                    >
-                        {expandAll ? 'Recolher Todos' : 'Expandir Todos'}
-                    </button>
+            // Convert values to numbers if they're strings
+            let valorMeta = meta.valor;
+            let valorRealizado = meta.valor_realizado || 0;
 
-                    {/* Add the AdvancedExportButtons component with showOptions=true like in CampanhaPage */}
-                    <AdvancedExportButtons
-                        data={filteredMetas}
-                        fileName="metas"
-                        title="Relatório de Metas"
-                        type="metas"
-                        disabled={isLoading || filteredMetas.length === 0 || !canExport}
-                        filterParams={exportFilterParams}
-                        initialServerSide={true}
-                        showOptions={true}
-                        lojas={lojas}
-                        campanhas={campanhas}
-                        excludeFields={['id', 'created_at', 'updated_at']}
-                    />
+            if (typeof valorMeta === 'string') {
+                valorMeta = parseFloat(valorMeta.replace(/\./g, '').replace(',', '.')) || 0;
+            }
 
+            if (typeof valorRealizado === 'string') {
+                valorRealizado = parseFloat(valorRealizado.replace(/\./g, '').replace(',', '.')) || 0;
+            }
+
+            totalMeta += valorMeta;
+            totalRealizado += valorRealizado;
+
+            // Count achievements
+            const status = getMetaStatus(meta).status;
+            if (status === 'super') achievementCounts.super++;
+            else if (status === 'desafio') achievementCounts.desafio++;
+            else if (status === 'completa') achievementCounts.completa++;
+        });
+
+        return {
+            meta: totalMeta,
+            realizado: totalRealizado,
+            achievements: achievementCounts,
+            lojasCount: lojasWithMetas.size,
+            progressPercentage: totalMeta > 0 ? (totalRealizado / totalMeta) * 100 : 0
+        };
+    }, [filteredMetas, getMetaStatus]);
+
+    // Define columns for the EnhancedDataTable
+    const columns = useMemo(() => [
+        {
+            header: 'Nome',
+            accessor: 'nome',
+            render: (meta) => (
+                <div className="font-medium">
+                    {meta.nome}
+                    {!meta.ativo && <span className="ml-2 badge badge-sm badge-ghost">Inativo</span>}
                 </div>
-            </div>
+            )
+        },
+        {
+            header: 'Loja',
+            accessor: 'loja',
+            render: (meta) => meta.lojaCampanha?.loja?.nome || 'N/A'
+        },
+        {
+            header: 'Valor Meta',
+            accessor: 'valor',
+            className: 'text-right',
+            render: (meta) => (
+                <span className="font-medium">
+                    {typeof meta.valor === 'number'
+                        ? `R$ ${formatCurrency(meta.valor)}`
+                        : `R$ ${meta.valor || '0,00'}`}
+                </span>
+            )
+        },
+        {
+            header: 'Realizado',
+            accessor: 'valor_realizado',
+            className: 'text-right',
+            render: (meta) => (
+                <span className="font-medium">
+                    {typeof meta.valor_realizado === 'number'
+                        ? `R$ ${formatCurrency(meta.valor_realizado)}`
+                        : `R$ ${meta.valor_realizado || '0,00'}`}
+                </span>
+            )
+        },
+        {
+            header: 'Progresso',
+            accessor: 'progresso',
+            className: 'text-center',
+            render: (meta) => {
+                const progress = calculateProgress(meta);
+                const status = getMetaStatus(meta);
 
-            {/* Filters Panel */}
-            {showFilters && (
-                <div className="w-full max-w-6xl px-4 mb-4">
-                    <div className="flex flex-wrap gap-4 items-center justify-center bg-base-200 p-4 rounded-lg">
-                        {/* Search by Name */}
-                        <div className="form-control">
-                            <input
-                                type="text"
-                                placeholder="Pesquisar por nome..."
-                                className="input input-bordered input-sm min-w-[200px] w-auto"
-                                value={searchQuery}
-                                onChange={handleSearchChange}
-                            />
+                return (
+                    <div className="flex items-center justify-center gap-1">
+                        <progress
+                            className={`progress ${status.status === 'super'
+                                ? 'progress-secondary'
+                                : status.status === 'desafio'
+                                    ? 'progress-info'
+                                    : 'progress-success'
+                                } w-16`}
+                            value={Math.min(100, progress)}
+                            max="100"
+                        ></progress>
+                        <span className="text-xs">{progress}%</span>
+                    </div>
+                );
+            }
+        },
+        {
+            header: 'Status',
+            accessor: 'status',
+            className: 'text-center',
+            render: (meta) => {
+                const status = getMetaStatus(meta);
+                return (
+                    <span className={`badge badge-sm ${status.status === 'super'
+                        ? 'badge-secondary'
+                        : status.status === 'desafio'
+                            ? 'badge-info'
+                            : status.status === 'completa'
+                                ? 'badge-success'
+                                : 'badge-primary'
+                        }`}>
+                        {status.label}
+                    </span>
+                );
+            }
+        },
+        {
+            header: 'Período',
+            accessor: 'periodo',
+            className: 'text-center',
+            render: (meta) => (
+                <div className="text-xs">
+                    <div>{new Date(meta.data_inicial).toLocaleDateString('pt-BR')}</div>
+                    <div>até {new Date(meta.data_final).toLocaleDateString('pt-BR')}</div>
+                </div>
+            )
+        }
+    ], [calculateProgress, getMetaStatus]);
+
+    // Define expandable row configuration
+    const expandableConfig = useMemo(() => ({
+        //isRowExpanded: (meta) => meta.id === expandedRowId,
+        isRowExpanded: (meta) => {
+            const isExpanded = meta.id === expandedRowId;
+            console.log("Checking if row is expanded:", meta.id, expandedRowId, isExpanded);
+            return isExpanded;
+        },
+        onRowClick: handleRowClick,
+        renderExpandedContent: (meta) => {
+            // Calculate percentage for this meta
+            let valorMeta = 0;
+            let valorRealizado = 0;
+
+            if (typeof meta.valor === 'number') {
+                valorMeta = meta.valor;
+            } else if (typeof meta.valor === 'string') {
+                valorMeta = parseFloat(meta.valor.replace(/\./g, '').replace(',', '.')) || 0;
+            }
+
+            if (typeof meta.valor_realizado === 'number') {
+                valorRealizado = meta.valor_realizado;
+            } else if (typeof meta.valor_realizado === 'string') {
+                valorRealizado = parseFloat(meta.valor_realizado.replace(/\./g, '').replace(',', '.')) || 0;
+            }
+
+            const percentage = valorMeta > 0 ? (valorRealizado / valorMeta) * 100 : 0;
+            const status = getMetaStatus(meta);
+
+            return (
+                <div className="p-2 space-y-3">
+                    {/* Meta Details */}
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                        {/* Basic Information */}
+                        <div className="card bg-base-100 shadow-sm">
+                            <div className="card-body p-3">
+                                <h3 className="text-xs font-bold flex items-center gap-1 mb-1">
+                                    <FaTable className="text-primary" size={10} />
+                                    Informações Básicas
+                                </h3>
+                                <div className="divider my-0.5"></div>
+                                <div className="space-y-1 text-xs">
+                                    <div className="flex justify-between">
+                                        <span className="text-gray-500">Campanha:</span>
+                                        <span className="font-medium">{meta.lojaCampanha?.campanha?.nome || 'N/A'}</span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                        <span className="text-gray-500">Loja:</span>
+                                        <span className="font-medium">{meta.lojaCampanha?.loja?.nome || 'N/A'}</span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                        <span className="text-gray-500">Tipo:</span>
+                                        <span className="font-medium">{meta.tipo || 'N/A'}</span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                        <span className="text-gray-500">Criado em:</span>
+                                        <span className="font-medium">
+                                            {meta.created_at ? new Date(meta.created_at).toLocaleDateString('pt-BR') : 'N/A'}
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
 
-                        {/* Loja Dropdown */}
-                        <div className="form-control">
-                            <select
-                                className="select select-bordered select-sm min-w-[150px] w-auto"
-                                value={selectedLoja}
-                                onChange={(e) => setSelectedLoja(e.target.value)}
-                            >
-                                <option value="">Todas as Lojas</option>
-                                {lojas.map(loja => (
-                                    <option key={loja.id} value={loja.id}>
-                                        {loja.nome}
-                                    </option>
-                                ))}
-                            </select>
+                        {/* Progress Information */}
+                        <div className="card bg-base-100 shadow-sm">
+                            <div className="card-body p-3">
+                                <h3 className="text-xs font-bold flex items-center gap-1 mb-1">
+                                    <FaChartLine className="text-success" size={10} />
+                                    Progresso
+                                </h3>
+                                <div className="divider my-0.5"></div>
+                                <div className="space-y-1 text-xs">
+                                    <div className="flex justify-between">
+                                        <span className="text-gray-500">Meta:</span>
+                                        <span className="font-medium">
+                                            {typeof meta.valor === 'number'
+                                                ? `R$ ${formatCurrency(meta.valor)}`
+                                                : `R$ ${meta.valor || '0,00'}`}
+                                        </span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                        <span className="text-gray-500">Realizado:</span>
+                                        <span className="font-medium">
+                                            {typeof meta.valor_realizado === 'number'
+                                                ? `R$ ${formatCurrency(meta.valor_realizado)}`
+                                                : `R$ ${meta.valor_realizado || '0,00'}`}
+                                        </span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                        <span className="text-gray-500">Progresso:</span>
+                                        <span className="font-medium">{percentage.toFixed(1)}%</span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                        <span className="text-gray-500">Status:</span>
+                                        <span className={`font-medium ${status.color}`}>{status.label}</span>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
 
-                        {/* Status Checkbox */}
-                        <div className="form-control">
-                            <label className="label cursor-pointer gap-2 py-1">
-                                <span className="label-text text-xs">Mostrar apenas ativas</span>
-                                <input
-                                    type="checkbox"
-                                    className="checkbox checkbox-success checkbox-xs"
-                                    checked={showActive}
-                                    onChange={() => setShowActive(!showActive)}
-                                />
-                            </label>
+                        {/* Achievement Thresholds */}
+                        <div className="card bg-base-100 shadow-sm">
+                            <div className="card-body p-3">
+                                <h3 className="text-xs font-bold flex items-center gap-1 mb-1">
+                                    <FaTrophy className="text-secondary" size={10} />
+                                    Metas Adicionais
+                                </h3>
+                                <div className="divider my-0.5"></div>
+                                <div className="space-y-1 text-xs">
+                                    <div className="flex justify-between">
+                                        <span className="text-gray-500">Desafio:</span>
+                                        <span className="font-medium">
+                                            {meta.desafio_percentual || 30}% ({(valorMeta * (1 + (meta.desafio_percentual || 30) / 100)).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })})
+                                        </span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                        <span className="text-gray-500">Super Meta:</span>
+                                        <span className="font-medium">
+                                            {meta.super_meta_percentual || 50}% ({(valorMeta * (1 + (meta.super_meta_percentual || 50) / 100)).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })})
+                                        </span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                        <span className="text-gray-500">Período:</span>
+                                        <span className="font-medium">
+                                            {new Date(meta.data_inicial).toLocaleDateString('pt-BR')} até {new Date(meta.data_final).toLocaleDateString('pt-BR')}
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
-                </div>
-            )}
 
+                    {/* Actions */}
+                    <div className="flex justify-end gap-2 pt-1 border-t border-base-300">
+                        <button
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                handleEditMeta(meta);
+                            }}
+                            className="btn btn-xs btn-primary"
+                            disabled={!checkPermission(['ADMIN', 'EDIT_META'])}
+                        >
+                            Editar
+                        </button>
+                        <button
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                openDeleteModal(meta);
+                            }}
+                            className="btn btn-xs btn-error"
+                            disabled={!checkPermission(['ADMIN', 'DELETE_META'])}
+                        >
+                            Excluir
+                        </button>
+                    </div>
+                </div>
+            );
+        }
+    }), [expandedRowId, handleRowClick, getMetaStatus, handleEditMeta, openDeleteModal, checkPermission]);
+
+    return (
+        <div className="p-2 md:p-4 max-w-screen-lg mx-auto">
             {/* Summary Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-2 mb-4">
                 <div className="card bg-base-200 shadow-sm">
@@ -455,298 +543,119 @@ export default function MetaPage() {
                             <h3 className="card-title text-sm">Total de Metas</h3>
                         </div>
                         <p className="text-2xl font-bold text-primary">{formatCurrency(grandTotal.meta)}</p>
-                        <p className="text-xs">{filteredMetas.length} metas ativas</p>
                     </div>
                 </div>
-
                 <div className="card bg-base-200 shadow-sm">
                     <div className="card-body p-3">
                         <div className="flex items-center gap-2">
-                            <FaCalendarAlt className="text-success" />
-                            <h3 className="card-title text-sm">Realizado</h3>
+                            <FaChartLine className="text-success" />
+                            <h3 className="card-title text-sm">Total Realizado</h3>
                         </div>
                         <p className="text-2xl font-bold text-success">{formatCurrency(grandTotal.realizado)}</p>
-                        <div className="w-full bg-gray-200 rounded-full h-2.5 mt-1">
-                            <div
-                                className="bg-success h-2.5 rounded-full"
-                                style={{ width: `${overallProgress}%` }}
-                            ></div>
-                        </div>
-                        <p className="text-xs mt-1">{overallProgress}% concluído</p>
                     </div>
                 </div>
-
                 <div className="card bg-base-200 shadow-sm">
                     <div className="card-body p-3">
                         <div className="flex items-center gap-2">
                             <FaChartLine className="text-info" />
-                            <h3 className="card-title text-sm">Metas no Desafio</h3>
+                            <h3 className="card-title text-sm">Progresso Geral</h3>
                         </div>
-                        <p className="text-2xl font-bold text-info">{grandTotal.achievements.desafio}</p>
+                        <div className="flex items-center gap-2">
+                            <progress
+                                className="progress progress-info w-full"
+                                value={grandTotal.progressPercentage}
+                                max="100"
+                            ></progress>
+                            <span className="text-sm font-bold">{grandTotal.progressPercentage.toFixed(1)}%</span>
+                        </div>
                     </div>
                 </div>
-
                 <div className="card bg-base-200 shadow-sm">
                     <div className="card-body p-3">
                         <div className="flex items-center gap-2">
-                            <FaChartLine className="text-secondary" />
+                            <FaCheck className="text-success" />
+                            <h3 className="card-title text-sm">Metas Atingidas</h3>
+                        </div>
+                        <p className="text-2xl font-bold text-success">
+                            {grandTotal.achievements.completa + grandTotal.achievements.desafio + grandTotal.achievements.super}
+                        </p>
+                    </div>
+                </div>
+                <div className="card bg-base-200 shadow-sm">
+                    <div className="card-body p-3">
+                        <div className="flex items-center gap-2">
+                            <FaTrophy className="text-secondary" />
                             <h3 className="card-title text-sm">Super Metas</h3>
                         </div>
                         <p className="text-2xl font-bold text-secondary">{grandTotal.achievements.super}</p>
                     </div>
                 </div>
-
-                <div className="card bg-base-200 shadow-sm">
-                    <div className="card-body p-3">
-                        <div className="flex items-center gap-2">
-                            <FaTrophy className="text-accent" />
-                            <h3 className="card-title text-sm">Lojas com Metas</h3>
-                        </div>
-                        <p className="text-2xl font-bold text-accent">{groupTotals.length}</p>
-                        <p className="text-xs">de {lojas.length} lojas</p>
-                    </div>
-                </div>
             </div>
 
-            {/* Main Content */}
-            {isLoading ? (
-                <Loading />
-            ) : (
-                <div className="space-y-2">
-                    {groupTotals.length > 0 ? (
-                        groupTotals.map(group => (
-                            <div key={group.id} className="card bg-base-100 shadow-sm">
+            {/* Export Buttons */}
+            <div className="flex justify-end mb-4">
+                <AdvancedExportButtons
+                    data={filteredMetas}
+                    fileName="metas"
+                    title="Relatório de Metas"
+                    type="metas"
+                    disabled={isLoading || filteredMetas.length === 0 || !canExport}
+                    filterParams={exportFilterParams}
+                    initialServerSide={true}
+                    showOptions={true}
+                    lojas={lojas}
+                />
+            </div>
 
-                                {/* Group Header */}
-                                <div
-                                    className="p-3 flex items-center justify-between cursor-pointer hover:bg-base-300"
-                                    onClick={() => toggleGroup(group.id)}
-                                >
-                                    <div className="flex items-center gap-2">
-                                        {expandedGroups[group.id] ? <FaChevronDown /> : <FaChevronRight />}
-                                        <h3 className="font-bold">{group.nome}</h3>
-                                    </div>
-                                    <div className="flex items-center gap-4">
-                                        <div className="hidden sm:flex items-center gap-2">
-                                            <span className="text-sm">Meta:</span>
-                                            <span className="font-bold">{formatCurrency(group.total)}</span>
-                                        </div>
-                                        <div className="hidden sm:flex items-center gap-2">
-                                            <span className="text-sm">Realizado:</span>
-                                            <span className="font-bold">{formatCurrency(group.totalRealizado)}</span>
-                                        </div>
-                                        <div className="flex items-center gap-2">
-                                            <div className="w-24 hidden sm:block">
-                                                <progress
-                                                    className="progress progress-success"
-                                                    value={Math.min(100, group.progressPercentage)}
-                                                    max="100"
-                                                ></progress>
-                                            </div>
-                                            <span className="text-sm font-bold">{group.progressPercentage.toFixed(1)}%</span>
-                                        </div>
-                                    </div>
-                                </div>
+            {/* Enhanced Data Table */}
+            <div className="flex justify-center">
+                <div className="overflow-x-auto">
+                    <EnhancedDataTable
+                        data={filteredMetas}
+                        columns={columns}
+                        isLoading={isLoading}
+                        title="Metas"
+                        titleIcon={<FaChartLine size={24} />}
+                        subtitle="Gerencie as metas da sua empresa"
+                        emptyMessage="Nenhuma meta encontrada. Crie uma nova meta para começar."
+                        onSearch={setSearchQuery}
+                        showActiveFilter={true}
+                        activeFilterValue={showActive}
+                        onActiveFilterChange={setShowActive}
+                        lojaFilterOptions={lojas}
+                        lojaFilterValue={selectedLoja}
+                        onLojaFilterChange={setSelectedLoja}
+                        canCreate={checkPermission(['ADMIN', 'CREATE_META'])}
+                        onCreateClick={handleNewMeta}
+                        createButtonLabel="Nova Meta"
+                        expandableConfig={expandableConfig}
+                        searchPlaceholder="Buscar metas..."
+                        containerWidth="w-full"
+                        createButtonPosition="top"
+                        actions={{
+                            canToggleActive: () => checkPermission(['ADMIN', 'UPDATE_STATUS']),
+                            onToggleActive: handleActiveChange,
+                            activeField: 'ativo',
 
-                                {/* Mobile Summary - Only visible on small screens */}
-                                <div className="p-3 pt-0 sm:hidden">
-                                    <div className="grid grid-cols-2 gap-2">
-                                        <div>
-                                            <span className="text-xs">Meta:</span>
-                                            <span className="font-bold ml-1">{formatCurrency(group.total)}</span>
-                                        </div>
-                                        <div>
-                                            <span className="text-xs">Realizado:</span>
-                                            <span className="font-bold ml-1">{formatCurrency(group.totalRealizado)}</span>
-                                        </div>
-                                    </div>
-                                    <div className="mt-1">
-                                        <progress
-                                            className="progress w-full progress-success"
-                                            value={Math.min(100, group.progressPercentage)}
-                                            max="100"
-                                        ></progress>
-                                    </div>
-                                </div>
+                            canEdit: () => checkPermission(['ADMIN', 'EDIT_META']),
+                            onEdit: handleEditMeta,
+                            editLabel: 'Editar',
 
-                                {/* Expanded Content */}
-                                {expandedGroups[group.id] && (
-                                    <div className="px-3 pb-3">
-                                        <div className="overflow-x-auto ml-3">
-                                            <table className="table table-xs w-full table-auto">
-                                                <thead>
-                                                    <tr>
-                                                        <th className="w-auto min-w-[40px]">Nome</th>
-                                                        <th className="text-right w-auto min-w-[40px]">Valor Meta</th>
-                                                        <th className="text-right w-auto min-w-[40px]">Realizado</th>
-                                                        <th className="text-center w-auto min-w-[40px]">Progresso</th>
-                                                        <th className="text-center w-auto min-w-[40px]">Desafio</th>
-                                                        <th className="text-center w-auto min-w-[40px]">Super Meta</th>
-                                                        <th className="text-center w-auto min-w-[40px]">Período</th>
-                                                        <th className="text-center w-auto min-w-[40px]">Ações</th>
-                                                    </tr>
-                                                </thead>
-                                                <tbody>
-                                                    {group.metas.map(meta => {
-                                                        // Calculate percentage for this meta
-                                                        let valorMeta = 0;
-                                                        let valorRealizado = 0;
+                            canDelete: () => checkPermission(['ADMIN', 'DELETE_META']),
+                            onDelete: openDeleteModal,
+                            deleteLabel: 'Excluir'
+                        }}
+                    />
 
-                                                        if (typeof meta.valor === 'number') {
-                                                            valorMeta = meta.valor;
-                                                        } else if (typeof meta.valor === 'string') {
-                                                            valorMeta = parseFloat(meta.valor.replace(/\./g, '').replace(',', '.')) || 0;
-                                                        }
-
-                                                        if (typeof meta.valor_realizado === 'number') {
-                                                            valorRealizado = meta.valor_realizado;
-                                                        } else if (typeof meta.valor_realizado === 'string') {
-                                                            valorRealizado = parseFloat(meta.valor_realizado.replace(/\./g, '').replace(',', '.')) || 0;
-                                                        }
-
-                                                        const percentage = valorMeta > 0 ? (valorRealizado / valorMeta) * 100 : 0;
-
-                                                        // Calculate achievement level with corrected thresholds
-                                                        const calculateAchievementLevel = (percentage) => {
-                                                            if (!meta.desafio_percentual || !meta.super_meta_percentual) {
-                                                                return { level: 'normal', label: 'Normal' };
-                                                            }
-
-                                                            const desafioThreshold = 100 + meta.desafio_percentual;
-                                                            const superMetaThreshold = 100 + meta.super_meta_percentual;
-
-                                                            if (percentage >= superMetaThreshold) {
-                                                                return { level: 'super', label: 'Super Meta', color: 'text-purple-500' };
-                                                            } else if (percentage >= desafioThreshold) {
-                                                                return { level: 'desafio', label: 'Desafio', color: 'text-blue-500' };
-                                                            } else {
-                                                                return { level: 'normal', label: 'Normal', color: 'text-gray-500' };
-                                                            }
-                                                        };
-
-                                                        const achievementStatus = calculateAchievementLevel(percentage);
-
-                                                        return (
-                                                            <tr
-                                                                key={meta.id}
-                                                                className="hover:bg-base-300 cursor-pointer"
-                                                                onClick={() => handleRowDoubleClick(meta)}
-                                                            >
-                                                                <td className="w-auto min-w-[50px]">{meta.nome}</td>
-                                                                <td className="text-right w-auto min-w-[50px]">
-                                                                    {typeof meta.valor === 'number'
-                                                                        ? `R$ ${formatCurrency(meta.valor)}`
-                                                                        : `R$ ${meta.valor || '0,00'}`}
-                                                                </td>
-                                                                <td className="text-right w-auto min-w-[50px]">
-                                                                    {typeof meta.valor_realizado === 'number'
-                                                                        ? `R$ ${formatCurrency(meta.valor_realizado)}`
-                                                                        : `R$ ${meta.valor_realizado || '0,00'}`}
-                                                                </td>
-                                                                <td className="text-center w-auto min-w-[50px]">
-                                                                    <div className="flex items-center justify-center gap-1">
-                                                                        <progress
-                                                                            className={`progress ${achievementStatus.level === 'super'
-                                                                                ? 'progress-secondary'
-                                                                                : achievementStatus.level === 'desafio'
-                                                                                    ? 'progress-info'
-                                                                                    : 'progress-success'
-                                                                                } w-18`}
-                                                                            value={Math.min(100, percentage)}
-                                                                            max="100"
-                                                                        ></progress>
-                                                                        <span className="text-xs">{percentage.toFixed(1)}%</span>
-                                                                        <span className={`text-xs ml-1 ${achievementStatus.color} font-bold`}>
-                                                                            {achievementStatus.label}
-                                                                        </span>
-                                                                    </div>
-                                                                </td>
-                                                                <td className="text-center w-auto min-w-[50px]">
-                                                                    <div className="flex flex-col items-center text-xs">
-                                                                        <span className="font-semibold">{meta.desafio_percentual || 30}%</span>
-                                                                    </div>
-                                                                </td>
-                                                                <td className="text-center w-auto min-w-[50px]">
-                                                                    <div className="flex flex-col items-center text-xs">
-                                                                        <span className="font-semibold">{meta.super_meta_percentual || 50}%</span>
-                                                                    </div>
-                                                                </td>
-                                                                <td className="text-center w-auto min-w-[50px]">
-                                                                    <div className="flex flex-col items-center text-xs">
-                                                                        <span>
-                                                                            <FaCalendarAlt className="inline mr-1" />
-                                                                            {new Date(meta.data_inicial).toLocaleDateString('pt-BR')}
-                                                                        </span>
-                                                                        <span>até {new Date(meta.data_final).toLocaleDateString('pt-BR')}</span>
-                                                                    </div>
-                                                                </td>
-                                                                <td className="text-center w-auto min-w-[50px]" onClick={(e) => e.stopPropagation()}>
-                                                                    <div className="flex justify-center items-center gap-1">
-                                                                        <input
-                                                                            type="checkbox"
-                                                                            className={`toggle toggle-sm ${meta.ativo ? 'toggle-success' : 'toggle-error'}`}
-                                                                            checked={meta.ativo}
-                                                                            onChange={() => handleActiveChange(meta.id, meta.ativo)}
-                                                                            disabled={!checkPermission(['ADMIN', 'UPDATE_STATUS'])}
-                                                                            title={meta.ativo ? "Ativo" : "Inativo"}
-                                                                        />
-                                                                        <button
-                                                                            className="btn btn-sm btn-ghost text-info"
-                                                                            onClick={(e) => {
-                                                                                e.stopPropagation();
-                                                                                handleEditMeta(meta.id);
-                                                                            }}
-                                                                            disabled={!checkPermission(['ADMIN', 'EDIT_META'])}
-                                                                        >
-                                                                            <FaEdit className="text-lg" />
-                                                                        </button>
-                                                                        <button
-                                                                            className="btn btn-sm btn-ghost text-error"
-                                                                            onClick={(e) => {
-                                                                                e.stopPropagation();
-                                                                                openDeleteModal(meta.id, meta.nome);
-                                                                            }}
-                                                                            disabled={!checkPermission(['ADMIN', 'DELETE_META'])}
-                                                                        >
-                                                                            <FaTrash className="text-lg" />
-                                                                        </button>
-                                                                    </div>
-                                                                </td>
-                                                            </tr>
-                                                        );
-                                                    })}
-                                                </tbody>
-                                            </table>
-                                        </div>
-                                    </div>
-                                )}
-                            </div>
-                        ))
-                    ) : (
-                        <div className="text-center py-6">
-                            <p className="text-gray-500">Nenhuma meta encontrada</p>
-                        </div>
-                    )}
+                    {/* Meta Modal */}
+                    <MetaModal
+                        isOpen={isModalOpen}
+                        onClose={handleCloseModal}
+                        metaId={selectedMetaId}
+                        onSave={handleSaveMeta}
+                    />
                 </div>
-            )}
-
-
-
-            {/* Meta Modal */}
-            <MetaModal
-                isOpen={isModalOpen}
-                onClose={handleCloseModal}
-                metaId={selectedMetaId}
-                onSave={handleSaveMeta}
-            />
-        </div>
+            </div>
+        </div >
     );
 }
-
-
-
-
-
-
-
-

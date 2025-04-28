@@ -963,9 +963,9 @@ export default function RegistroCaixaSistemaPage() {
                                                             <td>{registro.descricao}</td>
                                                             <td className="font-medium">{formatCurrency(registro.valor)}</td>
                                                             <td>
-                                                                {registro.tipoPagamento?.nome ||
+                                                                {registro.tipoPagamento?.descricao ||
                                                                     (registro.pagamentos && registro.pagamentos.length > 0
-                                                                        ? registro.pagamentos.map(p => p.tipoPagamento?.nome).join(', ')
+                                                                        ? registro.pagamentos.map(p => p.tipoPagamento?.descricao).join(', ')
                                                                         : '-')}
                                                             </td>
                                                             <td>

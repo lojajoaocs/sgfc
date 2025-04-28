@@ -224,3 +224,103 @@ export const haveMetaRecordsChanged = (record1, record2) => {
     }
   });
 };
+
+/**
+ * Compares two arrays of caixa records to determine if they have changed
+ * @param {Array} records1 - First array of caixa records
+ * @param {Array} records2 - Second array of caixa records
+ * @returns {boolean} - True if records have changed, false otherwise
+ */
+export const haveCaixaRecordsChangedList = (records1, records2) => {
+  if (!records1 || !records2) return true;
+  if (records1.length !== records2.length) return true;
+  
+  // Create maps for easier comparison
+  const recordsMap1 = new Map(
+    records1.map(record => [
+      record.id, 
+      { 
+        tipo_pagamento_id: record.tipo_pagamento_id || record.tipoPagamento?.id,
+        categoria_pagamento_id: record.categoria_pagamento_id || record.categoriaPagamento?.id,
+        valor: typeof record.valor === 'string' 
+          ? parseFloat(record.valor.replace(/\./g, '').replace(',', '.')) 
+          : record.valor || 0,
+        loja_id: record.loja_id || record.loja?.id,
+        venda_corporativa_id: record.venda_corporativa_id || record.vendaCorporativa?.id,
+        data: record.data,
+        descricao: record.descricao
+      }
+    ])
+  );
+  
+  // Check if any record in records2 differs from records1
+  for (const record2 of records2) {
+    const recordId = record2.id;
+    
+    // If this is a new record (no ID), consider it a change
+    if (!recordId) return true;
+    
+    const record1Data = recordsMap1.get(recordId);
+    
+    // If record doesn't exist in first array, it's a change
+    if (!record1Data) return true;
+    
+    // Get normalized values for comparison
+    const tipo2 = record2.tipo_pagamento_id || record2.tipoPagamento?.id;
+    const categoria2 = record2.categoria_pagamento_id || record2.categoriaPagamento?.id;
+    const valor2 = typeof record2.valor === 'string' 
+      ? parseFloat(record2.valor.replace(/\./g, '').replace(',', '.')) 
+      : record2.valor || 0;
+    const loja2 = record2.loja_id || record2.loja?.id;
+    const venda2 = record2.venda_corporativa_id || record2.vendaCorporativa?.id;
+    
+    // Compare essential fields
+    if (record1Data.tipo_pagamento_id !== tipo2 ||
+        record1Data.categoria_pagamento_id !== categoria2 ||
+        Math.abs(record1Data.valor - valor2) > 0.01 || // Allow small floating point differences
+        record1Data.loja_id !== loja2 ||
+        record1Data.venda_corporativa_id !== venda2 ||
+        record1Data.data !== record2.data ||
+        record1Data.descricao !== record2.descricao) {
+      return true;
+    }
+  }
+  
+  return false;
+};
+
+/**
+ * Compares two individual caixa records to determine if they have changed
+ * @param {Object} record1 - First caixa record
+ * @param {Object} record2 - Second caixa record
+ * @returns {boolean} - True if records have changed, false otherwise
+ */
+export const hasCaixaRecordChanged = (record1, record2) => {
+  if (!record1 || !record2) return true;
+  
+  // Get normalized values for comparison
+  const tipo1 = record1.tipo_pagamento_id || record1.tipoPagamento?.id;
+  const categoria1 = record1.categoria_pagamento_id || record1.categoriaPagamento?.id;
+  const valor1 = typeof record1.valor === 'string' 
+    ? parseFloat(record1.valor.replace(/\./g, '').replace(',', '.')) 
+    : record1.valor || 0;
+  const loja1 = record1.loja_id || record1.loja?.id;
+  const venda1 = record1.venda_corporativa_id || record1.vendaCorporativa?.id;
+  
+  const tipo2 = record2.tipo_pagamento_id || record2.tipoPagamento?.id;
+  const categoria2 = record2.categoria_pagamento_id || record2.categoriaPagamento?.id;
+  const valor2 = typeof record2.valor === 'string' 
+    ? parseFloat(record2.valor.replace(/\./g, '').replace(',', '.')) 
+    : record2.valor || 0;
+  const loja2 = record2.loja_id || record2.loja?.id;
+  const venda2 = record2.venda_corporativa_id || record2.vendaCorporativa?.id;
+  
+  // Compare essential fields
+  return tipo1 !== tipo2 ||
+         categoria1 !== categoria2 ||
+         Math.abs(valor1 - valor2) > 0.01 || // Allow small floating point differences
+         loja1 !== loja2 ||
+         venda1 !== venda2 ||
+         record1.data !== record2.data ||
+         record1.descricao !== record2.descricao;
+};

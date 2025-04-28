@@ -126,52 +126,70 @@ export default function MetaModal({ isOpen, onClose, metaId, onSave }) {
 
                 // Handle the valor field
                 if (typeof metaData.valor === 'string') {
-                    // If it's a string like "2.500,00", properly parse it
-                    // First, remove any currency symbol
-                    let valueStr = metaData.valor.replace('R$', '').trim();
+                    // Check if it's a formatted string like "100.000,00"
+                    if (metaData.valor.includes('.') || metaData.valor.includes(',')) {
+                        // Parse formatted string
+                        let valueStr = metaData.valor.replace(/R\$\s?/g, '').trim();
+                        valueStr = valueStr.replace(/\./g, '').replace(',', '.');
+                        const numericValue = parseFloat(valueStr) || 0;
 
-                    // Convert from Brazilian format to a number
-                    // Replace dots (thousand separators) with nothing, and comma (decimal separator) with dot
-                    valueStr = valueStr.replace(/\./g, '').replace(',', '.');
+                        setFormData(prev => ({ ...prev, valor: numericValue }));
+                        setOriginalData(prev => prev ? { ...prev, valor: numericValue } : null);
+                        setDisplayValue(metaData.valor);
+                    } else {
+                        // It's a string in cents like "2000000"
+                        const numericValue = parseFloat(metaData.valor) / 100 || 0;
 
-                    const numericValue = parseFloat(valueStr) || 0;
+                        setFormData(prev => ({ ...prev, valor: numericValue }));
+                        setOriginalData(prev => prev ? { ...prev, valor: numericValue } : null);
+                        setDisplayValue(numericValue.toLocaleString('pt-BR', {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2
+                        }));
+                    }
+                } else if (typeof metaData.valor === 'number') {
+                    // It's a number in cents
+                    const numericValue = metaData.valor / 100;
+
                     setFormData(prev => ({ ...prev, valor: numericValue }));
-                    setOriginalData(prev => prev ? { ...prev, valor: numericValue } : null);
-
-                    // Format with thousands separators using toLocaleString
                     setDisplayValue(numericValue.toLocaleString('pt-BR', {
                         minimumFractionDigits: 2,
                         maximumFractionDigits: 2
                     }));
-                } else if (typeof metaData.valor === 'number') {
-                    // If it's already a number, just format it with thousands separators
-                    setFormData(prev => ({ ...prev, valor: metaData.valor }));
-
-                    // Format with thousands separators using toLocaleString
-                    setDisplayValue(metaData.valor.toLocaleString('pt-BR', {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2
-                    }));
                 } else {
-                    // Fallback
                     setFormData(prev => ({ ...prev, valor: 0 }));
                     setDisplayValue('0,00');
                 }
 
                 // Handle the valor_realizado field
                 if (typeof metaData.valor_realizado === 'string') {
-                    let valueStr = metaData.valor_realizado.replace('R$', '').trim();
-                    valueStr = valueStr.replace(/\./g, '').replace(',', '.');
-                    const numericValue = parseFloat(valueStr) || 0;
-                    setFormData(prev => ({ ...prev, valor_realizado: numericValue }));
-                    setOriginalData(prev => prev ? { ...prev, valor_realizado: numericValue } : null);
-                    setDisplayValueRealizado(numericValue.toLocaleString('pt-BR', {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2
-                    }));
+                    // Check if it's a formatted string like "2.000,00"
+                    if (metaData.valor_realizado.includes('.') || metaData.valor_realizado.includes(',')) {
+                        // Parse formatted string
+                        let valueStr = metaData.valor_realizado.replace(/R\$\s?/g, '').trim();
+                        valueStr = valueStr.replace(/\./g, '').replace(',', '.');
+                        const numericValue = parseFloat(valueStr) || 0;
+
+                        setFormData(prev => ({ ...prev, valor_realizado: numericValue }));
+                        setOriginalData(prev => prev ? { ...prev, valor_realizado: numericValue } : null);
+                        setDisplayValueRealizado(metaData.valor_realizado);
+                    } else {
+                        // It's a string in cents like "200000"
+                        const numericValue = parseFloat(metaData.valor_realizado) / 100 || 0;
+
+                        setFormData(prev => ({ ...prev, valor_realizado: numericValue }));
+                        setOriginalData(prev => prev ? { ...prev, valor_realizado: numericValue } : null);
+                        setDisplayValueRealizado(numericValue.toLocaleString('pt-BR', {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2
+                        }));
+                    }
                 } else if (typeof metaData.valor_realizado === 'number') {
-                    setFormData(prev => ({ ...prev, valor_realizado: metaData.valor_realizado }));
-                    setDisplayValueRealizado(metaData.valor_realizado.toLocaleString('pt-BR', {
+                    // It's a number in cents
+                    const numericValue = metaData.valor_realizado / 100;
+
+                    setFormData(prev => ({ ...prev, valor_realizado: numericValue }));
+                    setDisplayValueRealizado(numericValue.toLocaleString('pt-BR', {
                         minimumFractionDigits: 2,
                         maximumFractionDigits: 2
                     }));
@@ -193,7 +211,7 @@ export default function MetaModal({ isOpen, onClose, metaId, onSave }) {
     const hasDataChanged = useCallback(() => {
         if (!originalData) return true;
         return haveMetaRecordsChanged(formData, originalData);
-      }, [formData, originalData]);
+    }, [formData, originalData]);
 
     const handleChange = (e) => {
         const { name, value, type, checked } = e.target;
@@ -208,16 +226,19 @@ export default function MetaModal({ isOpen, onClose, metaId, onSave }) {
             } else {
                 // Allow numeric input, comma, and dot
                 if (/^[0-9.,]*$/.test(value)) {
-                    // Remove existing formatting to get clean input
-                    const cleanValue = value.replace(/\./g, '').replace(',', '');
-
-                    // Format with thousands separators
-                    const formattedValue = formatCurrencyInput(cleanValue);
+                    // Use the imported formatCurrencyInput function
+                    const formattedValue = formatCurrencyInput(value);
                     setDisplayValue(formattedValue);
 
-                    // Convert to number for form data (replace formatting for parsing)
-                    const numericValue = parseFloat(formattedValue.replace(/\./g, '').replace(',', '.')) || 0;
-                    setFormData(prev => ({ ...prev, valor: numericValue }));
+                    // Convert to number for form data
+                    try {
+                        // Remove thousand separators and convert decimal separator
+                        const cleanValue = formattedValue.replace(/\./g, '').replace(',', '.');
+                        const numericValue = parseFloat(cleanValue) || 0;
+                        setFormData(prev => ({ ...prev, valor: numericValue }));
+                    } catch (error) {
+                        console.error('Error parsing currency value:', error);
+                    }
                 }
             }
         } else if (name === 'valor_realizado') {
@@ -226,14 +247,24 @@ export default function MetaModal({ isOpen, onClose, metaId, onSave }) {
                 setDisplayValueRealizado('');
                 setFormData(prev => ({ ...prev, valor_realizado: 0 }));
             } else {
+                // Allow numeric input, comma, and dot
                 if (/^[0-9.,]*$/.test(value)) {
-                    const cleanValue = value.replace(/\./g, '').replace(',', '');
-                    const formattedValue = formatCurrencyInput(cleanValue);
+                    // Use the imported formatCurrencyInput function
+                    const formattedValue = formatCurrencyInput(value);
                     setDisplayValueRealizado(formattedValue);
-                    const numericValue = parseFloat(formattedValue.replace(/\./g, '').replace(',', '.')) || 0;
-                    setFormData(prev => ({ ...prev, valor_realizado: numericValue }));
+
+                    // Convert to number for form data
+                    try {
+                        // Remove thousand separators and convert decimal separator
+                        const cleanValue = formattedValue.replace(/\./g, '').replace(',', '.');
+                        const numericValue = parseFloat(cleanValue) || 0;
+                        setFormData(prev => ({ ...prev, valor_realizado: numericValue }));
+                    } catch (error) {
+                        console.error('Error parsing currency value:', error);
+                    }
                 }
             }
+
         } else if (['data_inicial', 'data_final'].includes(name) && type === 'date') {
             // Date handling remains the same
             if (value) {
@@ -263,31 +294,48 @@ export default function MetaModal({ isOpen, onClose, metaId, onSave }) {
     const handleCurrencyBlur = (field) => {
         if (field === 'valor') {
             if (displayValue) {
-                // Convert the display value to a number
-                const numericValue = parseFloat(displayValue.replace(/\./g, '').replace(',', '.')) || 0;
+                try {
+                    // Convert the display value to a number
+                    const cleanValue = displayValue.replace(/\./g, '').replace(',', '.');
+                    const numericValue = parseFloat(cleanValue) || 0;
 
-                // Format with thousands separators and decimal comma
-                const formatted = numericValue.toLocaleString('pt-BR', {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2
-                });
+                    // Format with thousands separators and decimal comma
+                    const formatted = numericValue.toLocaleString('pt-BR', {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2
+                    });
 
-                setDisplayValue(formatted);
-                setFormData(prev => ({ ...prev, valor: numericValue }));
+                    setDisplayValue(formatted);
+                    setFormData(prev => ({ ...prev, valor: numericValue }));
+                } catch (error) {
+                    console.error('Error formatting currency value:', error);
+                    setDisplayValue('0,00');
+                    setFormData(prev => ({ ...prev, valor: 0 }));
+                }
             } else {
                 setDisplayValue('0,00');
                 setFormData(prev => ({ ...prev, valor: 0 }));
             }
         } else if (field === 'valor_realizado') {
             if (displayValueRealizado) {
-                const numericValue = parseFloat(displayValueRealizado.replace(/\./g, '').replace(',', '.')) || 0;
-                const formatted = numericValue.toLocaleString('pt-BR', {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2
-                });
+                try {
+                    // Convert the display value to a number
+                    const cleanValue = displayValueRealizado.replace(/\./g, '').replace(',', '.');
+                    const numericValue = parseFloat(cleanValue) || 0;
 
-                setDisplayValueRealizado(formatted);
-                setFormData(prev => ({ ...prev, valor_realizado: numericValue }));
+                    // Format with thousands separators and decimal comma
+                    const formatted = numericValue.toLocaleString('pt-BR', {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2
+                    });
+
+                    setDisplayValueRealizado(formatted);
+                    setFormData(prev => ({ ...prev, valor_realizado: numericValue }));
+                } catch (error) {
+                    console.error('Error formatting currency value:', error);
+                    setDisplayValueRealizado('0,00');
+                    setFormData(prev => ({ ...prev, valor_realizado: 0 }));
+                }
             } else {
                 setDisplayValueRealizado('0,00');
                 setFormData(prev => ({ ...prev, valor_realizado: 0 }));

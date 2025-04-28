@@ -114,7 +114,7 @@ const deleteRegistroCaixa = async (id) => {
 
 const deleteManyRegistroCaixa = async (ids) => {
   try {
-    const response = await instance.delete('registro-despesa/delete-many', { data: { ids } });
+    const response = await instance.delete('registro-caixa/delete-many', { data: ids });
     return response.data;
   } catch (error) {
     console.error('Error deleting multiple registros caixa:', error);
