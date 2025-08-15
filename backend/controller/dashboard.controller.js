@@ -641,7 +641,7 @@ export const getUserDashboard = async (req, res, next) => {
             // Regular caixas
             const caixas = await prisma.registro_Caixa.findMany({
                 where: {
-                    usuario_id: userId
+                    user_id: userId
                 },
                 orderBy: { data: 'desc' },
                 take: 5,
@@ -654,7 +654,7 @@ export const getUserDashboard = async (req, res, next) => {
             // Ponto Extra caixas
             const caixasPE = await prisma.registro_Caixa_Ponto_Extra.findMany({
                 where: {
-                    usuario_id: userId
+                    user_id: userId
                 },
                 orderBy: { data: 'desc' },
                 take: 5,
@@ -668,7 +668,7 @@ export const getUserDashboard = async (req, res, next) => {
             // Venda Corporativa caixas
             const caixasVC = await prisma.registro_Caixa_Venda_Corporativa.findMany({
                 where: {
-                    usuario_id: userId
+                    user_id: userId
                 },
                 orderBy: { data: 'desc' },
                 take: 5,
@@ -682,7 +682,7 @@ export const getUserDashboard = async (req, res, next) => {
             // Regular despesas
             const despesas = await prisma.registro_Despesa.findMany({
                 where: {
-                    usuario_id: userId
+                    userId: userId
                 },
                 orderBy: { data: 'desc' },
                 take: 5,
@@ -695,7 +695,7 @@ export const getUserDashboard = async (req, res, next) => {
             // Ponto Extra despesas
             const despesasPE = await prisma.registro_Despesa_Ponto_Extra.findMany({
                 where: {
-                    usuario_id: userId
+                    user_id: userId
                 },
                 orderBy: { data: 'desc' },
                 take: 5,
@@ -709,7 +709,7 @@ export const getUserDashboard = async (req, res, next) => {
             // Venda Corporativa despesas
             const despesasVC = await prisma.registro_Despesa_Venda_Corporativa.findMany({
                 where: {
-                    usuario_id: userId
+                    user_id: userId
                 },
                 orderBy: { data: 'desc' },
                 take: 5,
@@ -963,12 +963,329 @@ export const getUserMetaProgress = async (req, res, next) => {
     }
 };
 
+/**
+ * Get comprehensive dashboard data in a single endpoint
+ */
+export const getComprehensiveDashboard = async (req, res, next) => {
+    try {
+        const userId = req.userId;
+
+        // Get user information to determine permissions
+        const user = await prisma.user.findUnique({
+            where: { id: userId },
+            include: {
+                capacidades: true,
+                colaboradores: {
+                    include: {
+                        loja: true
+                    }
+                }
+            }
+        });
+
+        if (!user) {
+            return res.status(404).json({ error: "User not found" });
+        }
+
+        // Check if user is admin or has ALL-USERS permission
+        const isAdmin = user.capacidades.some(cap =>
+            cap.codigo === 'ADMIN' || cap.codigo === 'ALL-USERS'
+        );
+
+        const today = new Date();
+        const currentMonth = today.getMonth() + 1;
+        const currentYear = today.getFullYear();
+
+        // Calculate date ranges
+        today.setHours(0, 0, 0, 0);
+        const startOfWeek = new Date(today);
+        startOfWeek.setDate(today.getDate() - today.getDay());
+        const startOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+
+        // Get user's lojas IDs
+        const userLojaIds = user.colaboradores.map(col => col.loja_id);
+
+        // Fetch all data needed for dashboard
+        const [
+            todayTotals,
+            weekTotals,
+            monthTotals,
+            recentActivity,
+            storePerformance,
+            userMetaProgress
+        ] = await Promise.all([
+            // Financial summary (today, week, month)
+            getTotalsForDateRange(today, null, isAdmin, userLojaIds),
+            getTotalsForDateRange(startOfWeek, null, isAdmin, userLojaIds),
+            getTotalsForDateRange(startOfMonth, null, isAdmin, userLojaIds),
+
+            // Recent activities
+            getRecentActivitiesForUser(userId, isAdmin, userLojaIds),
+
+            // Store performance (admin only)
+            isAdmin ? getTopStoresForUser(isAdmin, userLojaIds, currentMonth, currentYear) : [],
+
+            // User meta progress
+            getUserMetaProgressData(userId, currentMonth, currentYear)
+        ]);
+
+        const response = {
+            financialSummary: {
+                today: centsToMoneyBRL(todayTotals),
+                week: centsToMoneyBRL(weekTotals),
+                month: centsToMoneyBRL(monthTotals),
+                raw: {
+                    today: todayTotals,
+                    week: weekTotals,
+                    month: monthTotals
+                }
+            },
+            recentActivities: recentActivity,
+            storePerformance: isAdmin ? storePerformance : null,
+            userMetaProgress,
+            user: {
+                id: user.id,
+                username: user.username,
+                isAdmin,
+                lojas: user.colaboradores.map(col => ({
+                    id: col.loja_id,
+                    nome: col.loja?.nome || 'Loja não encontrada'
+                }))
+            },
+            timestamp: new Date().toISOString()
+        };
+
+        return res.status(200).json(response);
+    } catch (error) {
+        console.error('Error in getComprehensiveDashboard:', error);
+        next(error);
+    }
+};
+
+// Helper functions for the comprehensive endpoint
+async function getTotalsForDateRange(startDate, endDate, isAdmin, userLojaIds) {
+    const dateFilter = endDate 
+        ? { gte: startDate, lte: endDate }
+        : { gte: startDate };
+
+    const caixaWhereClause = isAdmin
+        ? { data: dateFilter }
+        : { loja_id: { in: userLojaIds }, data: dateFilter };
+
+    const despesaWhereClause = isAdmin
+        ? { data: dateFilter }
+        : { lojaId: { in: userLojaIds }, data: dateFilter };
+
+    // Get totals using aggregation for better performance
+    const [caixaTotal, despesaTotal] = await Promise.all([
+        prisma.registro_Caixa.aggregate({
+            where: caixaWhereClause,
+            _sum: { valor: true }
+        }).then(result => result._sum.valor || 0),
+        
+        prisma.registro_Despesa.aggregate({
+            where: despesaWhereClause,
+            _sum: { valor: true }
+        }).then(result => result._sum.valor || 0)
+    ]);
+
+    return caixaTotal - despesaTotal;
+}
+
+async function getRecentActivitiesForUser(userId, isAdmin, userLojaIds) {
+    const caixaWhereClause = isAdmin
+        ? {}
+        : { loja_id: { in: userLojaIds } };
+
+    const despesaWhereClause = isAdmin
+        ? {}
+        : { lojaId: { in: userLojaIds } };
+
+    const [caixas, despesas] = await Promise.all([
+        prisma.registro_Caixa.findMany({
+            where: caixaWhereClause,
+            orderBy: { data: 'desc' },
+            take: 8,
+            include: {
+                loja: true,
+                usuario: true
+            }
+        }),
+        
+        prisma.registro_Despesa.findMany({
+            where: despesaWhereClause,
+            orderBy: { data: 'desc' },
+            take: 7,
+            include: {
+                loja: true,
+                usuario: true
+            }
+        })
+    ]);
+
+    const activities = [
+        ...caixas.map(caixa => ({
+            id: `caixa-${caixa.id}`,
+            type: 'caixa',
+            title: 'Registro de Caixa',
+            description: caixa.descricao || 'Sem descrição',
+            date: caixa.data,
+            user: caixa.usuario?.username || 'Sistema',
+            store: caixa.loja?.nome || 'Loja não especificada',
+            amount: centsToMoneyBRL(caixa.valor),
+            raw_amount: caixa.valor,
+            entity_id: caixa.id
+        })),
+        ...despesas.map(despesa => ({
+            id: `despesa-${despesa.id}`,
+            type: 'despesa',
+            title: 'Despesa',
+            description: despesa.descricao || 'Sem descrição',
+            date: despesa.data,
+            user: despesa.usuario?.username || 'Sistema',
+            store: despesa.loja?.nome || 'Loja não especificada',
+            amount: -centsToMoneyBRL(despesa.valor),
+            raw_amount: -despesa.valor,
+            entity_id: despesa.id
+        }))
+    ];
+
+    return activities
+        .sort((a, b) => new Date(b.date) - new Date(a.date))
+        .slice(0, 15);
+}
+
+async function getTopStoresForUser(isAdmin, userLojaIds, currentMonth, currentYear) {
+    const lojas = await prisma.loja.findMany({
+        where: isAdmin ? {} : { id: { in: userLojaIds } },
+        take: 3,
+        orderBy: { nome: 'asc' }
+    });
+
+    // Get performance data for each store
+    const storePerformancePromises = lojas.map(async (loja) => {
+        const startOfMonth = new Date(currentYear, currentMonth - 1, 1);
+        const endOfMonth = new Date(currentYear, currentMonth, 0, 23, 59, 59);
+
+        // Get store totals for current month
+        const [caixaTotal, despesaTotal] = await Promise.all([
+            prisma.registro_Caixa.aggregate({
+                where: {
+                    loja_id: loja.id,
+                    data: { gte: startOfMonth, lte: endOfMonth }
+                },
+                _sum: { valor: true }
+            }),
+            prisma.registro_Despesa.aggregate({
+                where: {
+                    lojaId: loja.id,
+                    data: { gte: startOfMonth, lte: endOfMonth }
+                },
+                _sum: { valor: true }
+            })
+        ]);
+
+        const revenue = Number(caixaTotal._sum.valor || 0);
+        const expenses = Number(despesaTotal._sum.valor || 0);
+        const profit = revenue - expenses;
+
+        // Get real meta for this store from database
+        const metaData = await prisma.meta.findFirst({
+            where: {
+                lojaCampanha: {
+                    loja_id: loja.id
+                },
+                mes_inicial: { lte: currentMonth },
+                mes_final: { gte: currentMonth },
+                ano_inicial: { lte: currentYear },
+                ano_final: { gte: currentYear },
+                ativo: true
+            }
+        });
+
+        const meta = metaData ? Number(metaData.valor) : 100000; // Default to 1000 reais in cents if no meta found
+        const progresso = meta > 0 ? Math.min(Math.round((profit / meta) * 100), 100) : 0;
+
+        return {
+            id: loja.id,
+            nome: loja.nome,
+            valor_meta: centsToMoneyBRL(meta),
+            valor_realizado: centsToMoneyBRL(profit),
+            progresso,
+            raw: {
+                valor_meta: meta,
+                valor_realizado: profit
+            }
+        };
+    });
+
+    return await Promise.all(storePerformancePromises);
+}
+
+async function getUserMetaProgressData(userId, currentMonth, currentYear) {
+    try {
+        const metaIndividual = await prisma.meta_Individual.findFirst({
+            where: {
+                colaborador_id: userId,
+                ativo: true
+            },
+            include: {
+                meta: {
+                    include: {
+                        lojaCampanha: {
+                            include: {
+                                loja: true,
+                                campanha: true
+                            }
+                        }
+                    }
+                }
+            },
+            orderBy: {
+                created_at: 'desc'
+            }
+        });
+
+        if (!metaIndividual) {
+            return { metaIndividual: null };
+        }
+
+        const valorMeta = Number(metaIndividual.valor_meta || 0);
+        const valorRealizado = Number(metaIndividual.valor_realizado || 0);
+        
+        const progresso = valorMeta > 0 
+            ? Math.min(Math.round((valorRealizado / valorMeta) * 100), 100) 
+            : 0;
+
+        return {
+            metaIndividual: {
+                id: metaIndividual.id,
+                meta_nome: metaIndividual.meta?.nome || 'Meta não especificada',
+                loja_nome: metaIndividual.meta?.lojaCampanha?.loja?.nome || 'Loja não especificada',
+                campanha_nome: metaIndividual.meta?.lojaCampanha?.campanha?.nome || 'Campanha não especificada',
+                valor_meta: centsToMoneyBRL(valorMeta),
+                valor_realizado: centsToMoneyBRL(valorRealizado),
+                progresso,
+                achievement_level: progresso >= 100 ? "super" : "normal",
+                raw: {
+                    valor_meta: valorMeta,
+                    valor_realizado: valorRealizado
+                }
+            }
+        };
+    } catch (error) {
+        console.error('Error fetching user meta progress:', error);
+        return { metaIndividual: null };
+    }
+}
+
 export default {
     getRecentActivity,
     getFinancialSummary,
     getStorePerformance,
     getUserDashboard,
-    getUserMetaProgress
+    getUserMetaProgress,
+    getComprehensiveDashboard
 };
 
 

@@ -28,8 +28,8 @@ router.post('/campanha/by-loja', getLojaCampanhaByLoja);
 router.post('/campanha/available-for-loja', getAvailableCampanhasForLoja);
 
 // Store performance routes
-router.post('/performance/id', getStorePerformance);
+/* router.post('/performance/id', getDetailedStorePerformanceAdmin);
 router.post('/performance/employees/id', getStoreEmployees);
-router.post('/performance/payment-methods/id', getStorePaymentMethods);
+router.post('/performance/payment-methods/id', getStorePaymentMethods); */
 
 export default router;

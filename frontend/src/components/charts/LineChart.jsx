@@ -39,7 +39,23 @@ export default function LineChart ({
 
   const chartOptions = { ...defaultOptions, ...options };
 
-  const safeData = data || { labels: [], datasets: [] };
+  // Create a safe default data structure if data is invalid
+  const isValidData = data && 
+                     data.labels && 
+                     Array.isArray(data.labels) && 
+                     data.datasets && 
+                     Array.isArray(data.datasets) && 
+                     data.datasets.length > 0;
+
+  const safeData = isValidData ? data : { 
+    labels: ['No Data'], 
+    datasets: [{ 
+      label: 'No Data Available', 
+      data: [0], 
+      borderColor: 'rgba(200, 200, 200, 0.5)',
+      backgroundColor: 'rgba(200, 200, 200, 0.2)'
+    }] 
+  };
 
   return (
     <ChartCard
@@ -55,4 +71,17 @@ export default function LineChart ({
       <Line data={safeData} options={chartOptions} />
     </ChartCard>
   );
+};
+
+LineChart.propTypes = {
+  title: PropTypes.string.isRequired,
+  icon: PropTypes.node,
+  data: PropTypes.object,
+  options: PropTypes.object,
+  description: PropTypes.string,
+  isLoading: PropTypes.bool,
+  onExpand: PropTypes.func,
+  onExport: PropTypes.func,
+  className: PropTypes.string,
+  height: PropTypes.string
 };

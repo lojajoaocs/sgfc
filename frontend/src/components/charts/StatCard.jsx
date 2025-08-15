@@ -21,8 +21,19 @@ export default function StatCard ({
 }) {
   // Calculate percent change if not provided but previous value is available
   let calculatedPercentChange = percentChange;
-  if (previousValue !== undefined && percentChange === undefined && previousValue !== 0) {
-    calculatedPercentChange = ((value - previousValue) / Math.abs(previousValue)) * 100;
+  
+  if (previousValue !== undefined && percentChange === undefined) {
+    // Convert string values to numbers if needed
+    const numValue = typeof value === 'string' ? parseFloat(value.replace(/[^\d.-]/g, '')) : value || 0;
+    const numPrevValue = typeof previousValue === 'string' ? parseFloat(previousValue.replace(/[^\d.-]/g, '')) : previousValue || 0;
+    
+    if (numPrevValue !== 0) {
+      calculatedPercentChange = ((numValue - numPrevValue) / Math.abs(numPrevValue)) * 100;
+    } else if (numValue !== 0) {
+      calculatedPercentChange = 100; // If previous was 0 and current is not, that's a 100% increase
+    } else {
+      calculatedPercentChange = 0; // Both are 0, no change
+    }
   }
 
   // Determine if change is positive or negative
@@ -57,15 +68,15 @@ export default function StatCard ({
           </div>
         ) : (
           <>
-            <p className={`text-2xl font-bold ${valueColor}`}>{value}</p>
+            <p className={`text-2xl font-bold ${valueColor}`}>{value || '0'}</p>
             
             {calculatedPercentChange !== undefined && (
               <div className="flex items-center mt-1 text-sm">
                 {isPositive ? (
                   <FaArrowUp className={`mr-1 ${isGood ? 'text-success' : 'text-error'}`} />
-                ) : (
+                ) : calculatedPercentChange < 0 ? (
                   <FaArrowDown className={`mr-1 ${isGood ? 'text-success' : 'text-error'}`} />
-                )}
+                ) : null}
                 <span className={isGood ? 'text-success' : 'text-error'}>
                   {Math.abs(calculatedPercentChange).toFixed(1)}%
                 </span>
@@ -77,4 +88,18 @@ export default function StatCard ({
       </div>
     </div>
   );
+};
+
+StatCard.propTypes = {
+  title: PropTypes.string.isRequired,
+  value: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+  icon: PropTypes.node,
+  previousValue: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+  percentChange: PropTypes.number,
+  description: PropTypes.string,
+  isLoading: PropTypes.bool,
+  isPositiveGood: PropTypes.bool,
+  className: PropTypes.string,
+  valueColor: PropTypes.string,
+  iconColor: PropTypes.string
 };

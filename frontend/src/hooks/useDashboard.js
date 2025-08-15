@@ -5,256 +5,156 @@ import { instance } from '../services/axios';
 import { usePermissions } from './usePermissions';
 import { useMemo } from 'react';
 
-// API functions
-const fetchRecentActivity = async () => {
+/**
+ * OPTIMIZED Dashboard Hook
+ * - Single API call for all dashboard data
+ * - Better error handling
+ * - Reduced bundle size
+ */
+
+// Single API call to get all dashboard data
+const fetchComprehensiveDashboard = async () => {
+  try {
+    // Try the new comprehensive endpoint first
+    const response = await instance.get('dashboard/comprehensive');
+    return response.data;
+  } catch (error) {
+    console.error('Error fetching comprehensive dashboard:', error);
+    
+    // Fallback to individual endpoints if comprehensive fails
     try {
-        const response = await instance.get('dashboard/recent-activity');
-        return response.data;
-    } catch (error) {
-        console.error('Error fetching recent activity:', error);
-        throw error;
+      const [activity, financial, performance, userDashboard, metaProgress] = await Promise.all([
+        instance.get('dashboard/recent-activity').catch(() => ({ data: [] })),
+        instance.get('dashboard/financial-summary').catch(() => ({ data: { today: '0', week: '0', month: '0' } })),
+        instance.get('dashboard/store-performance').catch(() => ({ data: [] })),
+        instance.get('dashboard/user-dashboard').catch(() => ({ data: null })),
+        instance.get('dashboard/user-meta-progress').catch(() => ({ data: { metaIndividual: null } }))
+      ]);
+
+      return {
+        recentActivities: activity.data,
+        financialSummary: financial.data,
+        storePerformance: performance.data,
+        user: userDashboard.data?.user || null,
+        userMetaProgress: metaProgress.data,
+        timestamp: new Date().toISOString()
+      };
+    } catch (fallbackError) {
+      console.error('Fallback also failed:', fallbackError);
+      throw error;
     }
+  }
 };
 
-const fetchFinancialSummary = async () => {
-    try {
-        const response = await instance.get('dashboard/financial-summary');
-        return response.data;
-    } catch (error) {
-        console.error('Error fetching financial summary:', error);
-        throw error;
+export const useDashboardOptimized = (options = {}) => {
+  const { checkPermission } = usePermissions();
+  
+  // Check permissions
+  const hasAdminAccess = useMemo(() => 
+    checkPermission(['ADMIN', 'ALL-USERS']),
+    [checkPermission]
+  );
+
+  const canViewFinancialSummary = useMemo(() =>
+    checkPermission(['ADMIN', 'ALL-REGISTRO-CAIXA-VIEW', 'REGISTRO-CAIXA-VIEW']),
+    [checkPermission]
+  );
+
+  const canViewStorePerformance = useMemo(() =>
+    checkPermission(['ADMIN', 'ALL-STORE', 'VIEW-STORE-SUMMARY']),
+    [checkPermission]
+  );
+
+  const canViewRecentActivity = useMemo(() =>
+    checkPermission(['ADMIN', 'VIEW-RECENT-ACTIVITY']),
+    [checkPermission]
+  );
+
+  // Default options
+  const opts = {
+    initialFetch: true,
+    staleTime: 5 * 60 * 1000, // 5 minutes
+    ...options
+  };
+
+  // Single query for all dashboard data
+  const {
+    data: dashboardData,
+    isLoading,
+    error,
+    refetch
+  } = useQuery({
+    queryKey: ['dashboard', 'comprehensive'],
+    queryFn: fetchComprehensiveDashboard,
+    staleTime: opts.staleTime,
+    enabled: opts.initialFetch,
+    onError: (error) => {
+      console.error('Failed to fetch dashboard data:', error);
+      toast.error('Falha ao carregar dados do dashboard', errorToastObject);
     }
+  });
+
+  // Process activities with relative time
+  const processedActivities = useMemo(() => {
+    if (!dashboardData?.recentActivities) return [];
+    
+    return dashboardData.recentActivities.map(activity => ({
+      ...activity,
+      relativeTime: formatRelativeTime(activity.date)
+    }));
+  }, [dashboardData?.recentActivities]);
+
+  // Format relative time for activities
+  const formatRelativeTime = (date) => {
+    const now = new Date();
+    const activityDate = new Date(date);
+    const diffMs = now - activityDate;
+    const diffSec = Math.floor(diffMs / 1000);
+    const diffMin = Math.floor(diffSec / 60);
+    const diffHour = Math.floor(diffMin / 60);
+    const diffDay = Math.floor(diffHour / 24);
+
+    if (diffSec < 60) return 'agora mesmo';
+    if (diffMin < 60) return `${diffMin} min atrás`;
+    if (diffHour < 24) return `${diffHour} h atrás`;
+    if (diffDay < 7) return `${diffDay} dias atrás`;
+
+    return activityDate.toLocaleDateString('pt-BR');
+  };
+
+  return {
+    // Data - extracted from comprehensive response
+    recentActivity: processedActivities,
+    financialSummary: dashboardData?.financialSummary || { today: '0', week: '0', month: '0' },
+    storePerformance: dashboardData?.storePerformance || [],
+    userDashboard: dashboardData?.user || null,
+    userMetaProgress: dashboardData?.userMetaProgress || null,
+    
+    // Raw dashboard data
+    dashboardData,
+    
+    // Access control
+    hasAdminAccess,
+    canViewFinancialSummary,
+    canViewStorePerformance,
+    canViewRecentActivity,
+    
+    // Loading and error states
+    isLoading,
+    error,
+    
+    // Refetch function
+    refetchAll: refetch,
+    
+    // Utility functions
+    formatRelativeTime
+  };
 };
 
-const fetchStorePerformance = async () => {
-    try {
-        const response = await instance.get('dashboard/store-performance');
-        return response.data;
-    } catch (error) {
-        console.error('Error fetching store performance:', error);
-        throw error;
-    }
-};
+// Backward compatibility - keep the old hook name
+export const useDashboard = useDashboardOptimized;
 
-const fetchUserDashboard = async () => {
-    try {
-        const response = await instance.get('dashboard/user-dashboard');
-        return response.data;
-    } catch (error) {
-        console.error('Error fetching user dashboard:', error);
-        throw error;
-    }
-};
-
-const fetchUserMetaProgress = async () => {
-    try {
-        const response = await instance.get('dashboard/user-meta-progress');
-        return response.data;
-    } catch (error) {
-        console.error('Error fetching user meta progress:', error);
-        throw error;
-    }
-};
-
-export const useDashboard = (options = {}) => {
-    const { checkPermission } = usePermissions();
-
-    // Check if user has admin or view-all-menu permissions
-    const hasAdminAccess = useMemo(() =>
-        checkPermission(['ADMIN', 'ALL-USERS']),
-        [checkPermission]
-    );
-
-    // Default options
-    const opts = {
-        initialFetch: true,
-        staleTime: 5 * 60 * 1000, // 5 minutes
-        ...options
-    };
-
-    // Query for recent activity
-    const {
-        data: recentActivity = [],
-        isLoading: isLoadingActivity,
-        error: activityError,
-        refetch: refetchActivity
-    } = useQuery({
-        queryKey: ['dashboard', 'recentActivity'],
-        queryFn: fetchRecentActivity,
-        staleTime: opts.staleTime,
-        enabled: opts.initialFetch,
-        onError: (error) => {
-            console.error('Failed to fetch recent activity:', error);
-            toast.error('Falha ao carregar atividades recentes', errorToastObject);
-        }
-    });
-
-    // Query for financial summary (only for admins)
-    const {
-        data: financialSummary = { today: 0, week: 0, month: 0 },
-        isLoading: isLoadingFinancial,
-        error: financialError,
-        refetch: refetchFinancial
-    } = useQuery({
-        queryKey: ['dashboard', 'financialSummary'],
-        queryFn: fetchFinancialSummary,
-        staleTime: opts.staleTime,
-        enabled: opts.initialFetch && hasAdminAccess,
-        onError: (error) => {
-            console.error('Failed to fetch financial summary:', error);
-            toast.error('Falha ao carregar resumo financeiro', errorToastObject);
-        }
-    });
-
-    // Query for store performance (only for admins)
-    const {
-        data: storePerformance = [],
-        isLoading: isLoadingStores,
-        error: storesError,
-        refetch: refetchStores
-    } = useQuery({
-        queryKey: ['dashboard', 'storePerformance'],
-        queryFn: fetchStorePerformance,
-        staleTime: opts.staleTime,
-        enabled: opts.initialFetch && hasAdminAccess,
-        onError: (error) => {
-            console.error('Failed to fetch store performance:', error);
-            toast.error('Falha ao carregar desempenho das lojas', errorToastObject);
-        }
-    });
-
-    // Query for user dashboard
-    const {
-        data: userDashboard = null,
-        isLoading: isLoadingUserDashboard,
-        error: userDashboardError,
-        refetch: refetchUserDashboard
-    } = useQuery({
-        queryKey: ['dashboard', 'userDashboard'],
-        queryFn: fetchUserDashboard,
-        staleTime: opts.staleTime,
-        enabled: opts.initialFetch,
-        onError: (error) => {
-            console.error('Failed to fetch user dashboard:', error);
-            toast.error('Falha ao carregar dashboard do usuário', errorToastObject);
-        }
-    });
-
-    // Query for user meta progress
-    const {
-        data: userMetaProgress = null,
-        isLoading: isLoadingUserMetaProgress,
-        error: userMetaProgressError,
-        refetch: refetchUserMetaProgress
-    } = useQuery({
-        queryKey: ['dashboard', 'userMetaProgress'],
-        queryFn: fetchUserMetaProgress,
-        staleTime: opts.staleTime,
-        enabled: opts.initialFetch,
-        onError: (error) => {
-            console.error('Failed to fetch user meta progress:', error);
-            toast.error('Falha ao carregar progresso da meta', errorToastObject);
-        }
-    });
-
-    // Combined loading state
-    const isLoading =
-        isLoadingActivity ||
-        (hasAdminAccess && (isLoadingFinancial || isLoadingStores)) ||
-        isLoadingUserDashboard ||
-        isLoadingUserMetaProgress;
-
-    // Combined error state
-    const error =
-        activityError ||
-        (hasAdminAccess && (financialError || storesError)) ||
-        userDashboardError ||
-        userMetaProgressError;
-
-    // Refetch all data
-    const refetchAll = () => {
-        refetchActivity();
-        if (hasAdminAccess) {
-            refetchFinancial();
-            refetchStores();
-        }
-        refetchUserDashboard();
-        refetchUserMetaProgress();
-    };
-
-    // Format relative time for activities
-    const formatRelativeTime = (date) => {
-        const now = new Date();
-        const activityDate = new Date(date);
-        const diffMs = now - activityDate;
-        const diffSec = Math.floor(diffMs / 1000);
-        const diffMin = Math.floor(diffSec / 60);
-        const diffHour = Math.floor(diffMin / 60);
-        const diffDay = Math.floor(diffHour / 24);
-
-        if (diffSec < 60) return 'agora mesmo';
-        if (diffMin < 60) return `${diffMin} min atrás`;
-        if (diffHour < 24) return `${diffHour} h atrás`;
-        if (diffDay < 7) return `${diffDay} dias atrás`;
-
-        return activityDate.toLocaleDateString('pt-BR');
-    };
-
-    // Process activities with relative time
-    const processedActivities = useMemo(() => {
-        if (!recentActivity || recentActivity.length === 0) return [];
-
-        return recentActivity.map(activity => ({
-            ...activity,
-            relativeTime: formatRelativeTime(activity.date)
-        }));
-    }, [recentActivity]);
-
-    return {
-        // Data
-        recentActivity: processedActivities,
-        financialSummary,
-        storePerformance,
-        userDashboard,
-        userMetaProgress,
-
-        // Access control
-        hasAdminAccess,
-
-        // Loading states
-        isLoading,
-        isLoadingActivity,
-        isLoadingFinancial,
-        isLoadingStores,
-        isLoadingUserDashboard,
-        isLoadingUserMetaProgress,
-
-        // Error states
-        error,
-        activityError,
-        financialError,
-        storesError,
-        userDashboardError,
-        userMetaProgressError,
-
-        // Refetch functions
-        refetchActivity,
-        refetchFinancial,
-        refetchStores,
-        refetchUserDashboard,
-        refetchUserMetaProgress,
-        refetchAll,
-
-        // Utility functions
-        formatRelativeTime
-    };
-};
-
-// Export standalone service for components that don't use hooks
+// Export optimized service
 export const dashboardService = {
-    getRecentActivity: fetchRecentActivity,
-    getFinancialSummary: fetchFinancialSummary,
-    getStorePerformance: fetchStorePerformance,
-    getUserDashboard: fetchUserDashboard,
-    getUserMetaProgress: fetchUserMetaProgress
+  getComprehensiveDashboard: fetchComprehensiveDashboard
 };

@@ -63,7 +63,11 @@ const ChartCard = ({
               <span className="loading loading-spinner loading-md"></span>
             </div>
           ) : (
-            children
+            children || (
+              <div className="absolute inset-0 flex items-center justify-center bg-base-200 bg-opacity-20 rounded-lg">
+                <p className="text-gray-500">No data available</p>
+              </div>
+            )
           )}
         </div>
       </div>
@@ -74,7 +78,7 @@ const ChartCard = ({
 ChartCard.propTypes = {
   title: PropTypes.string.isRequired,
   icon: PropTypes.node,
-  children: PropTypes.node.isRequired,
+  children: PropTypes.node,
   description: PropTypes.string,
   isLoading: PropTypes.bool,
   onExpand: PropTypes.func,

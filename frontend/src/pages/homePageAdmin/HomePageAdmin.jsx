@@ -1,508 +1,749 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  FaChartBar, FaStore, FaUsers, FaMoneyBillWave, FaShoppingCart,
-  FaArrowUp, FaArrowDown, FaCalendarAlt, FaFilter, FaDownload
+  FaStore, FaChartBar, FaUsers, FaCalendarAlt, FaFilter,
+  FaMoneyBillWave, FaChevronRight, FaChevronDown, FaChevronUp,
+  FaRegClock, FaPercentage, FaChartLine, FaBullseye, FaMapMarkerAlt
 } from 'react-icons/fa';
-import { GiExpense } from 'react-icons/gi';
+import { GiExpense } from "react-icons/gi";
 import { useAdminDashboard } from '../../hooks/useAdminDashboard';
 import { useLojas } from '../../hooks/useLojas';
+import { useExtraPointsPerformance, useExtraPointDetails } from '../../hooks/useExtraPointsPerformance';
 import { formatCurrency } from '../../utils/formattDateCurrency';
-import LineChart from '../../components/charts/LineChart';
-import BarChart from '../../components/charts/BarChart';
-import PieChart from '../../components/charts/PieChart';
-import StatCard from '../../components/charts/StatCard';
+import { Line, Bar, Doughnut } from 'react-chartjs-2';
+import { Chart, registerables } from 'chart.js';
+import Loading from '../../components/Loading';
+import DashboardCard from '../../components/dashboard/DashboardCard';
+import DashboardFilterPanel from '../../components/dashboard/DashboardFilterPanel';
+import MetaProgressCard from '../../components/dashboard/MetaProgressCard';
+import StorePerformanceCard from '../../components/dashboard/StorePerformanceCard';
+import ExtraPointPerformanceCard from '../../components/dashboard/ExtraPointPerformanceCard';
 
-export default function HomePageAdmin() {
+// Register Chart.js components
+Chart.register(...registerables);
+
+export default function HomePageAdminClean() {
   const navigate = useNavigate();
-  const { lojas } = useLojas();
-
-  // State for filters
-  const [selectedTimeRange, setSelectedTimeRange] = useState('month');
-  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
-  const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth() + 1);
-  const [selectedLoja, setSelectedLoja] = useState('');
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
+  const { lojas, isLoading: isLoadingLojas } = useLojas();
 
   // Get dashboard data using the hook
   const {
     dashboardData,
-    updateFilters,
+    comprehensiveData,
+    chartData,
+    filters,
     isLoading,
-    revenueVsExpensesChartData = { labels: [], datasets: [] },
-  yearlyComparisonChartData = { labels: [], datasets: [] },
-  monthlyComparisonChartData = { labels: [], datasets: [] },
-  expenseCategoriesChartData = { labels: [], datasets: [] }
+    error,
+    updateFilters,
+    useMetaAchievement,
+    useDetailedStorePerformance
   } = useAdminDashboard();
 
-  // Update filters when form values change
+  // Get meta achievement data
+  const {
+    data: metaAchievementData,
+    isLoading: isLoadingMetas
+  } = useMetaAchievement();
+
+  // State for selected store (for detailed view)
+  const [selectedStoreId, setSelectedStoreId] = useState(null);
+
+  // Get detailed store performance if a store is selected
+  const {
+    data: detailedStoreData,
+    isLoading: isLoadingDetailedStore
+  } = useDetailedStorePerformance(selectedStoreId);
+
+  // State for filter panel
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
+  
+  // State for Recent Activity toggle
+  const [isActivityCollapsed, setIsActivityCollapsed] = useState(false);
+
+  // State for Extra Points selection
+  const [selectedExtraPointId, setSelectedExtraPointId] = useState(null);
+
+  // Get extra points performance data
+  const {
+    extraPointsData,
+    isLoading: isLoadingExtraPoints,
+    error: extraPointsError
+  } = useExtraPointsPerformance(filters);
+
+  // Get detailed extra point data if one is selected
+  const {
+    data: detailedExtraPointData,
+    isLoading: isLoadingDetailedExtraPoint
+  } = useExtraPointDetails(selectedExtraPointId, filters);
+
+  // Debug logging
   useEffect(() => {
-    updateFilters({
-      time_range: selectedTimeRange,
-      year: selectedYear,
-      month: selectedMonth,
-      loja_id: selectedLoja || null,
-      start_date: startDate || null,
-      end_date: endDate || null
+    console.log('Clean Admin Dashboard Data:', {
+      dashboardData,
+      comprehensiveData,
+      chartData,
+      metaAchievementData
     });
-  }, [selectedTimeRange, selectedYear, selectedMonth, selectedLoja, startDate, endDate, updateFilters]);
+  }, [dashboardData, comprehensiveData, chartData, metaAchievementData]);
 
-  // Get summary data
-  const summary = dashboardData?.summary || {};
-
-  // Handle export data
-  const handleExportData = (format) => {
-    // Implementation for exporting data
-    console.log(`Exporting data in ${format} format`);
+  // Handle filter changes
+  const handleFilterChange = (newFilters) => {
+    updateFilters(newFilters);
+    setIsFilterOpen(false);
   };
+
+  // Handle store selection for detailed view
+  const handleStoreSelect = (storeId) => {
+    setSelectedStoreId(storeId === selectedStoreId ? null : storeId);
+  };
+
+  // Handle extra point selection for detailed view
+  const handleExtraPointSelect = (extraPointId) => {
+    setSelectedExtraPointId(extraPointId === selectedExtraPointId ? null : extraPointId);
+  };
+
+  // Process summary data directly from comprehensiveData
+  const summaryData = useMemo(() => {
+    if (!comprehensiveData?.summary) {
+      console.log('No comprehensive data available');
+      return {
+        revenue: 0,
+        expenses: 0,
+        profit: 0,
+        revenueCount: 0,
+        expensesCount: 0,
+        storeCount: 0,
+        userCount: 0,
+        metaCount: 0,
+        completedMetaCount: 0
+      };
+    }
+
+    console.log('Processing comprehensive summary:', comprehensiveData.summary);
+
+    return {
+      revenue: comprehensiveData.summary.revenueRaw || 0,
+      expenses: comprehensiveData.summary.expensesRaw || 0,
+      profit: comprehensiveData.summary.profitRaw || 0,
+      revenueCount: comprehensiveData.summary.revenueCount || 0,
+      expensesCount: comprehensiveData.summary.expensesCount || 0,
+      storeCount: comprehensiveData.summary.storeCount || 0,
+      userCount: comprehensiveData.summary.userCount || 0,
+      metaCount: comprehensiveData.summary.metaCount || 0,
+      completedMetaCount: comprehensiveData.summary.completedMetaCount || 0
+    };
+  }, [comprehensiveData]);
+
+  // Process store performance data
+  const storePerformanceData = useMemo(() => {
+    if (!comprehensiveData?.stores) {
+      console.log('No stores data available');
+      return [];
+    }
+
+    console.log('Processing stores data:', comprehensiveData.stores);
+
+    return comprehensiveData.stores.map(store => {
+      console.log('Processing store for StorePerformanceCard:', store);
+      
+      // Format data to match StorePerformanceCard expectations
+      return {
+        id: store.id,
+        name: store.name,
+        code: store.code,
+        city: store.city,
+        state: store.state,
+        // StorePerformanceCard expects these formats
+        revenue: store.revenue?.raw || 0,
+        expenses: store.expenses?.raw || 0,
+        profit: store.profit?.raw || (store.revenue?.raw || 0) - (store.expenses?.raw || 0),
+        profitMargin: store.profitMargin || 0,
+        metaCount: store.metaCount || 0,
+        completedMetaCount: store.completedMetaCount || 0
+      };
+    });
+  }, [comprehensiveData]);
+
+  // Process meta data
+  const metaData = useMemo(() => {
+    if (!comprehensiveData?.metas) {
+      console.log('No metas data available');
+      return [];
+    }
+
+    console.log('Processing metas data:', comprehensiveData.metas);
+
+    return comprehensiveData.metas.map(meta => ({
+      id: meta.id,
+      name: meta.name,
+      store: meta.store,
+      target: meta.target?.raw || 0,
+      achieved: meta.achieved?.raw || 0,
+      achievementPercentage: meta.achievementPercentage || 0,
+      isCompleted: meta.isCompleted || false,
+      isSuperMeta: meta.isSuperMeta || false,
+      isDesafio: meta.isDesafio || false
+    }));
+  }, [comprehensiveData]);
+
+  // Process extra points data for display - group by store
+  const processedExtraPointsData = useMemo(() => {
+    if (!extraPointsData || extraPointsData.length === 0) {
+      return [];
+    }
+
+    // Return store groups directly - don't flatten
+    return extraPointsData.map(storeGroup => ({
+      ...storeGroup,
+      id: storeGroup.storeId // Use store ID as unique identifier for selection
+    }));
+  }, [extraPointsData]);
+
+  // Loading state
+  if (isLoading && !comprehensiveData) {
+    return <Loading />;
+  }
+
+  // Error state
+  if (error) {
+    return (
+      <div className="flex flex-col items-center justify-center h-screen">
+        <div className="text-error text-xl mb-4">Erro ao carregar dados do dashboard</div>
+        <button
+          className="btn btn-primary"
+          onClick={() => window.location.reload()}
+        >
+          Tentar novamente
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="container mx-auto px-4 py-6 max-w-7xl">
-      {/* Page Header */}
-      <div className="mb-8">
-        <h1 className="text-2xl md:text-3xl font-bold text-primary">
-          Dashboard Administrativo
-        </h1>
-        <p className="text-gray-600 mt-1">
-          Visão geral do desempenho financeiro e operacional
-        </p>
+      {/* Header with filters */}
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6">
+        <div>
+          <h1 className="text-2xl md:text-3xl font-bold text-primary">
+            Dashboard Administrativo
+          </h1>
+          <p className="text-gray-600 mt-1">
+            {filters.time_range === 'month'
+              ? `${new Date(filters.year, filters.month - 1).toLocaleString('pt-BR', { month: 'long', year: 'numeric' })}`
+              : filters.time_range === 'year'
+                ? `Ano de ${filters.year}`
+                : 'Período personalizado'}
+          </p>
+        </div>
+
+        <button
+          className="btn btn-outline mt-2 md:mt-0 flex items-center gap-2"
+          onClick={() => setIsFilterOpen(!isFilterOpen)}
+        >
+          <FaFilter /> Filtros
+          {isFilterOpen ? <FaChevronDown /> : <FaChevronRight />}
+        </button>
       </div>
 
-      {/* Filters Section */}
-      <div className="card bg-base-100 shadow-lg mb-8">
-        <div className="card-body p-4">
-          <h2 className="card-title text-lg flex items-center gap-2 mb-4">
-            <FaFilter className="text-primary" />
-            Filtros
-          </h2>
+      {/* Filter Panel */}
+      {isFilterOpen && (
+        <DashboardFilterPanel
+          filters={filters}
+          onApplyFilters={handleFilterChange}
+          onCancel={() => setIsFilterOpen(false)}
+          stores={lojas}
+        />
+      )}
 
-          <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4">
-            {/* Time Range Filter */}
-            <div className="form-control">
-              <label className="label">
-                <span className="label-text">Período</span>
-              </label>
-              <select
-                className="select select-bordered w-full"
-                value={selectedTimeRange}
-                onChange={(e) => setSelectedTimeRange(e.target.value)}
-              >
-                <option value="month">Mensal</option>
-                <option value="year">Anual</option>
-                <option value="custom">Personalizado</option>
-              </select>
-            </div>
+      {/* Summary Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+        <DashboardCard
+          title="Receita Total"
+          value={formatCurrency(summaryData.revenue)}
+          icon={<FaChartLine className="text-green-500" />}
+          change={comprehensiveData?.summary?.revenueTrend || 0}
+          changeLabel="vs. período anterior"
+          subtitle={`${summaryData.revenueCount} registros`}
+          color="bg-gradient-to-br from-green-500 to-green-700"
+        />
 
-            {/* Year Filter */}
-            <div className="form-control">
-              <label className="label">
-                <span className="label-text">Ano</span>
-              </label>
-              <select
-                className="select select-bordered w-full"
-                value={selectedYear}
-                onChange={(e) => setSelectedYear(Number(e.target.value))}
-              >
-                {Array.from({ length: 5 }, (_, i) => new Date().getFullYear() - i).map(year => (
-                  <option key={year} value={year}>{year}</option>
-                ))}
-              </select>
-            </div>
+        <DashboardCard
+          title="Despesas Totais"
+          value={formatCurrency(summaryData.expenses)}
+          icon={<GiExpense className="text-red-500" />}
+          change={comprehensiveData?.summary?.expensesTrend || 0}
+          changeLabel="vs. período anterior"
+          subtitle={`${summaryData.expensesCount} registros`}
+          color="bg-gradient-to-br from-red-500 to-red-700"
+        />
 
-            {/* Month Filter - Only show if time range is month */}
-            {selectedTimeRange === 'month' && (
-              <div className="form-control">
-                <label className="label">
-                  <span className="label-text">Mês</span>
-                </label>
-                <select
-                  className="select select-bordered w-full"
-                  value={selectedMonth}
-                  onChange={(e) => setSelectedMonth(Number(e.target.value))}
-                >
-                  <option value="1">Janeiro</option>
-                  <option value="2">Fevereiro</option>
-                  <option value="3">Março</option>
-                  <option value="4">Abril</option>
-                  <option value="5">Maio</option>
-                  <option value="6">Junho</option>
-                  <option value="7">Julho</option>
-                  <option value="8">Agosto</option>
-                  <option value="9">Setembro</option>
-                  <option value="10">Outubro</option>
-                  <option value="11">Novembro</option>
-                  <option value="12">Dezembro</option>
-                </select>
+        <DashboardCard
+          title="Metas Atingidas"
+          value={`${summaryData.completedMetaCount}/${summaryData.metaCount}`}
+          icon={<FaBullseye className="text-blue-500" />}
+          change={summaryData.metaCount > 0 ? (summaryData.completedMetaCount / summaryData.metaCount) * 100 : 0}
+          changeLabel="taxa de conclusão"
+          subtitle={`${summaryData.metaCount} metas no total`}
+          color="bg-gradient-to-br from-blue-500 to-blue-700"
+          isPercentage={true}
+        />
+      </div>
+
+      {/* Charts Section */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+        {/* Revenue vs Expenses Chart */}
+        <div className="card bg-base-100 shadow-lg">
+          <div className="card-body">
+            <h2 className="card-title flex justify-between">
+              <span>Receita vs Despesas</span>
+              <div className="badge badge-primary">{filters.year}</div>
+            </h2>
+            {comprehensiveData?.charts?.revenueVsExpenses ? (
+              <div className="h-64">
+                <Line
+                  data={comprehensiveData.charts.revenueVsExpenses}
+                  options={{
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                      legend: {
+                        position: 'top',
+                      },
+                      tooltip: {
+                        callbacks: {
+                          label: function (context) {
+                            let label = context.dataset.label || '';
+                            if (label) {
+                              label += ': ';
+                            }
+                            if (context.parsed.y !== null) {
+                              label += formatCurrency(context.parsed.y);
+                            }
+                            return label;
+                          }
+                        }
+                      }
+                    },
+                    scales: {
+                      y: {
+                        ticks: {
+                          callback: function (value) {
+                            return formatCurrency(value);
+                          }
+                        }
+                      }
+                    }
+                  }}
+                />
+              </div>
+            ) : (
+              <div className="flex items-center justify-center h-64">
+                <Loading size="md" />
               </div>
             )}
+          </div>
+        </div>
 
-            {/* Custom Date Range - Only show if time range is custom */}
-            {selectedTimeRange === 'custom' && (
-              <>
-                <div className="form-control">
-                  <label className="label">
-                    <span className="label-text">Data Inicial</span>
-                  </label>
-                  <input
-                    type="date"
-                    className="input input-bordered w-full"
-                    value={startDate}
-                    onChange={(e) => setStartDate(e.target.value)}
-                  />
-                </div>
-
-                <div className="form-control">
-                  <label className="label">
-                    <span className="label-text">Data Final</span>
-                  </label>
-                  <input
-                    type="date"
-                    className="input input-bordered w-full"
-                    value={endDate}
-                    onChange={(e) => setEndDate(e.target.value)}
-                  />
-                </div>
-              </>
-            )}
-
-            {/* Store Filter */}
-            <div className="form-control">
-              <label className="label">
-                <span className="label-text">Loja</span>
-              </label>
-              <select
-                className="select select-bordered w-full"
-                value={selectedLoja}
-                onChange={(e) => setSelectedLoja(e.target.value)}
-              >
-                <option value="">Todas as lojas</option>
-                {lojas?.map(loja => (
-                  <option key={loja.id} value={loja.id}>{loja.nome}</option>
-                ))}
-              </select>
-            </div>
-
-            {/* Export Button */}
-            <div className="form-control mt-auto">
-              <div className="dropdown dropdown-top dropdown-end">
-                <label tabIndex={0} className="btn btn-outline btn-primary w-full">
-                  <FaDownload className="mr-2" /> Exportar
-                </label>
-                <ul tabIndex={0} className="dropdown-content z-[1] menu p-2 shadow bg-base-100 rounded-box w-52">
-                  <li><a onClick={() => handleExportData('excel')}>Excel</a></li>
-                  <li><a onClick={() => handleExportData('pdf')}>PDF</a></li>
-                  <li><a onClick={() => handleExportData('csv')}>CSV</a></li>
-                </ul>
+        {/* Monthly Comparison Chart */}
+        <div className="card bg-base-100 shadow-lg">
+          <div className="card-body">
+            <h2 className="card-title flex justify-between">
+              <span>Comparação Mensal</span>
+              <div className="badge badge-secondary">{filters.year}</div>
+            </h2>
+            {comprehensiveData?.charts?.revenueVsExpenses ? (
+              <div className="h-64">
+                <Bar
+                  data={comprehensiveData.charts.revenueVsExpenses}
+                  options={{
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                      legend: {
+                        position: 'top',
+                      },
+                      tooltip: {
+                        callbacks: {
+                          label: function (context) {
+                            let label = context.dataset.label || '';
+                            if (label) {
+                              label += ': ';
+                            }
+                            if (context.parsed.y !== null) {
+                              label += formatCurrency(context.parsed.y);
+                            }
+                            return label;
+                          }
+                        }
+                      }
+                    },
+                    scales: {
+                      y: {
+                        ticks: {
+                          callback: function (value) {
+                            return formatCurrency(value);
+                          }
+                        }
+                      }
+                    }
+                  }}
+                />
               </div>
-            </div>
+            ) : (
+              <div className="flex flex-col items-center justify-center h-64">
+                <Loading size="md" />
+                <p className="text-sm text-gray-500 mt-2">Carregando dados de comparação mensal...</p>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Expense Categories Chart */}
+        <div className="card bg-base-100 shadow-lg">
+          <div className="card-body">
+            <h2 className="card-title">Despesas por Categoria</h2>
+            {comprehensiveData?.charts?.expenseCategories ? (
+              <div className="h-64">
+                <Doughnut
+                  data={comprehensiveData.charts.expenseCategories}
+                  options={{
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                      legend: {
+                        position: 'right',
+                      },
+                      tooltip: {
+                        callbacks: {
+                          label: function (context) {
+                            let label = context.label || '';
+                            if (label) {
+                              label += ': ';
+                            }
+                            if (context.parsed !== null) {
+                              label += formatCurrency(context.parsed);
+                            }
+                            return label;
+                          }
+                        }
+                      }
+                    }
+                  }}
+                />
+              </div>
+            ) : (
+              <div className="flex items-center justify-center h-64">
+                <div className="text-center">
+                  <Loading size="md" />
+                  <p className="text-sm text-gray-500 mt-2">Carregando categorias de despesa...</p>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Meta Achievement Chart */}
+        <div className="card bg-base-100 shadow-lg">
+          <div className="card-body">
+            <h2 className="card-title flex justify-between">
+              <span>Metas Atingidas</span>
+              <button
+                className="btn btn-xs btn-outline"
+                onClick={() => navigate('/home/metas')}
+              >
+                Ver todas
+              </button>
+            </h2>
+            {comprehensiveData?.charts?.metaAchievement ? (
+              <div className="h-64">
+                <Bar
+                  data={comprehensiveData.charts.metaAchievement}
+                  options={{
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    indexAxis: 'y',
+                    plugins: {
+                      legend: {
+                        position: 'top',
+                      },
+                      tooltip: {
+                        callbacks: {
+                          label: function (context) {
+                            let label = context.dataset.label || '';
+                            if (label) {
+                              label += ': ';
+                            }
+                            if (context.parsed.x !== null) {
+                              label += context.parsed.x.toFixed(1) + '%';
+                            }
+                            return label;
+                          }
+                        }
+                      }
+                    },
+                    scales: {
+                      x: {
+                        min: 0,
+                        max: 100,
+                        ticks: {
+                          callback: function (value) {
+                            return value + '%';
+                          }
+                        }
+                      }
+                    }
+                  }}
+                />
+              </div>
+            ) : (
+              <div className="flex items-center justify-center h-64">
+                <div className="text-center">
+                  <Loading size="md" />
+                  <p className="text-sm text-gray-500 mt-2">Carregando progresso das metas...</p>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
 
-      {/* Summary Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-        <StatCard
-          title="Receita Total"
-          value={formatCurrency(summary.totalRevenue || 0)}
-          icon={<FaMoneyBillWave size={24} />}
-          previousValue={summary.comparisonPeriod?.totalRevenue || 0}
-          percentChange={summary.revenueTrend}
-          isLoading={isLoading}
-          valueColor="text-primary"
-          iconColor="text-primary"
-          description="Total de receitas no período selecionado"
-        />
-
-        <StatCard
-          title="Despesas Totais"
-          value={formatCurrency(summary.totalExpenses || 0)}
-          icon={<GiExpense size={24} />}
-          previousValue={summary.comparisonPeriod?.totalExpenses || 0}
-          percentChange={summary.expenseTrend}
-          isLoading={isLoading}
-          isPositiveGood={false}
-          valueColor="text-error"
-          iconColor="text-error"
-          description="Total de despesas no período selecionado"
-        />
-
-        <StatCard
-          title="Lucro Líquido"
-          value={formatCurrency(summary.netProfit || 0)}
-          icon={<FaChartBar size={24} />}
-          previousValue={summary.comparisonPeriod?.netProfit || 0}
-          percentChange={
-            summary.comparisonPeriod?.netProfit
-              ? ((summary.netProfit - summary.comparisonPeriod.netProfit) / Math.abs(summary.comparisonPeriod.netProfit)) * 100
-              : undefined
-          }
-          isLoading={isLoading}
-          valueColor="text-success"
-          iconColor="text-success"
-          description="Receita total menos despesas totais"
-        />
-
-        <StatCard
-          title="Ticket Médio"
-          value={formatCurrency(summary.averageTicket || 0)}
-          icon={<FaShoppingCart size={24} />}
-          previousValue={summary.comparisonPeriod?.averageTicket || 0}
-          percentChange={
-            summary.comparisonPeriod?.averageTicket
-              ? ((summary.averageTicket - summary.comparisonPeriod.averageTicket) / Math.abs(summary.comparisonPeriod.averageTicket)) * 100
-              : undefined
-          }
-          isLoading={isLoading}
-          valueColor="text-secondary"
-          iconColor="text-secondary"
-          description="Valor médio por transação"
-        />
-      </div>
-
-      {/* Charts Row 1 */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
-        <LineChart
-          title="Receita vs Despesas (Mensal)"
-          icon={<FaChartBar className="text-primary" />}
-          data={revenueVsExpensesChartData}
-          isLoading={isLoading}
-          description="Comparação mensal entre receitas e despesas"
-          height="350px"
-          onExport={() => handleExportData('chart-revenue-expenses')}
-        />
-
-        <BarChart
-          title="Comparação Anual"
-          icon={<FaCalendarAlt className="text-secondary" />}
-          data={yearlyComparisonChartData}
-          isLoading={isLoading}
-          description="Comparação de desempenho entre anos"
-          height="350px"
-          onExport={() => handleExportData('chart-yearly')}
-        />
-      </div>
-
-      {/* Charts Row 2 */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
-        <LineChart
-          title="Tendência de Receita"
-          icon={<FaArrowUp className="text-success" />}
-          data={monthlyComparisonChartData}
-          isLoading={isLoading}
-          description="Comparação da receita com o ano anterior"
-          height="350px"
-          onExport={() => handleExportData('chart-revenue-trend')}
-        />
-
-        <PieChart
-          title="Despesas por Categoria"
-          icon={<GiExpense className="text-error" />}
-          data={expenseCategoriesChartData}
-          isLoading={isLoading}
-          description="Distribuição de despesas por categoria"
-          height="350px"
-          onExport={() => handleExportData('chart-expenses-category')}
-        />
-      </div>
-
       {/* Store Performance Section */}
-      <div className="card bg-base-100 shadow-lg mb-8">
-        <div className="card-body">
-          <h2 className="card-title text-lg flex items-center gap-2 mb-4">
-            <FaStore className="text-primary" />
-            Desempenho por Loja
-          </h2>
+      <div className="mb-8">
+        <div className="flex justify-between items-center mb-4">
+          <h2 className="text-xl font-bold">Desempenho das Lojas</h2>
+          <button
+            className="btn btn-sm btn-outline"
+            onClick={() => navigate('/home/lojas')}
+          >
+            Ver todas
+          </button>
+        </div>
 
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {isLoading ? (
-            <div className="flex items-center justify-center h-64">
-              <span className="loading loading-spinner loading-lg"></span>
+            <div className="col-span-3 flex justify-center">
+              <Loading />
             </div>
+          ) : storePerformanceData.length > 0 ? (
+            storePerformanceData.slice(0, 6).map(store => (
+              <StorePerformanceCard
+                key={store.id}
+                store={store}
+                isSelected={selectedStoreId === store.id}
+                onSelect={() => handleStoreSelect(store.id)}
+                isLoading={isLoadingDetailedStore && selectedStoreId === store.id}
+                detailedData={selectedStoreId === store.id ? detailedStoreData : null}
+              />
+            ))
           ) : (
-            <div className="overflow-x-auto">
-              <table className="table table-zebra w-full">
-                <thead>
-                  <tr>
-                    <th>Loja</th>
-                    <th>Receita</th>
-                    <th>Despesas</th>
-                    <th>Lucro Líquido</th>
-                    <th>Margem</th>
-                    <th>Transações</th>
-                    <th>Ticket Médio</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {dashboardData?.revenueByStore?.map((store) => (
-                    <tr key={store.store_id} className="hover cursor-pointer" onClick={() => navigate(`/store-details/${store.store_id}`)}>
-                      <td>{store.store_name}</td>
-                      <td>{formatCurrency(store.revenue)}</td>
-                      <td>{formatCurrency(store.expenses)}</td>
-                      <td className={store.net_profit >= 0 ? 'text-success' : 'text-error'}>
-                        {formatCurrency(store.net_profit)}
-                      </td>
-                      <td>
-                        {store.revenue > 0
-                          ? `${((store.net_profit / store.revenue) * 100).toFixed(1)}%`
-                          : 'N/A'}
-                      </td>
-                      <td>{store.transaction_count}</td>
-                      <td>{formatCurrency(store.average_ticket)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="col-span-3 text-center py-8">
+              <p className="text-gray-500">Nenhuma loja encontrada</p>
             </div>
           )}
         </div>
       </div>
 
-      {/* Top Performers Section */}
-      <div className="card bg-base-100 shadow-lg mb-8">
-        <div className="card-body">
-          <h2 className="card-title text-lg flex items-center gap-2 mb-4">
-            <FaUsers className="text-primary" />
-            Top Vendedores
-          </h2>
+      {/* Meta Progress Section */}
+      <div className="mb-8">
+        <div className="flex justify-between items-center mb-4">
+          <h2 className="text-xl font-bold">Progresso das Metas</h2>
+          <button
+            className="btn btn-sm btn-outline"
+            onClick={() => navigate('/home/metas')}
+          >
+            Ver todas
+          </button>
+        </div>
 
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {isLoading ? (
-            <div className="flex items-center justify-center h-64">
-              <span className="loading loading-spinner loading-lg"></span>
+            <div className="col-span-3 flex justify-center">
+              <Loading />
             </div>
+          ) : metaData.length > 0 ? (
+            metaData.map(meta => (
+              <MetaProgressCard
+                key={meta.id}
+                meta={meta}
+                onClick={() => navigate(`/home/metas/${meta.id}`)}
+              />
+            ))
           ) : (
-            <div className="overflow-x-auto">
-              <table className="table table-zebra w-full">
-                <thead>
-                  <tr>
-                    <th>Vendedor</th>
-                    <th>Loja</th>
-                    <th>Vendas</th>
-                    <th>Meta</th>
-                    <th>% Atingido</th>
-                    <th>Transações</th>
-                    <th>Ticket Médio</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {dashboardData?.topPerformers?.map((user) => (
-                    <tr key={user.user_id} className="hover cursor-pointer" onClick={() => navigate(`/user-details/${user.user_id}`)}>
-                      <td className="flex items-center gap-2">
-                        <div className="avatar">
-                          <div className="w-8 h-8 rounded-full">
-                            <img src={user.profile_img || 'https://via.placeholder.com/40'} alt={user.username} />
-                          </div>
-                        </div>
-                        <div>
-                          <div className="font-bold">{user.username}</div>
-                          <div className="text-sm opacity-50">{user.email}</div>
-                        </div>
-                      </td>
-                      <td>{user.stores?.[0]?.store_name || 'N/A'}</td>
-                      <td>{formatCurrency(user.revenue)}</td>
-                      <td>
-                        {user.meta_achievement?.[0]?.valor_meta
-                          ? formatCurrency(user.meta_achievement[0].valor_meta)
-                          : 'Sem meta'}
-                      </td>
-                      <td>
-                        {user.meta_achievement?.[0]?.percent_achieved
-                          ? (
-                            <div className="flex items-center gap-1">
-                              <progress
-                                className={`progress w-12 h-2 ${user.meta_achievement[0].is_super_meta
-                                    ? 'progress-success'
-                                    : user.meta_achievement[0].is_achieved
-                                      ? 'progress-primary'
-                                      : 'progress-error'
-                                  }`}
-                                value={Math.min(user.meta_achievement[0].percent_achieved, 150)}
-                                max="150"
-                              ></progress>
-                              <span>{user.meta_achievement[0].percent_achieved.toFixed(1)}%</span>
-                            </div>
-                          )
-                          : 'N/A'}
-                      </td>
-                      <td>{user.transaction_count}</td>
-                      <td>{formatCurrency(user.average_ticket)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="col-span-3 text-center py-8">
+              <p className="text-gray-500">Nenhuma meta encontrada</p>
             </div>
           )}
         </div>
       </div>
 
-      {/* Meta Achievement Section */}
-      <div className="card bg-base-100 shadow-lg mb-8">
-        <div className="card-body">
-          <h2 className="card-title text-lg flex items-center gap-2 mb-4">
-            <FaChartBar className="text-primary" />
-            Atingimento de Metas
+      {/* Extra Points Performance Section */}
+      <div className="mb-8">
+        <div className="flex justify-between items-center mb-4">
+          <h2 className="text-xl font-bold flex items-center gap-2">
+            <FaMapMarkerAlt className="text-secondary" />
+            Desempenho dos Pontos Extras
           </h2>
+          <button
+            className="btn btn-sm btn-outline"
+            onClick={() => navigate('/home/pontos-extras')}
+          >
+            Ver todos
+          </button>
+        </div>
 
-          {isLoading ? (
-            <div className="flex items-center justify-center h-64">
-              <span className="loading loading-spinner loading-lg"></span>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {isLoadingExtraPoints ? (
+            <div className="col-span-3 flex justify-center">
+              <Loading />
             </div>
+          ) : extraPointsError ? (
+            <div className="col-span-3 text-center py-8">
+              <p className="text-error">Erro ao carregar pontos extras: {extraPointsError}</p>
+            </div>
+          ) : processedExtraPointsData.length > 0 ? (
+            processedExtraPointsData.slice(0, 6).map(storeGroup => (
+              <ExtraPointPerformanceCard
+                key={storeGroup.id}
+                storeGroup={storeGroup}
+                isSelected={selectedExtraPointId === storeGroup.id}
+                onSelect={() => handleExtraPointSelect(storeGroup.id)}
+                isLoading={isLoadingDetailedExtraPoint && selectedExtraPointId === storeGroup.id}
+                detailedData={selectedExtraPointId === storeGroup.id ? detailedExtraPointData : null}
+              />
+            ))
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="stat bg-base-200 rounded-lg p-4">
-                <div className="stat-title">Usuários com Meta</div>
-                <div className="stat-value">{dashboardData?.metaStatistics?.users_with_meta || 0}</div>
-                <div className="stat-desc">
-                  De {dashboardData?.metaStatistics?.total_users || 0} usuários
-                </div>
-              </div>
-
-              <div className="stat bg-base-200 rounded-lg p-4">
-                <div className="stat-title">Atingiram a Meta</div>
-                <div className="stat-value text-primary">
-                  {dashboardData?.metaStatistics?.users_achieved_meta || 0}
-                </div>
-                <div className="stat-desc">
-                  {dashboardData?.metaStatistics?.users_with_meta
-                    ? `${((dashboardData.metaStatistics.users_achieved_meta / dashboardData.metaStatistics.users_with_meta) * 100).toFixed(1)}%`
-                    : '0%'} do total
-                </div>
-              </div>
-
-              <div className="stat bg-base-200 rounded-lg p-4">
-                <div className="stat-title">Atingiram Super Meta</div>
-                <div className="stat-value text-success">
-                  {dashboardData?.metaStatistics?.users_achieved_super_meta || 0}
-                </div>
-                <div className="stat-desc">
-                  {dashboardData?.metaStatistics?.users_with_meta
-                    ? `${((dashboardData.metaStatistics.users_achieved_super_meta / dashboardData.metaStatistics.users_with_meta) * 100).toFixed(1)}%`
-                    : '0%'} do total
-                </div>
-              </div>
-
-              <div className="stat bg-base-200 rounded-lg p-4">
-                <div className="stat-title">Média de Atingimento</div>
-                <div className="stat-value">
-                  {dashboardData?.metaStatistics?.average_achievement_percentage
-                    ? `${dashboardData.metaStatistics.average_achievement_percentage.toFixed(1)}%`
-                    : '0%'}
-                </div>
-                <div className="stat-desc">
-                  Entre todos os usuários com meta
-                </div>
+            <div className="col-span-3 text-center py-8">
+              <div className="text-center">
+                <FaMapMarkerAlt className="mx-auto text-4xl text-gray-300 mb-4" />
+                <p className="text-gray-500">Nenhum ponto extra cadastrado</p>
+                <p className="text-sm text-gray-400 mt-2">
+                  Cadastre pontos extras nas lojas para visualizar o desempenho
+                </p>
               </div>
             </div>
           )}
+        </div>
+      </div>
+
+      {/* Recent Activity Section */}
+      <div className="mb-8">
+        <div className="flex justify-between items-center mb-4">
+          <div
+            className="flex items-center gap-2 cursor-pointer"
+            onClick={() => setIsActivityCollapsed(!isActivityCollapsed)}
+          >
+            <h2 className="text-xl font-bold">Atividade Recente</h2>
+            {isActivityCollapsed ? <FaChevronDown /> : <FaChevronUp />}
+          </div>
+          <button className="btn btn-sm btn-outline">Ver tudo</button>
+        </div>
+
+        {!isActivityCollapsed && (
+          <div className="card bg-base-100 shadow-lg">
+          <div className="card-body p-0">
+            {comprehensiveData?.recentActivity ? (
+              comprehensiveData.recentActivity.length > 0 ? (
+                comprehensiveData.recentActivity.map((activity, index) => (
+                  <div key={index} className="p-4 border-b border-base-200 hover:bg-base-200 transition-colors">
+                    <div className="flex items-start">
+                      <div className="w-10 h-10 rounded-full bg-base-200 flex items-center justify-center mr-3">
+                        {activity.type === 'revenue' && <FaMoneyBillWave className="text-green-500" />}
+                        {activity.type === 'expense' && <GiExpense className="text-red-500" />}
+                        {activity.type === 'user' && <FaUsers className="text-blue-500" />}
+                        {activity.type === 'meta' && <FaPercentage className="text-purple-500" />}
+                      </div>
+                      <div className="flex-1">
+                        <div className="flex justify-between items-start">
+                          <h3 className="font-medium text-base-content">{activity.title}</h3>
+                          <span className="text-xs text-gray-500 flex items-center">
+                            <FaRegClock className="mr-1" /> {activity.timeAgo}
+                          </span>
+                        </div>
+                        <p className="text-sm text-gray-600 mt-1">
+                          {activity.user} • {activity.store}
+                        </p>
+                        {activity.amount && (
+                          <p className={`text-sm font-medium mt-1 ${activity.amount.raw > 0 ? 'text-green-600' : 'text-red-600'}`}>
+                            {activity.amount.formatted}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <div className="p-8 text-center">
+                  <p className="text-gray-500">Nenhuma atividade recente encontrada</p>
+                </div>
+              )
+            ) : (
+              <div className="p-8 flex justify-center">
+                <Loading size="md" />
+              </div>
+            )}
+          </div>
+        </div>
+        )}
+      </div>
+
+      {/* Quick Actions Section */}
+      <div className="mb-8">
+        <h2 className="text-xl font-bold mb-4">Ações Rápidas</h2>
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+          <button
+            className="card bg-base-100 shadow-lg hover:shadow-xl transition-all p-4 flex flex-col items-center justify-center gap-2"
+            onClick={() => navigate('/home/registros-caixas')}
+          >
+            <FaMoneyBillWave className="text-primary text-2xl" />
+            <span className="text-sm text-center">Novo Caixa</span>
+          </button>
+
+          <button
+            className="card bg-base-100 shadow-lg hover:shadow-xl transition-all p-4 flex flex-col items-center justify-center gap-2"
+            onClick={() => navigate('/home/registros-despesas')}
+          >
+            <GiExpense className="text-red-500 text-2xl" />
+            <span className="text-sm text-center">Nova Despesa</span>
+          </button>
+
+          <button
+            className="card bg-base-100 shadow-lg hover:shadow-xl transition-all p-4 flex flex-col items-center justify-center gap-2"
+            onClick={() => navigate('/home/users')}
+          >
+            <FaUsers className="text-blue-500 text-2xl" />
+            <span className="text-sm text-center">Usuários</span>
+          </button>
+
+          <button
+            className="card bg-base-100 shadow-lg hover:shadow-xl transition-all p-4 flex flex-col items-center justify-center gap-2"
+            onClick={() => navigate('/reports/sales')}
+          >
+            <FaChartBar className="text-green-500 text-2xl" />
+            <span className="text-sm text-center">Relatórios</span>
+          </button>
+
+          <button
+            className="card bg-base-100 shadow-lg hover:shadow-xl transition-all p-4 flex flex-col items-center justify-center gap-2"
+            onClick={() => navigate('/home/lojas')}
+          >
+            <FaStore className="text-purple-500 text-2xl" />
+            <span className="text-sm text-center">Lojas</span>
+          </button>
+
+          <button
+            className="card bg-base-100 shadow-lg hover:shadow-xl transition-all p-4 flex flex-col items-center justify-center gap-2"
+            onClick={() => navigate('/home/campanhas')}
+          >
+            <FaCalendarAlt className="text-yellow-500 text-2xl" />
+            <span className="text-sm text-center">Campanhas</span>
+          </button>
         </div>
       </div>
 
       {/* Footer */}
       <div className="mt-12 text-center text-gray-500 text-sm">
-        <p>© {new Date().getFullYear()} Sistema GFC - Dashboard Administrativo</p>
+        <p>© {new Date().getFullYear()} Sistema GFC - Todos os direitos reservados</p>
       </div>
     </div>
   );
 }
-
-
-
