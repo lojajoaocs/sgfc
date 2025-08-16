@@ -310,10 +310,21 @@ export default function Sidebar({ children, user }) {
   ];
 
   const toggleSubmenu = (index) => {
-    setExpandedMenus(prev => ({
-      ...prev,
-      [index]: !prev[index]
-    }));
+    setExpandedMenus(prev => {
+      // Se o menu clicado já está aberto, feche-o
+      if (prev[index]) {
+        return {
+          ...prev,
+          [index]: false
+        };
+      }
+      
+      // Se outro menu está aberto, feche todos e abra apenas o clicado
+      // Isso cria um comportamento de accordion (apenas um aberto por vez)
+      return {
+        [index]: true
+      };
+    });
   };
 
   const handleLogout = async () => {

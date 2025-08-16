@@ -27,5 +27,5 @@ CREATE INDEX IF NOT EXISTS "registros_caixas_loja_data_valor_idx" ON "registros_
 CREATE INDEX IF NOT EXISTS "registros_despesas_loja_data_valor_idx" ON "registros_despesas" ("lojaId", "data" DESC, "valor");
 
 -- Indexes for user permissions
-CREATE INDEX IF NOT EXISTS "loja_funcionarios_user_idx" ON "loja_funcionarios" ("user_id");
-CREATE INDEX IF NOT EXISTS "user_capacidades_user_idx" ON "user_capacidades" ("user_id");
+CREATE INDEX IF NOT EXISTS "loja_funcionario_user_idx" ON "LojaFuncionario" ("user_id");
+CREATE INDEX IF NOT EXISTS "_CapacidadeToUser_user_idx" ON "_CapacidadeToUser" ("B");

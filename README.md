@@ -1,1 +1,462 @@
-BD com postgresql
+# Sistema GFC - Gestão Financeira e Comercial 🏪💰
+
+![License](https://img.shields.io/badge/license-ISC-blue.svg)
+![Node Version](https://img.shields.io/badge/node-%3E%3D16.0.0-brightgreen)
+![React](https://img.shields.io/badge/react-18.x-blue.svg)
+![PostgreSQL](https://img.shields.io/badge/postgresql-14+-blue.svg)
+
+Sistema completo de gestão integrado para controle financeiro e comercial, com **dashboard analítico avançado**, gestão de múltiplas lojas, controle de pontos extras, vendas corporativas e sistema de metas com gamificação.
+
+## ✨ Principais Funcionalidades
+
+- 📊 **Dashboard Analytics Avançado** - Métricas em tempo real com filtros dinâmicos
+- 🏪 **Gestão Multi-Lojas** - Controle de performance por unidade
+- 📍 **Pontos Extras & Vendas Corporativas** - Gestão de canais alternativos
+- 🎯 **Sistema de Metas** - Acompanhamento e gamificação
+- 💰 **Controle Financeiro** - Receitas, despesas e fluxo de caixa
+- 👥 **Gestão de Usuários** - Permissões por capacidade e função
+- 📱 **Interface Responsiva** - Otimizada para todos os dispositivos
+- ⚡ **Performance Otimizada** - Índices de banco e queries otimizadas
+
+## 📋 Índice
+- [Funcionalidades Detalhadas](#funcionalidades-detalhadas)
+- [Tecnologias](#tecnologias)
+- [Configuração](#configuração)
+- [Estrutura do Projeto](#estrutura-do-projeto)
+- [Dashboard Analytics](#dashboard-analytics)
+- [Banco de Dados](#banco-de-dados)
+- [API Endpoints](#api-endpoints)
+- [Frontend](#frontend)
+- [Autenticação](#autenticação)
+- [Performance & Otimização](#performance--otimização)
+
+## 🎯 Funcionalidades Detalhadas
+
+### 📊 Dashboard Analytics
+- **Métricas Consolidadas**: Receita, despesas, lucro e margem por período
+- **Filtros Dinâmicos**: Por mês, ano, loja específica ou período personalizado
+- **Visualizações Interativas**: Gráficos de linha, barras e pizza com Chart.js
+- **Análise Comparativa**: Tendências vs. período anterior
+- **Atividade Recente**: Timeline de operações com toggle expansível
+
+### 🏪 Gestão de Lojas
+- **Performance Individual**: Métricas detalhadas por unidade
+- **Comparativo Multi-Lojas**: Ranking e análise comparativa
+- **Expansão Detalhada**: Cards expansíveis com breakdown por categoria
+- **Geolocalização**: Controle por cidade/estado
+
+### 📍 Pontos Extras & Vendas Corporativas
+- **Gestão Descentralizada**: Controle de pontos extras por loja
+- **Métricas Específicas**: Receitas e despesas por canal alternativo
+- **Visualização Agrupada**: Cards por loja com expansão individual
+- **Funcionários Dedicados**: Associação de colaboradores específicos
+
+### 🎯 Sistema de Metas
+- **Metas Individuais**: Acompanhamento por colaborador
+- **Metas de Loja**: Objetivos por unidade
+- **Campanhas**: Agrupamento de metas por período/evento
+- **Gamificação**: Progresso visual e conquistas
+- **Desafios**: Metas especiais com recompensas
+
+### 💰 Controle Financeiro
+- **Registros de Caixa**: Entradas categorizadas por tipo de pagamento
+- **Controle de Despesas**: Saídas categorizadas com comprovantes
+- **Fluxo de Caixa**: Análise temporal de entradas vs saídas
+- **Categorização Inteligente**: Agrupamento automático por tipo/categoria
+
+### 👥 Sistema de Usuários
+- **Capacidades Granulares**: Permissões específicas por funcionalidade
+- **Funções Hierárquicas**: Níveis de acesso (Admin, Gerente, Operador)
+- **Multi-Loja**: Usuários podem ter acesso a múltiplas unidades
+- **Autenticação Segura**: JWT + OAuth (Google/Microsoft)
+
+## 🛠️ Tecnologias
+
+### Backend
+- **Node.js** - Runtime JavaScript
+- **Express.js** - Framework web minimalista
+- **Prisma ORM** - ORM type-safe com Accelerate
+- **Passport.js** - Middleware de autenticação
+- **JWT** - Tokens de autenticação
+- **Multer** - Upload de arquivos
+- **ExcelJS** - Geração de relatórios Excel
+- **PDFKit** - Geração de relatórios PDF
+
+### Frontend
+- **React 18.x** - Biblioteca UI com hooks
+- **Vite** - Build tool ultra-rápida
+- **React Router** - Roteamento SPA
+- **TailwindCSS + DaisyUI** - Framework CSS utilitário
+- **Chart.js** - Visualizações e gráficos interativos
+- **React Icons** - Biblioteca de ícones
+- **TanStack Query** - Cache e sincronização de dados
+- **Axios** - Cliente HTTP
+
+### Database & Cloud
+- **PostgreSQL** - Banco de dados relacional
+- **Prisma Accelerate** - Cache e otimização de queries
+- **Cloudinary** - Armazenamento de imagens
+- **Supabase** - Backend-as-a-Service (opcional)
+
+## ⚙️ Configuração
+
+### Pré-requisitos
+- Node.js >= 16.0.0
+- PostgreSQL >= 14
+- npm ou yarn
+
+### Instalação
+
+```bash
+# Clone o repositório
+git clone https://github.com/CarlosBCIII/SistemaGFC.git
+cd SistemaGFC
+
+# Instale as dependências do backend
+npm install
+
+# Instale as dependências do frontend
+cd frontend
+npm install
+```
+
+### Variáveis de Ambiente
+
+Crie um arquivo `.env` na raiz do projeto:
+
+```env
+DATABASE_URL="postgresql://user:password@localhost:5432/gfc_db"
+JWT_SECRET="your-jwt-secret"
+GOOGLE_CLIENT_ID="your-google-client-id"
+GOOGLE_CLIENT_SECRET="your-google-client-secret"
+```
+
+### Executando o Projeto
+
+```bash
+# Backend (na pasta raiz)
+npm run dev
+
+# Frontend (na pasta frontend)
+cd frontend
+npm run dev
+```
+
+## 📊 Dashboard Analytics
+
+### Painel Administrativo
+O dashboard administrativo oferece uma visão completa do negócio com:
+
+#### 📈 Métricas Principais
+- **Cards de Resumo**: Receita total, despesas totais e metas atingidas
+- **Tendências**: Comparação com período anterior
+- **KPIs Visuais**: Indicadores de performance coloridos
+
+#### 📊 Visualizações Interativas
+- **Receita vs Despesas**: Gráfico de linha temporal
+- **Despesas por Categoria**: Gráfico de pizza com breakdown
+- **Metas Atingidas**: Gráfico de barras horizontais
+
+#### 🔍 Filtros Avançados
+```javascript
+// Exemplo de filtros disponíveis
+{
+  time_range: 'month' | 'year' | 'custom',
+  year: 2024,
+  month: 12,
+  loja_id: 'loja-specific-id',
+  start_date: '2024-01-01',
+  end_date: '2024-12-31'
+}
+```
+
+#### 🏪 Seções Especializadas
+- **Desempenho das Lojas**: Cards expansíveis com métricas detalhadas
+- **Progresso das Metas**: Acompanhamento visual de objetivos
+- **Pontos Extras**: Performance de canais alternativos agrupados por loja
+- **Atividade Recente**: Timeline de operações com toggle
+
+## 📁 Estrutura do Projeto
+
+```
+SistemaGFC/
+├── backend/
+│   ├── prisma/
+│   │   ├── schema/              # Schema modular do Prisma
+│   │   ├── migrations/          # Migrações e índices de performance
+│   │   └── seeders/            # Scripts de seed
+│   ├── routes/                 # Definição de rotas
+│   ├── controller/             # Controllers modulares
+│   ├── services/               # Lógica de negócio organizada
+│   │   ├── dashboard.*.service.js  # Serviços do dashboard
+│   │   └── moneytocents.service.js # Utilitários monetários
+│   ├── middleware/             # Autenticação e validação
+│   ├── db/                     # Configuração do banco
+│   ├── scripts/                # Scripts utilitários
+│   └── server.js              # Servidor principal
+├── frontend/
+│   ├── src/
+│   │   ├── components/
+│   │   │   ├── dashboard/      # Componentes específicos do dashboard
+│   │   │   ├── modal/         # Modais reutilizáveis
+│   │   │   └── Loading.jsx    # Componentes base
+│   │   ├── pages/
+│   │   │   ├── homePage/      # Dashboard do usuário
+│   │   │   └── homePageAdmin/ # Dashboard administrativo
+│   │   ├── hooks/             # Custom hooks para data fetching
+│   │   ├── services/          # Configuração do Axios
+│   │   ├── utils/             # Utilitários (formatação, etc.)
+│   │   └── context/           # Contextos React
+│   └── vite.config.js
+├── temp/                      # Arquivos temporários
+└── package.json
+```
+
+## 🗄️ Banco de Dados
+
+### Principais Entidades
+
+#### 🏪 **Core Business**
+- `lojas`: Cadastro de lojas com geolocalização
+- `pontos_extras`: Pontos de venda extras por loja
+- `vendas_diretas`: Canais de venda corporativa
+
+#### 💰 **Registros Financeiros**
+- `registros_caixas`: Operações de entrada (receitas)
+- `registros_despesas`: Operações de saída (despesas)
+- `registros_caixas_pontos_extras`: Receitas dos pontos extras
+- `registros_despesas_pontos_extras`: Despesas dos pontos extras
+- `registros_caixas_vendas_corporativas`: Receitas corporativas
+- `registros_despesas_vendas_corporativas`: Despesas corporativas
+
+#### 🎯 **Sistema de Metas**
+- `metas`: Metas organizacionais
+- `metas_individuais`: Metas por colaborador
+- `campanhas`: Agrupamento de metas por evento
+
+#### 👥 **Gestão de Usuários**
+- `usuarios`: Cadastro de usuários
+- `LojaFuncionario`: Relação usuário-loja-função
+- `capacidades`: Permissões específicas
+- `_CapacidadeToUser`: Relação many-to-many usuário-capacidades
+
+#### 📂 **Classificações**
+- `categorias_pagamentos` / `tipos_pagamentos`: Classificação de receitas
+- `categorias_despesas` / `tipos_despesas`: Classificação de despesas
+- `funcoes`: Funções organizacionais
+
+### Schema Modular
+O sistema utiliza **schema Prisma modular** para melhor organização:
+
+```bash
+backend/prisma/schema/
+├── schema.prisma              # Schema principal
+├── user.prisma               # Usuários e autenticação
+├── loja.prisma               # Lojas e relacionamentos
+├── ponto_extra.prisma        # Pontos extras
+├── venda_direta.prisma       # Vendas corporativas
+├── registro_caixa.prisma     # Registros de receitas
+├── registro_despesa.prisma   # Registros de despesas
+├── meta.prisma               # Sistema de metas
+└── campanha.prisma           # Campanhas e eventos
+```
+
+### Migrations & Performance
+
+```bash
+# Schema setup (estrutura modular)
+npx prisma generate --schema ./backend/prisma/schema/schema.prisma
+
+# Aplicar mudanças ao banco
+npx prisma db push --schema ./backend/prisma/schema/schema.prisma
+
+# Adicionar índices de performance
+npm run add-indexes
+```
+
+### Índices de Performance
+O sistema inclui **16 índices otimizados** para queries do dashboard:
+- Índices compostos para `(loja_id, data, valor)`
+- Índices temporais para filtros de período  
+- Índices de relacionamento para joins eficientes
+
+## 🔌 API Endpoints
+
+### 🔐 Autenticação
+- `POST /api/auth/login` - Login com email/senha
+- `POST /api/auth/google` - OAuth Google
+- `POST /api/auth/microsoft` - OAuth Microsoft
+- `POST /api/auth/logout` - Logout e invalidação de token
+
+### 📊 Dashboard Analytics (Admin)
+- `POST /api/dashboard/admin/comprehensive` - Dashboard completo
+- `POST /api/dashboard/admin/summary` - Resumo financeiro
+- `POST /api/dashboard/admin/detailed-store-performance` - Performance detalhada
+- `POST /api/dashboard/admin/expense-analysis` - Análise de despesas
+- `POST /api/dashboard/admin/revenue-analysis` - Análise de receitas
+- `POST /api/dashboard/admin/meta-achievement` - Progresso de metas
+- `POST /api/dashboard/admin/ponto-extra-performance` - Performance pontos extras
+- `POST /api/dashboard/admin/extra-point-details/:id` - Detalhes do ponto extra
+
+### 📈 Dashboard User
+- `GET /api/dashboard/recent-activity` - Atividade recente do usuário
+- `GET /api/dashboard/financial-summary` - Resumo financeiro pessoal
+- `GET /api/dashboard/store-performance` - Performance das lojas do usuário
+- `GET /api/dashboard/user-meta-progress` - Progresso de metas individuais
+
+### 💰 Registros Financeiros
+- `GET /api/caixa` - Listar registros de caixa
+- `POST /api/caixa` - Criar registro de caixa
+- `PUT /api/caixa/:id` - Atualizar registro
+- `DELETE /api/caixa/:id` - Deletar registro
+
+### 💸 Despesas
+- `GET /api/despesas` - Listar despesas
+- `POST /api/despesas` - Criar despesa
+- `PUT /api/despesas/:id` - Atualizar despesa
+- `DELETE /api/despesas/:id` - Deletar despesa
+
+### 🏪 Gestão de Lojas
+- `GET /api/lojas` - Listar lojas
+- `POST /api/lojas` - Criar loja
+- `PUT /api/lojas/:id` - Atualizar loja
+- `GET /api/lojas/:id/funcionarios` - Funcionários da loja
+
+### 🎯 Sistema de Metas
+- `GET /api/metas` - Listar metas
+- `POST /api/metas` - Criar meta
+- `PUT /api/metas/:id` - Atualizar meta
+- `GET /api/metas/:id/progresso` - Progresso da meta
+
+## 🖥️ Frontend
+
+### 📱 Arquitetura Componentes
+
+#### 🏠 **Pages (Páginas Principais)**
+- `HomePageAdmin.jsx` - Dashboard administrativo completo
+- `HomePage.jsx` - Dashboard do usuário
+- Páginas de gestão (Lojas, Metas, Usuários, etc.)
+
+#### 🧩 **Components Dashboard**
+- `DashboardCard.jsx` - Cards de métricas reutilizáveis
+- `DashboardFilterPanel.jsx` - Painel de filtros avançado
+- `StorePerformanceCard.jsx` - Card de performance de loja
+- `MetaProgressCard.jsx` - Card de progresso de metas
+- `ExtraPointPerformanceCard.jsx` - Card de pontos extras
+
+#### 🔗 **Custom Hooks**
+- `useAdminDashboard.js` - Dados do dashboard administrativo
+- `useDashboard.js` - Dados do dashboard do usuário
+- `useExtraPointsPerformance.js` - Performance de pontos extras
+- `useLojas.js` - Gestão de lojas
+
+#### 🎨 **Design System**
+- **TailwindCSS**: Framework CSS utilitário
+- **DaisyUI**: Componentes pré-construídos
+- **React Icons**: Biblioteca de ícones consistente
+- **Responsive Design**: Mobile-first approach
+
+#### 📊 **Visualizações**
+- **Chart.js**: Gráficos interativos
+- **Loading States**: Estados de carregamento consistentes
+- **Error Boundaries**: Tratamento de erros gracioso
+- **Toggle Components**: Expansão/colapso de seções
+
+## 🔐 Autenticação
+
+### Métodos Suportados
+- Login com email/senha
+- OAuth (Google)
+- OAuth (Microsoft)
+
+## 📊 Relatórios
+- Relatórios diários de caixa
+- Consolidado mensal
+- Acompanhamento de metas
+- Análise de despesas
+
+## 🔒 Segurança
+- Autenticação JWT
+- Validação de dados
+- Sanitização de inputs
+- CORS configurado
+- Rate limiting
+
+## 📱 Responsividade
+- **Desktop**: Layout completo com sidebars e multi-colunas
+- **Tablets**: Layout adaptativo com navegação otimizada
+- **Smartphones**: Interface mobile-first com menu hamburger
+
+## ⚡ Performance & Otimização
+
+### 🚀 Backend Performance
+- **Arquitetura Modular**: Controllers organizados em serviços especializados
+- **Queries Otimizadas**: Uso de includes específicos e relacionamentos eficientes
+- **Índices de Banco**: 16 índices estratégicos para queries do dashboard
+- **Prisma Accelerate**: Cache automático e otimização de queries
+- **Paginação**: Limitação de resultados para evitar sobrecarga
+
+### ⚡ Frontend Performance  
+- **Code Splitting**: Carregamento lazy de componentes
+- **Memoização**: useMemo para cálculos pesados
+- **Debounce**: Filtros com delay para evitar requests excessivos
+- **Estado Local**: Gerenciamento eficiente com custom hooks
+- **Loading States**: UX otimizada durante carregamentos
+
+### 📊 Dashboard Específico
+- **Carregamento Paralelo**: Múltiplas queries simultâneas
+- **Cache Inteligente**: TanStack Query para cache automático
+- **Filtros Responsivos**: Atualizações em tempo real
+- **Componentes Reutilizáveis**: DRY principle aplicado
+
+### 🔧 Métricas de Performance
+```javascript
+// Exemplo de tempos típicos
+Dashboard completo: ~200-500ms
+Filtros dinâmicos: ~100-300ms  
+Expansão de cards: ~50-150ms
+Carregamento de charts: ~150-400ms
+```
+
+## 🛠️ Comandos de Desenvolvimento
+
+### 🚀 **Scripts Principais**
+```bash
+# Desenvolvimento
+npm run dev              # Inicia backend com nodemon
+cd frontend && npm run dev    # Inicia frontend com Vite
+
+# Produção
+npm start               # Backend em produção
+cd frontend && npm run build  # Build do frontend
+
+# Banco de Dados
+npx prisma generate --schema ./backend/prisma/schema/schema.prisma
+npx prisma db push --schema ./backend/prisma/schema/schema.prisma
+npm run add-indexes     # Adicionar índices de performance
+
+# Utilitários
+npx prisma studio       # Interface visual do banco
+```
+
+### 📋 **Scripts Personalizados**
+- `npm run add-indexes` - Adiciona índices de performance ao banco
+- `npm run dev` - Desenvolvimento com auto-reload
+- `npm run start:dev` - Alternativa para desenvolvimento
+
+## 🤝 Contribuição
+1. Faça o fork do projeto
+2. Crie sua feature branch (`git checkout -b feature/AmazingFeature`)
+3. Commit suas mudanças (`git commit -m 'Add some AmazingFeature'`)
+4. Push para a branch (`git push origin feature/AmazingFeature`)
+5. Abra um Pull Request
+
+## 📝 Licença
+Este projeto está sob a licença ISC. Veja o arquivo [LICENSE](LICENSE) para mais detalhes.
+
+## 👥 Autores
+- **Carlos BCIII** - *Trabalho inicial* - [CarlosBCIII](https://github.com/CarlosBCIII)
+
+## 📞 Suporte
+- Email: suporte@sistemagfc.com
+- Issues: https://github.com/CarlosBCIII/SistemaGFC/issues

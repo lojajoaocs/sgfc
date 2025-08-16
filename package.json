@@ -9,10 +9,12 @@
     "dev": "nodemon --env-file .env backend/server.js",
     "start": "node backend/server.js",
     "start:dev": "nodemon backend/server.js",
+    "add-indexes": "node backend/scripts/simple-add-indexes.js",
     "test:keploy": "jest --coverage --coverageReporters=text --coverageReporters=cobertura --collectCoverageFrom='./**/*.{js,jsx,ts,tsx}'"
   },
   "prisma": {
-    "seed": " node ./prisma/seeders/seed.js"
+    "seed": " node ./prisma/seeders/seed.js",
+    "schema": "./backend/prisma/schema/schema.prisma"
   },
   "repository": {
     "type": "git",
@@ -26,7 +28,7 @@
   },
   "homepage": "https://github.com/CarlosBCIII/SistemaGFC#readme",
   "dependencies": {
-    "@prisma/client": "^6.5.0",
+    "@prisma/client": "^6.14.0",
     "@prisma/extension-accelerate": "^1.2.2",
     "cloudinary": "^2.6.0",
     "cookie-parser": "^1.4.7",
@@ -48,6 +50,6 @@
   "devDependencies": {
     "bcryptjs": "^3.0.2",
     "nodemon": "^3.1.9",
-    "prisma": "^6.5.0"
+    "prisma": "^6.14.0"
   }
 }
