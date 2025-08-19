@@ -105,6 +105,18 @@ Sistema completo de gestão integrado para controle financeiro e comercial, com 
 - PostgreSQL >= 14
 - npm ou yarn
 
+### 🚀 Deploy em Produção
+
+**Para ambientes em produção, SEMPRE use o seeder seguro:**
+```bash
+npm run seed:production  # ✅ SEGURO - preserva dados existentes
+```
+
+**❌ NUNCA use em produção:**
+```bash
+npm run seed  # ⚠️ PERIGOSO - deleta todos os dados existentes
+```
+
 ### Instalação
 
 ```bash
@@ -384,6 +396,29 @@ O sistema inclui **16 índices otimizados** para queries do dashboard:
 - CORS configurado
 - Rate limiting
 
+## 🚀 Deploy & Produção
+
+### 🛡️ Seeding Seguro
+Para atualizar banco de dados em produção sem perder dados:
+
+```bash
+# 1. Faça backup do banco antes de qualquer alteração
+pg_dump database_name > backup.sql
+
+# 2. Execute o seeder seguro
+npm run seed:production
+
+# 3. Verifique a integridade
+node check-tables.js
+```
+
+### 📋 Checklist de Deploy
+- [ ] Backup do banco de dados realizado
+- [ ] Variáveis de ambiente configuradas
+- [ ] `npm run seed:production` executado com sucesso
+- [ ] Aplicação testada após seed
+- [ ] Logs verificados para confirmar preservação de dados
+
 ## 📱 Responsividade
 - **Desktop**: Layout completo com sidebars e multi-colunas
 - **Tablets**: Layout adaptativo com navegação otimizada
@@ -436,9 +471,9 @@ cd frontend && npm run build  # Build do frontend
 # Banco de Dados
 cd backend && npx prisma generate        # Gerar Prisma Client
 cd backend && npx prisma db push         # Sincronizar schema
-npm run seed                             # Popular banco com dados iniciais
-npm run seed:tipos-capacidades          # Seed tipos e capacidades completo
-npm run seed:capacidades                # Seed apenas capacidades
+npm run seed:production                  # Seed SEGURO para produção (recomendado)
+npm run seed                             # Seed completo (DESENVOLVIMENTO - reseta dados)
+npm run seed:tipos-capacidades          # Seed tipos e capacidades específico
 node check-tables.js                    # Verificar tabelas e índices
 
 # Utilitários
@@ -449,10 +484,29 @@ cd backend && npx prisma studio          # Interface visual do banco
 
 #### 🌱 **Database Seeding**
 ```bash
-npm run seed                      # Popular banco com dados iniciais
+# Desenvolvimento (reseta todos os dados)
+npm run seed                      # Popular banco com dados iniciais (DESENVOLVIMENTO)
+
+# Produção (preserva dados existentes)
+npm run seed:production           # Seed SEGURO para produção - preserva todos os dados
+
+# Seeders específicos (preservam relações)
 npm run seed:tipos-capacidades   # Seed completo do sistema de permissões
 npm run seed:capacidades         # Seed apenas capacidades (preserva usuários)
+npm run seed:categorias-pagamento # Seed apenas categorias de pagamento
 ```
+
+**🛡️ Seeder de Produção Seguro (`seed:production`):**
+- ✅ **Preserva TODOS os dados existentes** (usuários, registros, relações)
+- ✅ **Verificação inteligente** - só adiciona dados faltantes
+- ✅ **Idempotente** - pode ser executado múltiplas vezes com segurança
+- ✅ **Logs detalhados** - mostra exatamente o que foi verificado/criado
+- ✅ **Zero risco** de perda de dados em ambiente produtivo
+
+**⚠️ Seeder de Desenvolvimento (`seed`):**
+- ❌ **RESETA TODOS OS DADOS** - apenas para desenvolvimento
+- ❌ **Deleta usuários, registros e relações existentes**
+- ❌ **NÃO usar em produção** - causa perda de dados
 
 **Sistema de Capacidades Moderno**: Estrutura organizada por categorias funcionais:
 
@@ -513,8 +567,9 @@ node check-tables.js       # Verificar estrutura do banco
 ### 🗄️ **Banco de Dados**
 - **Schema Consolidado**: Migração de múltiplos arquivos para schema único
 - **Prisma v6.14.0**: Atualização para versão mais recente
-- **Novos Tipos de Pagamento**: `CARTAO_CREDITO_PARCELADO` adicionado
-- **Categorias Expandidas**: Cielo, Mastercard, Amex, Dinners, Elo para cartões
+- **Seeders Seguros**: `seed:production` preserva 100% dos dados existentes
+- **Novos Tipos de Pagamento**: `VALE_PRESENTE` e `CARTAO_CREDITO_PARCELADO` adicionados
+- **Categorias Expandidas**: Dinheiro, Boleto, Vale Presente, bandeiras de cartão
 - **Seeders Inteligentes**: Detectam dados existentes para evitar perda de relações
 
 ### ⚡ **Performance & Backend**
@@ -525,6 +580,7 @@ node check-tables.js       # Verificar estrutura do banco
 - **Ordenação Backend**: Tipos de capacidade ordenados automaticamente
 
 ### 🔧 **Ferramentas de Desenvolvimento**
+- **Seeder de Produção**: `seed:production` - 100% seguro para ambientes em uso
 - **Scripts Expandidos**: `seed:tipos-capacidades` e `seed:capacidades`
 - **check-tables.js**: Utilitário para verificar estrutura do banco
 - **VS Code Debug**: Configurações prontas para debug em `.vscode/launch.json`
