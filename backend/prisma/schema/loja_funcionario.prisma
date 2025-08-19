@@ -8,4 +8,5 @@ model LojaFuncionario {
     funcao_id String
 
     @@unique([user_id, loja_id])
+    @@index([user_id], name: "loja_funcionario_user_idx")
 }

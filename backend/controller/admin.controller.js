@@ -5,6 +5,7 @@ import { DashboardExpensesService } from '../services/dashboard.expenses.service
 import { DashboardMetasService } from '../services/dashboard.metas.service.js';
 import { DashboardActivityService } from '../services/dashboard.activity.service.js';
 import { getExtraPointsPerformance, getExtraPointDetails } from '../services/dashboard.extrapoints.service.js';
+import { getCorporateSalesPerformance, getCorporateSaleDetails } from '../services/dashboard.corporatesales.service.js';
 
 /**
  * MODULAR Admin Controller
@@ -145,8 +146,8 @@ export const getComprehensiveDashboardAdmin = async (req, res, next) => {
 
         // Get additional counts for summary
         const [storeCount, userCount] = await Promise.all([
-            prisma.loja.count({ where: { ativo: true } }),
-            prisma.user.count()
+            prisma.Loja.count({ where: { ativo: true } }),
+            prisma.User.count()
         ]);
 
         // Prepare comprehensive response
@@ -445,9 +446,66 @@ export const getExtraPointDetailsAdmin = async (req, res, next) => {
 
 export const getVendaCorporativaPerformanceAdmin = async (req, res, next) => {
     try {
-        return res.status(200).json({ message: 'Venda corporativa performance endpoint - to be implemented' });
+        // Get filters from request body
+        const filters = req.body || {};
+        
+        console.log('Getting corporate sales performance with filters:', filters);
+
+        const result = await getCorporateSalesPerformance(filters);
+
+        if (!result.success) {
+            return res.status(400).json({
+                error: result.error,
+                details: result.details
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            data: result.data,
+            message: `${result.data.length} lojas com vendas corporativas processadas`
+        });
     } catch (error) {
-        return res.status(500).json({ error: 'Internal server error', message: error.message });
+        console.error('Error in getVendaCorporativaPerformanceAdmin:', error);
+        return res.status(500).json({ 
+            error: 'Internal server error', 
+            message: error.message 
+        });
+    }
+};
+
+export const getCorporateSaleDetailsAdmin = async (req, res, next) => {
+    try {
+        const { corporateSaleId } = req.params;
+        const filters = req.body || {};
+        
+        console.log('Getting corporate sale details for:', corporateSaleId, 'with filters:', filters);
+
+        if (!corporateSaleId) {
+            return res.status(400).json({
+                error: 'ID da venda corporativa é obrigatório'
+            });
+        }
+
+        const result = await getCorporateSaleDetails(corporateSaleId, filters);
+
+        if (!result.success) {
+            return res.status(400).json({
+                error: result.error,
+                details: result.details
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            data: result.data
+        });
+    } catch (error) {
+        console.error('Error in getCorporateSaleDetailsAdmin:', error);
+        return res.status(500).json({ 
+            error: 'Internal server error', 
+            message: error.message 
+        });
     }
 };
 
@@ -460,5 +518,6 @@ export default {
     getRevenueAnalysisAdmin,
     getPontoExtraPerformanceAdmin,
     getExtraPointDetailsAdmin,
-    getVendaCorporativaPerformanceAdmin
+    getVendaCorporativaPerformanceAdmin,
+    getCorporateSaleDetailsAdmin
 };

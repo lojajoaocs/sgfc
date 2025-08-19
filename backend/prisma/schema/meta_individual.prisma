@@ -17,5 +17,6 @@ model Meta_Individual {
     campanhas   Campanha[]
 
     @@unique([meta_id, colaborador_id])
+    @@index([colaborador_id, ativo], name: "metas_individuais_colaborador_ativo_idx")
     @@map("metas_individuais")
 }

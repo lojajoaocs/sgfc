@@ -4,7 +4,7 @@ export const getCampanha = async (req, res, next) => {
 
     const id = req.body.id;
     try {
-        const campanha = await prisma.campanha.findUnique({
+        const campanha = await prisma.Campanha.findUnique({
             where: {
                 id: id
             },
@@ -35,7 +35,7 @@ export const createCampanha = async (req, res, next) => {
 
     try {
 
-        const newRegister = await prisma.campanha.create({
+        const newRegister = await prisma.Campanha.create({
             data: {
                 nome: nome.toUpperCase(),
                 descricao: descricao,
@@ -58,7 +58,7 @@ export const deleteCampanha = async (req, res, next) => {
     try {
         const id = req.body.id;
 
-        await prisma.campanha.delete({
+        await prisma.Campanha.delete({
             where: {
                 id: id
             }
@@ -90,7 +90,7 @@ export const updateCampanha = async (req, res, next) => {
     }
 
     try {
-        let campanha = await prisma.campanha.findUnique({
+        let campanha = await prisma.Campanha.findUnique({
             where: {
                 id: id
             }
@@ -100,7 +100,7 @@ export const updateCampanha = async (req, res, next) => {
             return res.status(404).json({ error: "campanha not found" });
         }
 
-        campanha = await prisma.campanha.update({
+        campanha = await prisma.Campanha.update({
             where: {
                 id: id
             },
@@ -124,7 +124,7 @@ export const updateCampanha = async (req, res, next) => {
 
 export const getAllcampanha = async (req, res, next) => {
     try {
-        const campanha = await prisma.campanha.findMany({
+        const campanha = await prisma.Campanha.findMany({
             orderBy: {
                 descricao: 'asc'
             },

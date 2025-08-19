@@ -15,7 +15,7 @@ router.get('/auth/google', passport.authenticate('google'));
 router.get('/auth/google/callback', passport.authenticate('google', {
   failureRedirect: "/api/ga/failure",
 }),
-  async (req, res) => {
+  async (req, res, next) => {
     try {
       const email = req.user.emails[0].value;
       const user = await prisma.user.findUnique({
@@ -26,12 +26,20 @@ router.get('/auth/google/callback', passport.authenticate('google', {
 
       if (!user) {
         userReturn = await registerUser(req, res);
-        req.user = userReturn
+        req.user.id = userReturn.id;
       } else {
         req.user.id = user.id;
       }
 
       const token = generateToken(req.user.id);
+
+      // Set cookie for subsequent API calls
+      res.cookie('jwt', token, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'strict',
+        maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
+      });
 
       // Redirect to frontend with token
       res.redirect(`${process.env.CLIENT_URL}/callback?token=${token}`);

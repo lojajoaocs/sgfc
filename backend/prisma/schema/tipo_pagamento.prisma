@@ -1,5 +1,6 @@
 enum tipoPagamento {
     CARTAO_CREDITO
+    CARTAO_CREDITO_PARCELADO
     CARTAO_DEBITO
     DINHEIRO
     CHEQUE

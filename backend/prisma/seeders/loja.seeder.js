@@ -1,44 +1,45 @@
-import { Regiao } from "@prisma/client";
+// Use string literals instead of enum for seeding
+const Regiao = {
+    Norte: 'Norte',
+    Nordeste: 'Nordeste', 
+    Centro_Oeste: 'Centro_Oeste',
+    Sudeste: 'Sudeste',
+    Sul: 'Sul'
+};
 import prisma from "../../db/db.js";
 
 export default async function lojaSeed() {
-
-    const check = await prisma.loja.findMany().then((data) => {
-                if (data.length > 0) {
-                   
-                    prisma.loja.deleteMany().finally();
-                }
-            }).catch((error) => {
-                console.error("Busca loja Seed Loja pra ver se tem dados :", error);
-                return false;       
-            });
-    
-    const users = await prisma.user.findMany({
-                select: {
-                    id: true,
-                }
-             }).then(async (data) => {
-                return data;
-             }).finally();
-    
-    const campanha = await prisma.campanha.findFirst({
-                select: {
-                    id: true,
-                }
-             }).then(async (data) => {
-                return data;
-             }).finally();
-
+    console.log("🔄 Seeding lojas...");
 
     try {
-        prisma.loja.createMany({
+        // Delete existing records first
+        await prisma.Loja.deleteMany({});
+        console.log("🗑️ Registros existentes de lojas removidos");
+
+        const users = await prisma.User.findMany({
+        select: {
+        id: true,
+        }
+        });
+        
+        const campanha = await prisma.Campanha.findFirst({
+        select: {
+        id: true,
+        }
+        });
+
+        if (!campanha) {
+        console.log("⚠️ Nenhuma campanha encontrada. Execute o seed de campanhas primeiro.");
+        return false;
+        }
+
+        const createdLojas = await prisma.Loja.createMany({
             data: [
                 {
                     nome: "Loja Exemplo 1",
                     codigo: "LOJA1",
                     regiao: Regiao.Sul,
                     campanha_id: campanha.id,
-
                 },
                 {
                     nome: "Loja Exemplo 2",
@@ -52,15 +53,15 @@ export default async function lojaSeed() {
                     regiao: Regiao.Sul,
                     campanha_id: campanha.id,
                 },
-           
-        ]
-        }).finally();
+            ]
+        });
         
+        console.log(`✅ ${createdLojas.count} lojas criadas com sucesso!`);
         return true;
         
     } catch (error) {
-        console.error("Loja seeding error:", error);
-        return false;
+        console.error("❌ Erro ao criar lojas:", error);
+        throw error;
     }
 
 };

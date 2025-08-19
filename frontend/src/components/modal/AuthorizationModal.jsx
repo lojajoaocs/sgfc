@@ -5,6 +5,7 @@ import { errorToastObject, successToastObject } from '../../utils/toastObject';
 import Loading from '../../components/Loading';
 import CapacidadesCard from '../../components/CapacidadesCard';
 import ProfileImage from '../common/ProfileImage';
+import { useQueryClient } from '@tanstack/react-query';
 
 export default function AuthorizationModal({ 
   userId, 
@@ -16,6 +17,7 @@ export default function AuthorizationModal({
   userCapacidades = [],
   isCurrentUserAdmin = false
 }) {
+  const queryClient = useQueryClient();
   const [authTypes, setAuthTypes] = useState([]);
   const [initialUserAuths, setInitialUserAuths] = useState([]);
   const [changes, setChanges] = useState({ toAdd: [], toRemove: [] });
@@ -115,6 +117,11 @@ export default function AuthorizationModal({
       };
       
       await instance.put('user/update/id', requestData);
+      
+      // Invalidate related queries to ensure fresh data
+      queryClient.invalidateQueries({ queryKey: ['user', userId] });
+      queryClient.invalidateQueries({ queryKey: ['users'] });
+      
       toast.success('User authorizations updated successfully', successToastObject);
       
       if (onSave) {

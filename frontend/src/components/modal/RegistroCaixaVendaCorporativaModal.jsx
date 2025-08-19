@@ -491,7 +491,7 @@ export default function RegistroCaixaVendaCorporativaModal({
         // Validate base form data
         if (!baseFormData.data) newErrors.data = 'Data é obrigatória';
         if (!baseFormData.loja_id) newErrors.loja_id = 'Loja é obrigatória';
-        if (!baseFormData.venda_corporativa_id) newErrors.venda_corporativa_id = 'Venda Corporativa é obrigatória';
+        if (!baseFormData.venda_corporativa_id) newErrors.venda_corporativa_id = 'VCG é obrigatória';
 
         // In single entry mode, validate payment form
         if (!multipleEntries) {
@@ -826,9 +826,9 @@ export default function RegistroCaixaVendaCorporativaModal({
                         {baseFormData.sistema || isSistema ? (
                             <FaRobot className="text-info" title="Registro do Sistema" />
                         ) : null}
-                        {initialData && initialData.id ? 'Editar Registro de Caixa - Venda Corporativa' :
-                            initialData?.batchEdit ? 'Editar Registros em Lote - Venda Corporativa' :
-                                'Novo Registro de Caixa - Venda Corporativa'}
+                        {initialData && initialData.id ? 'Editar Registro de Caixa - VCG' :
+                            initialData?.batchEdit ? 'Editar Registros em Lote - VCG' :
+                                'Novo Registro de Caixa - VCG'}
                         {baseFormData.sistema || isSistema ? (
                             <span className="badge badge-sm badge-info">Sistema</span>
                         ) : null}
@@ -884,7 +884,7 @@ export default function RegistroCaixaVendaCorporativaModal({
                                                 <th className="text-xs">Descrição</th>
                                                 <th className="text-xs">Valor</th>
                                                 <th className="text-xs">Tipo</th>
-                                                <th className="text-xs">Venda</th>
+                                                <th className="text-xs">VCG</th>
                                                 <th className="text-xs">Data</th>
                                                 <th className="text-xs">Sistema</th>
                                                 <th className="text-xs">Ações</th>
@@ -1028,14 +1028,14 @@ export default function RegistroCaixaVendaCorporativaModal({
                                                         </table>
                                                     </div>
 
-                                                    {/* Vendas Corporativas Breakdown */}
-                                                    <h5 className="text-xs font-medium mb-1 mt-2">Detalhes por Venda Corporativa</h5>
+                                                    {/* VCGs Breakdown */}
+                                                    <h5 className="text-xs font-medium mb-1 mt-2">Detalhes por VCG</h5>
                                                     <div className="overflow-x-auto">
                                                         <table className="table table-xs w-full">
                                                             <thead>
                                                                 <tr>
                                                                     <th className="text-xs">Loja</th>
-                                                                    <th className="text-xs">Venda Corporativa</th>
+                                                                    <th className="text-xs">VCG</th>
                                                                     <th className="text-xs text-right">Registros</th>
                                                                     <th className="text-xs text-right">Total</th>
                                                                 </tr>
@@ -1106,7 +1106,7 @@ export default function RegistroCaixaVendaCorporativaModal({
                                 {/* Venda Corporativa */}
                                 <div className="form-control">
                                     <label className="label py-0">
-                                        <span className="label-text text-xs">Venda Corporativa*</span>
+                                    <span className="label-text text-xs">VCG*</span>
                                     </label>
                                     <select
                                         name="venda_corporativa_id"
@@ -1124,7 +1124,7 @@ export default function RegistroCaixaVendaCorporativaModal({
                                     </select>
                                     {errors.venda_corporativa_id && <span className="text-error text-xs mt-0.5">{errors.venda_corporativa_id}</span>}
                                     {baseFormData.loja_id && filteredVendasCorporativas.length === 0 && (
-                                        <span className="text-warning text-xs mt-0.5">Nenhuma venda corporativa encontrada para esta loja</span>
+                                        <span className="text-warning text-xs mt-0.5">Nenhuma VCG encontrada para esta loja</span>
                                     )}
                                 </div>
 

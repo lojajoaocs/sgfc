@@ -161,8 +161,8 @@ export const useRegistroCaixaVendaCorporativa = () => {
         staleTime: 5 * 60 * 1000, // 5 minutes
         onError: (error) => {
             console.error('Failed to fetch registros caixa venda corporativa:', error);
-            toast.error('Falha ao carregar registros de caixa venda corporativa', errorToastObject);
-            setError(`Erro ao buscar registros de caixa venda corporativa: ${error.response?.data?.error || error.message}`);
+            toast.error('Falha ao carregar registros de caixa VCG', errorToastObject);
+            setError(`Erro ao buscar registros de caixa VCG: ${error.response?.data?.error || error.message}`);
         }
     });
 
@@ -175,8 +175,8 @@ export const useRegistroCaixaVendaCorporativa = () => {
             staleTime: 5 * 60 * 1000,
             onError: (error) => {
                 console.error(`Failed to fetch registro caixa venda corporativa with id ${id}:`, error);
-                toast.error('Falha ao carregar detalhes do registro de caixa venda corporativa', errorToastObject);
-                setError(`Erro ao buscar registro de caixa venda corporativa: ${error.response?.data?.error || error.message}`);
+                toast.error('Falha ao carregar detalhes do registro de caixa VCG', errorToastObject);
+                setError(`Erro ao buscar registro de caixa VCG: ${error.response?.data?.error || error.message}`);
             }
         });
     };
@@ -241,12 +241,12 @@ export const useRegistroCaixaVendaCorporativa = () => {
         mutationFn: createRegistroCaixaVendaCorporativa,
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['registrosCaixaVendaCorporativa'] });
-            toast.success('Registro de caixa venda corporativa criado com sucesso!');
+            toast.success('Registro de caixa VCG criado com sucesso!');
         },
         onError: (error) => {
             console.error('Error creating registro caixa venda corporativa:', error);
-            toast.error(error.response?.data?.error || 'Erro ao criar registro de caixa venda corporativa', errorToastObject);
-            setError(`Erro ao criar registro de caixa venda corporativa: ${error.response?.data?.error || error.message}`);
+            toast.error(error.response?.data?.error || 'Erro ao criar registro de caixa VCG', errorToastObject);
+            setError(`Erro ao criar registro de caixa VCG: ${error.response?.data?.error || error.message}`);
         }
     });
 
@@ -255,12 +255,12 @@ export const useRegistroCaixaVendaCorporativa = () => {
         mutationFn: createManyRegistrosCaixaVendaCorporativa,
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['registrosCaixaVendaCorporativa'] });
-            toast.success('Registros de caixa venda corporativa criados com sucesso!');
+            toast.success('Registros de caixa VCG criados com sucesso!');
         },
         onError: (error) => {
             console.error('Error creating multiple registros caixa venda corporativa:', error);
-            toast.error(error.response?.data?.error || 'Erro ao criar registros de caixa venda corporativa', errorToastObject);
-            setError(`Erro ao criar múltiplos registros de caixa venda corporativa: ${error.response?.data?.error || error.message}`);
+            toast.error(error.response?.data?.error || 'Erro ao criar registros de caixa VCG', errorToastObject);
+            setError(`Erro ao criar múltiplos registros de caixa VCG: ${error.response?.data?.error || error.message}`);
         }
     });
 
@@ -270,12 +270,12 @@ export const useRegistroCaixaVendaCorporativa = () => {
         onSuccess: (data) => {
             queryClient.invalidateQueries({ queryKey: ['registrosCaixaVendaCorporativa'] });
             queryClient.invalidateQueries({ queryKey: ['registroCaixaVendaCorporativa', data.id] });
-            toast.success('Registro de caixa venda corporativa atualizado com sucesso!');
+            toast.success('Registro de caixa VCG atualizado com sucesso!');
         },
         onError: (error) => {
             console.error('Error updating registro caixa venda corporativa:', error);
-            toast.error(error.response?.data?.error || 'Erro ao atualizar registro de caixa venda corporativa', errorToastObject);
-            setError(`Erro ao atualizar registro de caixa venda corporativa: ${error.response?.data?.error || error.message}`);
+            toast.error(error.response?.data?.error || 'Erro ao atualizar registro de caixa VCG', errorToastObject);
+            setError(`Erro ao atualizar registro de caixa VCG: ${error.response?.data?.error || error.message}`);
         }
     });
 
@@ -284,12 +284,12 @@ export const useRegistroCaixaVendaCorporativa = () => {
         mutationFn: updateManyRegistrosCaixaVendaCorporativa,
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['registrosCaixaVendaCorporativa'] });
-            toast.success('Registros de caixa venda corporativa atualizados com sucesso!');
+            toast.success('Registros de caixa VCG atualizados com sucesso!');
         },
         onError: (error) => {
             console.error('Error updating multiple registros caixa venda corporativa:', error);
-            toast.error(error.response?.data?.error || 'Erro ao atualizar registros de caixa venda corporativa', errorToastObject);
-            setError(`Erro ao atualizar múltiplos registros de caixa venda corporativa: ${error.response?.data?.error || error.message}`);
+            toast.error(error.response?.data?.error || 'Erro ao atualizar registros de caixa VCG', errorToastObject);
+            setError(`Erro ao atualizar múltiplos registros de caixa VCG: ${error.response?.data?.error || error.message}`);
         }
     });
 
@@ -298,12 +298,12 @@ export const useRegistroCaixaVendaCorporativa = () => {
         mutationFn: deleteRegistroCaixaVendaCorporativa,
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['registrosCaixaVendaCorporativa'] });
-            toast.success('Registro de caixa venda corporativa excluído com sucesso!');
+            toast.success('Registro de caixa VCG excluído com sucesso!');
         },
         onError: (error) => {
             console.error('Error deleting registro caixa venda corporativa:', error);
-            toast.error(error.response?.data?.error || 'Erro ao excluir registro de caixa venda corporativa', errorToastObject);
-            setError(`Erro ao excluir registro de caixa venda corporativa: ${error.response?.data?.error || error.message}`);
+            toast.error(error.response?.data?.error || 'Erro ao excluir registro de caixa VCG', errorToastObject);
+            setError(`Erro ao excluir registro de caixa VCG: ${error.response?.data?.error || error.message}`);
         }
     });
 
@@ -312,12 +312,12 @@ export const useRegistroCaixaVendaCorporativa = () => {
         mutationFn: deleteManyRegistroCaixaVendaCorporativa,
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['registrosCaixaVendaCorporativa'] });
-            toast.success('Registros de caixa venda corporativa excluídos com sucesso!');
+            toast.success('Registros de caixa VCG excluídos com sucesso!');
         },
         onError: (error) => {
             console.error('Error deleting multiple registros caixa venda corporativa:', error);
-            toast.error(error.response?.data?.error || 'Erro ao excluir registros de caixa venda corporativa', errorToastObject);
-            setError(`Erro ao excluir múltiplos registros de caixa venda corporativa: ${error.response?.data?.error || error.message}`);
+            toast.error(error.response?.data?.error || 'Erro ao excluir registros de caixa VCG', errorToastObject);
+            setError(`Erro ao excluir múltiplos registros de caixa VCG: ${error.response?.data?.error || error.message}`);
         }
     });
 

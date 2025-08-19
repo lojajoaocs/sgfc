@@ -9,8 +9,8 @@ export default function CapacidadesCard({
 }) {
   const [toggleStates, setToggleStates] = useState({});
 
-  // Determine if current user is admin
-  const isAdmin = currentUserIsAdmin || false;
+  // Determine if current user is admin (check for ADMIN capacity)
+  const isAdmin = currentUserIsAdmin || initialUserAuths.some(auth => auth.codigo === 'ADMIN');
   
   // Check if user has any permission from this type
   const hasTypePermission = authType.capacidades.some(auth => 
@@ -31,11 +31,15 @@ export default function CapacidadesCard({
   // Initialize toggle states based on user's current authorizations
   useEffect(() => {
     // Only set toggle states when we have data and we're not loading
-    if (!isLoading && initialUserAuths.length > 0) {
+    if (!isLoading && authType?.capacidades) {
       const initial = {};
       authType.capacidades.forEach(auth => {
-        initial[auth.codigo] = initialUserAuths.some(userAuth => userAuth.codigo === auth.codigo);
+        const hasAuth = initialUserAuths.some(userAuth => {
+          return userAuth.codigo === auth.codigo;
+        });
+        initial[auth.codigo] = hasAuth;
       });
+
       setToggleStates(initial);
     }
   }, [authType, initialUserAuths, isLoading]);

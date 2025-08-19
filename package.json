@@ -7,14 +7,18 @@
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "dev": "nodemon --env-file .env backend/server.js",
+    "debug": "nodemon --env-file .env --inspect=9229 backend/server.js",
     "start": "node backend/server.js",
     "start:dev": "nodemon backend/server.js",
     "add-indexes": "node backend/scripts/simple-add-indexes.js",
+    "seed": "node seed-database.js",
+    "seed:capacidades": "node seed-capacidades.js",
+    "seed:tipos-capacidades": "node seed-tipos-capacidades.js",
     "test:keploy": "jest --coverage --coverageReporters=text --coverageReporters=cobertura --collectCoverageFrom='./**/*.{js,jsx,ts,tsx}'"
   },
   "prisma": {
-    "seed": " node ./prisma/seeders/seed.js",
-    "schema": "./backend/prisma/schema/schema.prisma"
+    "seed": "node seed-database.js",
+    "schema": "./backend/prisma/schema.prisma"
   },
   "repository": {
     "type": "git",

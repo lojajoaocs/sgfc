@@ -16,11 +16,12 @@ import { usePermissions } from '../hooks/usePermissions.js';
 export default function Sidebar({ children, user }) {
 
   const navigate = useNavigate();
-  const [isOpen, setIsOpen] = useState(window.innerWidth < 768);
+  const [isOpen, setIsOpen] = useState(window.innerWidth >= 768);
   const [expandedMenus, setExpandedMenus] = useState({});
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [userDetails, setUserDetails] = useState(user);
   const [profileImagePublicId, setProfileImagePublicId] = useState(null);
+  const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
 
   // Get the useProfileImageUrl function from useUsuarios
   const { useProfileImageUrl } = useUsuarios();
@@ -52,6 +53,11 @@ export default function Sidebar({ children, user }) {
     return checkPermission([permissionCode]);
   }, [checkPermission, hasFullMenuAccess]);
 
+  // Update userDetails when user prop changes
+  useEffect(() => {
+    setUserDetails(user);
+  }, [user]);
+
   useEffect(() => {
     if (user?.profile_img) {
       // If it's a full URL
@@ -72,6 +78,18 @@ export default function Sidebar({ children, user }) {
     }
   }, [profileImageUrl]);
 
+  // Listen for window resize to update mobile state
+  useEffect(() => {
+    const handleResize = () => {
+      const mobile = window.innerWidth < 768;
+      setIsMobile(mobile);
+      // Auto-close sidebar on mobile, auto-open on desktop
+      setIsOpen(!mobile);
+    };
+
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
   // Update when profileImageUrl changes
   useEffect(() => {
@@ -252,7 +270,7 @@ export default function Sidebar({ children, user }) {
           permission: 'VIEW-MENU-CADASTROS-TIPOS-DESPESAS'
         },
         {
-          title: 'Venda corporativas',
+          title: 'VCGs',
           path: '/home/vendas-corporativas/',
           permission: 'VIEW-MENU-CADASTROS-VENDAS-CORPORATIVAS'
         },
@@ -367,13 +385,13 @@ export default function Sidebar({ children, user }) {
           {isOpen && (
             <div className="mt-4 text-center" onClick={openModal}>
               <p className="text-sm font-semibold cursor-pointer hover:text-gray-500 rounded transition-colors mb-0.5">
-                {user?.username || user?.fullName || ''}
+                {userDetails?.username || userDetails?.fullName || ''}
               </p>
               <p className="text-xs cursor-pointer hover:text-gray-500 rounded transition-colors mb-0.5">
-                {user?.email || ''}
+                {userDetails?.email || ''}
               </p>
               <p className="text-xs cursor-pointer hover:text-gray-500 rounded transition-colors">
-                {user?.colaboradores[0]?.funcao?.nome || ""}
+                {userDetails?.colaboradores[0]?.funcao?.nome || ""}
               </p>
             </div>
           )}
@@ -381,15 +399,41 @@ export default function Sidebar({ children, user }) {
         {/* Menu Items */}
         <div className="py-4 overflow-y-auto">
           {menuItems.map((item, index) => (
-            <div key={index}>
+            <div key={index} className="relative group">
               {hasMenuPermission(item.permission) && (
+                <>
                 <div
-                  className={`flex items-center px-4 py-3 cursor-pointer hover:bg-white hover:text-yellow-950 rounded transition-colors ${item.submenu ? 'justify-between' : ''}`}
-                  onClick={() => item.submenu ? toggleSubmenu(index) : navigate(item.path)}
+                  className={`flex items-center px-4 ${isOpen ? 'py-3' : 'py-5'} cursor-pointer hover:bg-white hover:text-yellow-950 rounded transition-colors ${item.submenu ? 'justify-between' : ''}`}
+                  onClick={() => {
+                    if (!isOpen) {
+                      // Icon mode: navigate to megamenu page with serializable data only
+                      navigate('/megamenu', { 
+                        state: { 
+                          title: item.title,
+                          path: item.path,
+                          submenu: item.submenu?.map(sub => ({
+                            title: sub.title,
+                            path: sub.path,
+                            permission: sub.permission,
+                            description: sub.description
+                          })) || null
+                        }
+                      });
+                    } else {
+                      // Open mode: normal behavior
+                      item.submenu ? toggleSubmenu(index) : navigate(item.path);
+                    }
+                  }}
                 >
-                  <div className="flex items-center">
+                  <div className="flex items-center relative">
                     <span className="mr-3">{item.icon}</span>
-                    {isOpen && <span>{item.title}</span>}
+                    {isOpen ? (
+                      <span>{item.title}</span>
+                    ) : (
+                      <span className="absolute -top-4 left-0 text-[9px] text-white whitespace-nowrap pointer-events-none z-50 font-medium max-w-16 text-left leading-tight">
+                        {item.title}
+                      </span>
+                    )}
                   </div>
                   {isOpen && item.submenu && (
                     <FaChevronDown
@@ -397,36 +441,67 @@ export default function Sidebar({ children, user }) {
                     />
                   )}
                 </div>
+                </>
               )}
               {isOpen && item.submenu && expandedMenus[index] && (
-                <div className="bg-base-200 rounded-lg max-h-48 overflow-y-auto">
-                  {item.submenu.map((subItem, subIndex) => (
-                    hasMenuPermission(subItem.permission) && (
-                      <div
-                        key={subIndex}
-                        className="flex items-center pl-12 py-2 cursor-pointer hover:bg-white hover:text-yellow-950 rounded transition-colors"
-                        onClick={() => navigate(subItem.path)}
-                      >
-                        <FaChevronRight className="w-4 h-4 mr-2" />
-                        <span className="text-sm">{subItem.title}</span>
-                      </div>
-                    )
-                  ))}
-                </div>
+                <>
+                  {/* Backdrop for mobile */}
+                  {isMobile && (
+                    <div 
+                      className="fixed inset-0 bg-black bg-opacity-25 z-40"
+                      onClick={() => setExpandedMenus({})}
+                    />
+                  )}
+                  
+                  <div className={`bg-base-200 rounded-lg shadow-lg border border-base-300 z-[60] 
+                    ${isMobile 
+                      ? 'absolute left-full top-0 ml-2 w-64 max-h-96' 
+                      : 'relative max-h-48'
+                    } overflow-y-auto`}>
+                    {item.submenu.map((subItem, subIndex) => (
+                      hasMenuPermission(subItem.permission) && (
+                        <div
+                          key={subIndex}
+                          className="flex items-center pl-12 py-2 cursor-pointer hover:bg-white hover:text-yellow-950 rounded transition-colors"
+                          onClick={() => {
+                            navigate(subItem.path);
+                            // Close submenu after navigation on mobile
+                            if (isMobile) {
+                              setExpandedMenus({});
+                            }
+                          }}
+                        >
+                          <FaChevronRight className="w-4 h-4 mr-2" />
+                          <span className="text-sm">{subItem.title}</span>
+                        </div>
+                      )
+                    ))}
+                  </div>
+                </>
               )}
             </div>
           ))}
         </div>
 
         {/* Logout Button */}
-        <div className="absolute bottom-0 w-full border-t border-white">
-          <button
-            onClick={handleLogout}
-            className="flex items-center w-full px-4 py-3 hover:bg-white hover:text-yellow-950 rounded transition-colors"
-          >
-            <FaSignOutAlt className="w-5 h-5" />
-            {isOpen && <span className="ml-3">Logout</span>}
-          </button>
+        <div className="absolute bottom-0 w-full border-t border-white pt-2">
+          <div className="relative group">
+            <button
+              onClick={handleLogout}
+              className="flex items-center w-full px-4 py-3 hover:bg-white hover:text-yellow-950 rounded transition-colors"
+            >
+              <div className="flex items-center relative">
+                <FaSignOutAlt className="w-5 h-5" />
+                {isOpen ? (
+                  <span className="ml-3">Logout</span>
+                ) : (
+                  <span className="absolute -top-4 left-0 text-[9px] text-white whitespace-nowrap pointer-events-none z-50 font-medium text-left">
+                    Logout
+                  </span>
+                )}
+              </div>
+            </button>
+          </div>
         </div>
       </div>
 

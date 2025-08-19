@@ -38,6 +38,7 @@ const RegistroCaixaPontoExtraPage = lazy(() => import("./pages/registrosCaixaPon
 const RegistroCaixaPontoExtraSistemaPage = lazy(() => import("./pages/registrosCaixaPontoExtra/RegistroCaixaPontoExtraSistemaPage"));
 const RegistroCaixaVendaCorporativaPage = lazy(() => import("./pages/registrosCaixaVendaCorporativa/RegistroCaixaVendaCorporativaPage"));
 const RegistroCaixaVendaCorporativaSistemaPage = lazy(() => import("./pages/registrosCaixaVendaCorporativa/RegistroCaixaVendaCorporativaSistemaPage"));
+const MegaMenuPage = lazy(() => import("./pages/MegaMenuPage"));
 
 // Error Boundary Component
 const ErrorBoundary = ({ children }) => {
@@ -156,6 +157,7 @@ export default function App() {
             {/* Public route */}
             <Route path='/' element={<LoginPage />} />
             <Route path="/callback" element={<CallbackPage />} />
+            <Route path="/megamenu" element={<MegaMenuPage />} />
 
             {/* Protected routes - Regular user */}
             <Route

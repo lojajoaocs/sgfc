@@ -358,7 +358,7 @@ export default function RegistroDespesaVendaCorporativaModal({
         }
 
         if (!formData.venda_corporativa_id) {
-            newErrors.venda_corporativa_id = 'Venda Corporativa é obrigatória';
+        newErrors.venda_corporativa_id = 'VCG é obrigatória';
         }
 
         if (isNaN(parseFloat(formData.valor)) || parseFloat(formData.valor) <= 0) {
@@ -698,10 +698,10 @@ export default function RegistroDespesaVendaCorporativaModal({
                 <div className="flex justify-between items-center border-b border-base-200 pb-2">
                     <h3 className="text-lg font-bold text-base-content">
                         {multipleEntries
-                            ? 'Nova Despesa de Venda Corporativa'
+                            ? 'Nova Despesa de VCG'
                             : (formData.id
-                                ? 'Editar Despesa de Venda Corporativa'
-                                : 'Nova Despesa de Venda Corporativa')}
+                                ? 'Editar Despesa de VCG'
+                                : 'Nova Despesa de VCG')}
                     </h3>
                     <button
                         onClick={onClose}
@@ -874,10 +874,10 @@ export default function RegistroDespesaVendaCorporativaModal({
                                 )}
                             </div>
 
-                            {/* Venda Corporativa */}
+                            {/* VCG */}
                             <div className="form-control">
                                 <label className="label py-1">
-                                    <span className="label-text text-xs">Venda Corporativa*</span>
+                                    <span className="label-text text-xs">VCG*</span>
                                 </label>
                                 <select
                                     name="venda_corporativa_id"

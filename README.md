@@ -245,8 +245,10 @@ SistemaGFC/
 - `categorias_despesas` / `tipos_despesas`: Classificação de despesas
 - `funcoes`: Funções organizacionais
 
-### Schema Modular
-O sistema utiliza **schema Prisma modular** para melhor organização:
+### Schema Consolidado
+O sistema utiliza **schema Prisma consolidado** para máxima compatibilidade:
+
+> **Nota**: Migrado de schema modular para arquivo único devido a mudanças no Prisma v6.14.0
 
 ```bash
 backend/prisma/schema/
@@ -392,8 +394,9 @@ O sistema inclui **16 índices otimizados** para queries do dashboard:
 ### 🚀 Backend Performance
 - **Arquitetura Modular**: Controllers organizados em serviços especializados
 - **Queries Otimizadas**: Uso de includes específicos e relacionamentos eficientes
-- **Índices de Banco**: 16 índices estratégicos para queries do dashboard
-- **Prisma Accelerate**: Cache automático e otimização de queries
+- **Índices de Banco**: 15 índices estratégicos para queries do dashboard
+- **Prisma Accelerate**: Cache automático e otimização de queries (configuração condicional)
+- **Schema Consolidado**: Migrado para arquivo único para máxima compatibilidade
 - **Paginação**: Limitação de resultados para evitar sobrecarga
 
 ### ⚡ Frontend Performance  
@@ -431,18 +434,87 @@ npm start               # Backend em produção
 cd frontend && npm run build  # Build do frontend
 
 # Banco de Dados
-npx prisma generate --schema ./backend/prisma/schema/schema.prisma
-npx prisma db push --schema ./backend/prisma/schema/schema.prisma
-npm run add-indexes     # Adicionar índices de performance
+cd backend && npx prisma generate        # Gerar Prisma Client
+cd backend && npx prisma db push         # Sincronizar schema
+npm run seed                             # Popular banco com dados iniciais
+node check-tables.js                    # Verificar tabelas e índices
 
 # Utilitários
-npx prisma studio       # Interface visual do banco
+cd backend && npx prisma studio          # Interface visual do banco
 ```
 
 ### 📋 **Scripts Personalizados**
-- `npm run add-indexes` - Adiciona índices de performance ao banco
-- `npm run dev` - Desenvolvimento com auto-reload
+
+#### 🌱 **Database Seeding**
+```bash
+npm run seed                      # Popular banco com dados iniciais
+npm run seed:tipos-capacidades   # Seed completo do sistema de permissões
+npm run seed:capacidades         # Seed apenas capacidades (preserva usuários)
+```
+
+**Sistema de Capacidades Moderno**: Estrutura organizada por categorias funcionais:
+
+**🔐 Tipos de Capacidade (13 categorias):**
+- **ADMIN** - Administração Total
+- **GERENCIAMENTO_USUARIOS** - Gestão de Usuários  
+- **VISUALIZACAO_MENU** - Controle de Acesso a Menus
+- **REGISTROS_CAIXA** - Operações de Caixa
+- **REGISTROS_DESPESAS** - Controle de Despesas
+- **VENDAS_CORPORATIVAS** - Vendas B2B
+- **CADASTROS_FUNCOES/LOJAS/METAS** - Cadastros Base
+- **PONTOS_EXTRAS** - Canais Alternativos
+- **DASHBOARD_VISUALIZACOES** - Analytics e Relatórios
+- **AUTORIZACOES** - Gestão de Permissões
+
+**⚙️ Capacidades Específicas (105 capacidades):** Organizadas por categoria conforme [capacidades.md](capacidades.md)
+
+**👥 Dados Base de Funcionamento:**
+- 7 Funções organizacionais (Administrador, Consultor, etc.)
+- 3 Users de exemplo (admin@admin.com, consultor@admin.com, user@admin.com - senha: 123456)
+- 3 Lojas de exemplo (Principal, Filial Norte, Filial Sudeste)
+- 8 Tipos de Pagamento (incluindo CARTAO_CREDITO_PARCELADO)
+- 13 Categorias de Pagamento (Cielo, Mastercard, Amex, Dinners, Elo)
+- 7 Tipos de Despesa (Operacionais, Administrativas, etc.)
+- 13 Categorias de Despesa (Energia, Material de Escritório, etc.)
+
+#### 🔍 **Database Verification**
+```bash
+node check-tables.js       # Verificar estrutura do banco
+```
+**O que faz**: Verifica a saúde do banco de dados:
+- Lista todas as 26 tabelas criadas
+- Confirma que os modelos Prisma estão funcionando
+- Mostra contagem de registros em tabelas principais
+- Lista os 15 índices de performance criados
+- Valida conexão com o banco de dados
+
+#### 🔧 **Development**
+- `npm run dev` - Desenvolvimento com auto-reload  
 - `npm run start:dev` - Alternativa para desenvolvimento
+
+## 🆕 Melhorias Recentes
+
+### 📱 **Interface Mobile**
+- **Sidebar Responsivo**: Submenus abrem lateralmente em dispositivos móveis
+- **Backdrop Mobile**: Fechamento automático ao clicar fora do menu
+- **Layout Adaptativo**: Sidebar se fecha automaticamente em telas pequenas
+
+### 🗄️ **Banco de Dados**
+- **Schema Consolidado**: Migração de múltiplos arquivos para schema único
+- **Prisma v6.14.0**: Atualização para versão mais recente
+- **Novos Tipos de Pagamento**: `CARTAO_CREDITO_PARCELADO` adicionado
+- **Categorias Expandidas**: Cielo, Mastercard, Amex, Dinners, Elo para cartões
+- **Seeders Melhorados**: Reset automático de dados antes da inserção
+
+### ⚡ **Performance**
+- **Índices Automáticos**: 15 índices otimizados integrados ao schema
+- **Dashboard Otimizado**: Queries mais eficientes com índices estratégicos
+- **Prisma Accelerate**: Configuração condicional baseada no tipo de conexão
+
+### 🔧 **Ferramentas de Desenvolvimento**
+- **check-tables.js**: Utilitário para verificar estrutura do banco
+- **Seeders Robustos**: Eliminam dados existentes antes de inserir novos
+- **Compatibilidade**: Suporte completo ao Prisma v6.14.0
 
 ## 🤝 Contribuição
 1. Faça o fork do projeto

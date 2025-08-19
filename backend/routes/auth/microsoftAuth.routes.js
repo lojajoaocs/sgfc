@@ -26,12 +26,20 @@ router.get('/auth/microsoft/callback', passport.authenticate('microsoft', {
 
       if (!user) {
         userReturn = await registerUser(req, res);
-        req.user = userReturn
+        req.user.id = userReturn.id;
       } else {
         req.user.id = user.id;
       }
 
       const token = generateToken(req.user.id);
+
+      // Set cookie for subsequent API calls
+      res.cookie('jwt', token, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'strict',
+        maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
+      });
 
       // Redirect to frontend with token
       res.redirect(`${process.env.CLIENT_URL}/callback?token=${token}`);

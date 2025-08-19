@@ -1,0 +1,120 @@
+import prisma from "../../db/db.js";
+
+export default async function categoriaPagamentoSeed() {
+  console.log("🔄 Seeding categorias de pagamento...");
+
+  try {
+    // Delete existing records first
+    await prisma.categoria_Pagamento.deleteMany({});
+    console.log("🗑️ Registros existentes de categorias de pagamento removidos");
+
+    // Get tipos de pagamento to create categories
+    const tiposPagamento = await prisma.tipo_Pagamento.findMany();
+    
+    if (tiposPagamento.length === 0) {
+      console.log("⚠️ Nenhum tipo de pagamento encontrado. Execute o seed de tipos primeiro.");
+      return false;
+    }
+
+    // Get specific tipos based on enum values
+    const pixTipo = tiposPagamento.find(tipo => tipo.tipo === 'PIX');
+    const dinheiroTipo = tiposPagamento.find(tipo => tipo.tipo === 'DINHEIRO');
+    const cartaoDebitoTipo = tiposPagamento.find(tipo => tipo.tipo === 'CARTAO_DEBITO');
+    const cartaoCreditoTipo = tiposPagamento.find(tipo => tipo.tipo === 'CARTAO_CREDITO');
+    const cartaoCreditoParceladoTipo = tiposPagamento.find(tipo => tipo.tipo === 'CARTAO_CREDITO_PARCELADO');
+    const defaultTipo = pixTipo || dinheiroTipo || tiposPagamento[0];
+
+    const categoriasPagamento = [
+      // Cartão de Crédito - Bandeiras
+      {
+        nome: "Cielo",
+        tipo_pagamento_id: cartaoCreditoTipo?.id || defaultTipo.id,
+        ativo: true
+      },
+      {
+        nome: "Mastercard",
+        tipo_pagamento_id: cartaoCreditoTipo?.id || defaultTipo.id,
+        ativo: true
+      },
+      {
+        nome: "Amex",
+        tipo_pagamento_id: cartaoCreditoTipo?.id || defaultTipo.id,
+        ativo: true
+      },
+      {
+        nome: "Dinners",
+        tipo_pagamento_id: cartaoCreditoTipo?.id || defaultTipo.id,
+        ativo: true
+      },
+      {
+        nome: "Elo",
+        tipo_pagamento_id: cartaoCreditoTipo?.id || defaultTipo.id,
+        ativo: true
+      },
+      // Cartão de Crédito Parcelado - Mesmas Bandeiras
+      {
+        nome: "Cielo",
+        tipo_pagamento_id: cartaoCreditoParceladoTipo?.id || defaultTipo.id,
+        ativo: true
+      },
+      {
+        nome: "Mastercard",
+        tipo_pagamento_id: cartaoCreditoParceladoTipo?.id || defaultTipo.id,
+        ativo: true
+      },
+      {
+        nome: "Amex",
+        tipo_pagamento_id: cartaoCreditoParceladoTipo?.id || defaultTipo.id,
+        ativo: true
+      },
+      {
+        nome: "Dinners",
+        tipo_pagamento_id: cartaoCreditoParceladoTipo?.id || defaultTipo.id,
+        ativo: true
+      },
+      {
+        nome: "Elo",
+        tipo_pagamento_id: cartaoCreditoParceladoTipo?.id || defaultTipo.id,
+        ativo: true
+      },
+      // Outras categorias
+      {
+        nome: "Vendas Balcão",
+        tipo_pagamento_id: dinheiroTipo?.id || defaultTipo.id,
+        ativo: true
+      },
+      {
+        nome: "Vendas PIX",
+        tipo_pagamento_id: pixTipo?.id || defaultTipo.id,
+        ativo: true
+      },
+      {
+        nome: "Vendas Cartão Débito",
+        tipo_pagamento_id: cartaoDebitoTipo?.id || defaultTipo.id,
+        ativo: true
+      },
+      {
+        nome: "Serviços",
+        tipo_pagamento_id: pixTipo?.id || defaultTipo.id,
+        ativo: true
+      },
+      {
+        nome: "Produtos",
+        tipo_pagamento_id: dinheiroTipo?.id || defaultTipo.id,
+        ativo: true
+      }
+    ];
+
+    // Create categorias de pagamento
+    const createdCategorias = await prisma.categoria_Pagamento.createMany({
+      data: categoriasPagamento
+    });
+
+    console.log(`✅ ${createdCategorias.count} categorias de pagamento criadas com sucesso!`);
+    return true;
+
+  } catch (error) {
+    console.error("❌ Erro ao criar categorias de pagamento:", error);
+    throw error;
+  }
+}

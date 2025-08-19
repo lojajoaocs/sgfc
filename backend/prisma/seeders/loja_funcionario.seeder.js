@@ -1,64 +1,74 @@
 import prisma from "../../db/db.js";
 
 export default async function lojaFuncionarioSeed() {
+    console.log("🔄 Seeding loja funcionarios...");
     
-    const users = await prisma.user.findMany({
+    try {
+        // Delete existing records first
+        await prisma.LojaFuncionario.deleteMany({});
+        console.log("🗑️ Registros existentes de loja funcionarios removidos");
+
+        const users = await prisma.User.findMany({
             select: {
                 id: true,
             }
-        }).finally();
-    
-    const lojas = await prisma.loja.findMany({
+        });
+        
+        const lojas = await prisma.Loja.findMany({
             select: {
                 id: true,
             }
-        }).finally();
-    
-    const admin = await prisma.funcao.findUnique({
-        where: {
+        });
+        
+        const admin = await prisma.Funcao.findUnique({
+            where: {
                 codigo: "ADMIN",
             },
             select: {
                 id: true,
             }
-        }).finally();
-    
-    const consultor = await prisma.funcao.findUnique({
+        });
+        
+        const consultor = await prisma.Funcao.findUnique({
             where: {
-                    codigo: "CONSULTOR1",
-                },
-                select: {
-                    id: true,
-                }
-            }).finally();
+                codigo: "CONSULTOR1",
+            },
+            select: {
+                id: true,
+            }
+        });
 
-    try {
-        await prisma.lojaFuncionario.createMany({
+        if (!users.length || !lojas.length || !admin || !consultor) {
+            console.log("⚠️ Dados dependentes não encontrados. Execute os seeds de users, lojas e funções primeiro.");
+            return false;
+        }
+
+        const createdLojaFuncionarios = await prisma.LojaFuncionario.createMany({
             data: [
                 {
                     loja_id: lojas[0].id,
                     user_id: users[0].id,
-                    funcao_id: admin.id ,
+                    funcao_id: admin.id,
                 },
                 {
                     loja_id: lojas[0].id,
                     user_id: users[1].id,
-                    funcao_id: admin.id ,
+                    funcao_id: admin.id,
                 },
-                {
+                ...(lojas[1] && users[2] ? [{
                     loja_id: lojas[1].id,
                     user_id: users[2].id,
-                    funcao_id: consultor.id ,
-                }
-           
-        ]
-        }).finally();
+                    funcao_id: consultor.id,
+                }] : [])
+            ]
+        });
         
+        console.log(`✅ ${createdLojaFuncionarios.count} loja funcionarios criados com sucesso!`);
         return true;
         
     } catch (error) {
-        console.error("Loja Funcionario seeding error:", error);
-        return false;
+        console.error("❌ Erro ao criar loja funcionarios:", error);
+        throw error;
     }
 
 };

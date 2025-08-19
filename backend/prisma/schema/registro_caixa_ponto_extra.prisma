@@ -19,5 +19,6 @@ model Registro_Caixa_Ponto_Extra {
     usuario            User                @relation(fields: [user_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
     pontoExtra         Ponto_Extra         @relation(fields: [ponto_extra_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
 
+    @@index([loja_id, data(sort: Desc)], name: "registros_caixas_pontos_extras_loja_data_idx")
     @@map("registros_caixas_pontos_extras")
 }

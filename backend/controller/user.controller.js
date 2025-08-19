@@ -41,6 +41,11 @@ export const createUser = async (req, res, next) => {
 
     let profile_img = '';
 
+    // Parse ativo to boolean if it's a string
+    const parsedAtivo = typeof ativo === 'string' 
+        ? ativo.toLowerCase() === 'true' 
+        : Boolean(ativo);
+
     try {
         // Validate required fields
         if (!username || !email || !password) {
@@ -53,7 +58,7 @@ export const createUser = async (req, res, next) => {
         }
 
         // Check if user with email already exists
-        const existingUser = await prisma.user.findUnique({
+        const existingUser = await prisma.User.findUnique({
             where: {
                 email: email
             }
@@ -62,21 +67,32 @@ export const createUser = async (req, res, next) => {
         if (existingUser) {
             return res.status(400).json({ error: "User with this email already exists" });
         }
-
+        
+        // Parse colaboradores if it's a string
+        let parsedColaboradores = colaboradores;
+        if (typeof colaboradores === 'string') {
+            try {
+                parsedColaboradores = JSON.parse(colaboradores);
+            } catch (error) {
+                console.error('❌ JSON Parse Error:', error.message);
+                return res.status(400).json({ error: `Invalid colaboradores format: ${error.message}` });
+            }
+        }
+        
         // Validate store assignments
-        if (!colaboradores || !Array.isArray(colaboradores) || colaboradores.length === 0) {
+        if (!parsedColaboradores || !Array.isArray(parsedColaboradores) || parsedColaboradores.length === 0) {
             return res.status(400).json({ error: "User must be assigned to at least one store" });
         }
 
         // Validate default store
         if (loja_padrao_id) {
-            const storeExists = colaboradores.some(col => col.loja_id === loja_padrao_id);
+            const storeExists = parsedColaboradores.some(col => col.loja_id === loja_padrao_id);
             if (!storeExists) {
                 return res.status(400).json({ error: "Default store must be one of the assigned stores" });
             }
-        } else if (colaboradores.length > 0) {
+        } else if (parsedColaboradores.length > 0) {
             // If no default store is specified, use the first one
-            loja_padrao_id = colaboradores[0].loja_id;
+            loja_padrao_id = parsedColaboradores[0].loja_id;
         }
 
         if (req.file) {
@@ -93,16 +109,26 @@ export const createUser = async (req, res, next) => {
         const salt = await bcrypt.genSalt(10);
         const hashedPassword = await bcrypt.hash(password, salt);
 
+        // Parse capacidades if it's a string
+        let parsedCapacidades = capacidades;
+        if (typeof capacidades === 'string' && capacidades) {
+            try {
+                parsedCapacidades = JSON.parse(capacidades);
+            } catch (error) {
+                return res.status(400).json({ error: "Invalid capacidades format" });
+            }
+        }
+
         // Prepare capacidades connections
         let capacidadesConnect = [];
-        if (capacidades && Array.isArray(capacidades) && capacidades.length > 0) {
-            capacidadesConnect = capacidades.map(id => ({ id }));
+        if (parsedCapacidades && Array.isArray(parsedCapacidades) && parsedCapacidades.length > 0) {
+            capacidadesConnect = parsedCapacidades.map(id => ({ id }));
         }
 
         // Start a transaction to handle both user creation and LojaFuncionario creation
         const result = await prisma.$transaction(async (prisma) => {
             // 1. Create the user record
-            const newUser = await prisma.user.create({
+            const newUser = await prisma.User.create({
                 data: {
                     fullName: fullName || "",
                     username,
@@ -111,29 +137,57 @@ export const createUser = async (req, res, next) => {
                     password: hashedPassword,
                     profile_img: profile_img || "",
                     config: config || {},
-                    ativo: ativo === undefined ? true : ativo,
+                    ativo: parsedAtivo,
                     loja_padrao_id,
-                    capacidades: capacidades && capacidades.length > 0 ? {
+                    capacidades: parsedCapacidades && parsedCapacidades.length > 0 ? {
                         connect: capacidadesConnect
                     } : undefined
                 },
                 include: objectIncludesUser,
             });
 
-            // 2. Create LojaFuncionario relationships
-            if (colaboradores && Array.isArray(colaboradores)) {
-                for (const colaborador of colaboradores) {
+            // 2. Create LojaFuncionario relationships and check for admin function
+            let hasAdminFunction = false;
+            if (parsedColaboradores && Array.isArray(parsedColaboradores)) {
+                for (const colaborador of parsedColaboradores) {
                     const { loja_id, funcao_id } = colaborador;
 
                     if (!loja_id || !funcao_id) {
                         continue; // Skip invalid entries
                     }
 
-                    await prisma.lojaFuncionario.create({
+                    // Check if this function is an admin function
+                    const funcao = await prisma.funcao.findUnique({
+                        where: { id: funcao_id }
+                    });
+                    
+                    if (funcao && (funcao.codigo === 'ADMIN' || funcao.nome === 'Administrador')) {
+                        hasAdminFunction = true;
+                    }
+
+                    await prisma.LojaFuncionario.create({
                         data: {
                             user_id: newUser.id,
                             loja_id,
                             funcao_id
+                        }
+                    });
+                }
+            }
+
+            // 3. If user has admin function, add ADMIN capacity
+            if (hasAdminFunction) {
+                const adminCapacity = await prisma.capacidade.findFirst({
+                    where: { codigo: 'ADMIN' }
+                });
+                
+                if (adminCapacity) {
+                    await prisma.user.update({
+                        where: { id: newUser.id },
+                        data: {
+                            capacidades: {
+                                connect: { id: adminCapacity.id }
+                            }
                         }
                     });
                 }
@@ -165,7 +219,7 @@ export const registerUser = async (req, res, next) => {
         const password = Math.round().toString(36).slice(-8) + Math.round().toString(36)
         const hashedPassword = await bcrypt.hash(password, salt);
 
-        const newUser = prisma.user.create({
+        const newUser = prisma.User.create({
             data: {
                 username: displayName,
                 email: email,
@@ -195,7 +249,7 @@ export const registerUser = async (req, res, next) => {
 export const getUserProfileMail = async (req, res, next) => {
     const { email } = req.body;
     try {
-        const user = await prisma.user.findUnique({
+        const user = await prisma.User.findUnique({
             where: {
                 email: email,
             },
@@ -222,7 +276,7 @@ export const getUserProfileId = async (req, res, next) => {
     const { id: id } = req.body;
 
     try {
-        const user = await prisma.user.findUnique({
+        const user = await prisma.User.findUnique({
             where: {
                 id: id,
             },
@@ -260,12 +314,12 @@ export const updateUser = async (req, res, next) => {
         vendasCorporativasFuncionarios
     } = req.body;
 
-    const ativo = req.body.ativo === 'true' || req.body.ativo === '1' || req.body.ativo === true;
+    // ativo will be parsed directly where needed
 
     const { id } = req.body;
 
     try {
-        let user = await prisma.user.findUnique({
+        let user = await prisma.User.findUnique({
             where: {
                 id: id,
             },
@@ -323,7 +377,7 @@ export const updateUser = async (req, res, next) => {
         // Start a transaction to handle both user update and relationship updates
         const result = await prisma.$transaction(async (prisma) => {
             // 1. Update the user record (as before)
-            const updatedUser = await prisma.user.update({
+            const updatedUser = await prisma.User.update({
                 where: {
                     id: id,
                 },
@@ -335,7 +389,9 @@ export const updateUser = async (req, res, next) => {
                     password: user.password,
                     profile_img: profileImg || user.profile_img,
                     config: config || user.config,
-                    ativo: ativo === undefined ? user.ativo : ativo,
+                    ativo: req.body.ativo !== undefined 
+                        ? (req.body.ativo === 'true' || req.body.ativo === '1' || req.body.ativo === true)
+                        : user.ativo,
                     loja_padrao_id: loja_padrao_id || user.loja_padrao_id,
                     capacidades: capacidadesUpdate,
                 },
@@ -345,7 +401,7 @@ export const updateUser = async (req, res, next) => {
 
             if (colaboradores && Array.isArray(colaboradores) && colaboradores.length > 0) {
                 // First, get all existing LojaFuncionario records for this user
-                const existingRecords = await prisma.lojaFuncionario.findMany({
+                const existingRecords = await prisma.LojaFuncionario.findMany({
                     where: {
                         user_id: id
                     }
@@ -375,7 +431,7 @@ export const updateUser = async (req, res, next) => {
                     if (existingRecordsMap.has(loja_id)) {
                         // Update existing record
                         const existingRecord = existingRecordsMap.get(loja_id);
-                        await prisma.lojaFuncionario.update({
+                        await prisma.LojaFuncionario.update({
                             where: {
                                 id: existingRecord.id
                             },
@@ -385,7 +441,7 @@ export const updateUser = async (req, res, next) => {
                         });
                     } else {
                         // Create new record
-                        await prisma.lojaFuncionario.create({
+                        await prisma.LojaFuncionario.create({
                             data: {
                                 user_id: id,
                                 loja_id: loja_id,
@@ -398,11 +454,69 @@ export const updateUser = async (req, res, next) => {
                 // Delete any records that weren't in the update list
                 for (const [lojaId, record] of existingRecordsMap.entries()) {
                     if (!updatedLojaIds.has(lojaId)) {
-                        await prisma.lojaFuncionario.delete({
+                        await prisma.LojaFuncionario.delete({
                             where: {
                                 id: record.id
                             }
                         });
+                    }
+                }
+                
+                // Check if user should have ADMIN capacity based on function
+                if (colaboradores && Array.isArray(colaboradores)) {
+                    let shouldHaveAdminCapacity = false;
+                    
+                    for (const colaborador of colaboradores) {
+                        const { funcao_id } = colaborador;
+                        if (!funcao_id) continue;
+                        
+                        const funcao = await prisma.funcao.findUnique({
+                            where: { id: funcao_id }
+                        });
+                        
+                        if (funcao && (funcao.codigo === 'ADMIN' || funcao.nome === 'Administrador')) {
+                            shouldHaveAdminCapacity = true;
+                            break;
+                        }
+                    }
+                    
+                    // Get admin capacity
+                    const adminCapacity = await prisma.capacidade.findFirst({
+                        where: { codigo: 'ADMIN' }
+                    });
+                    
+                    if (adminCapacity) {
+                        // Check if user currently has admin capacity
+                        const userWithCapacidades = await prisma.user.findUnique({
+                            where: { id },
+                            include: { capacidades: true }
+                        });
+                        
+                        const hasAdminCapacity = userWithCapacidades?.capacidades?.some(cap => cap.codigo === 'ADMIN');
+                        
+                        if (shouldHaveAdminCapacity && !hasAdminCapacity) {
+                            // Add admin capacity
+                            await prisma.user.update({
+                                where: { id },
+                                data: {
+                                    capacidades: {
+                                        connect: { id: adminCapacity.id }
+                                    }
+                                }
+                            });
+                        } else if (!shouldHaveAdminCapacity && hasAdminCapacity) {
+                            // Remove admin capacity (only if it's not explicitly set in capacidadesAdd)
+                            if (!capacidadesAdd?.includes(adminCapacity.id)) {
+                                await prisma.user.update({
+                                    where: { id },
+                                    data: {
+                                        capacidades: {
+                                            disconnect: { id: adminCapacity.id }
+                                        }
+                                    }
+                                });
+                            }
+                        }
                     }
                 }
             }
@@ -420,7 +534,7 @@ export const updateUser = async (req, res, next) => {
 
             if (parsedPontosExtrasFuncionarios && Array.isArray(parsedPontosExtrasFuncionarios) && parsedPontosExtrasFuncionarios.length > 0) {
                 // First, get all existing PontoExtraFuncionario records for this user
-                const existingPontoExtraRecords = await prisma.pontoExtraFuncionario.findMany({
+                const existingPontoExtraRecords = await prisma.PontoExtraFuncionario.findMany({
                     where: {
                         user_id: id
                     }
@@ -450,7 +564,7 @@ export const updateUser = async (req, res, next) => {
                     if (existingPontoExtraMap.has(ponto_extra_id)) {
                         // Update existing record
                         const existingRecord = existingPontoExtraMap.get(ponto_extra_id);
-                        await prisma.pontoExtraFuncionario.update({
+                        await prisma.PontoExtraFuncionario.update({
                             where: {
                                 id: existingRecord.id
                             },
@@ -460,7 +574,7 @@ export const updateUser = async (req, res, next) => {
                         });
                     } else {
                         // Create new record
-                        await prisma.pontoExtraFuncionario.create({
+                        await prisma.PontoExtraFuncionario.create({
                             data: {
                                 user_id: id,
                                 ponto_extra_id: ponto_extra_id,
@@ -473,7 +587,7 @@ export const updateUser = async (req, res, next) => {
                 // Delete any records that weren't in the update list
                 for (const [pontoExtraId, record] of existingPontoExtraMap.entries()) {
                     if (!updatedPontoExtraIds.has(pontoExtraId)) {
-                        await prisma.pontoExtraFuncionario.delete({
+                        await prisma.PontoExtraFuncionario.delete({
                             where: {
                                 id: record.id
                             }
@@ -562,7 +676,7 @@ export const updateUser = async (req, res, next) => {
           }
         );
 
-        const updatedUserRefetch = await prisma.user.findUnique({
+        const updatedUserRefetch = await prisma.User.findUnique({
             where: { id: id },
             include: objectIncludesUser
         });
@@ -594,7 +708,7 @@ export const updateUser = async (req, res, next) => {
     const { id } = req.body;
 
     try {
-        let user = await prisma.user.findUnique({
+        let user = await prisma.User.findUnique({
             where: {
                 id: id,
             },
@@ -652,7 +766,7 @@ export const updateUser = async (req, res, next) => {
         // Start a transaction to handle both user update and LojaFuncionario updates
         const result = await prisma.$transaction(async (prisma) => {
             // 1. Update the user record
-            const updatedUser = await prisma.user.update({
+            const updatedUser = await prisma.User.update({
                 where: {
                     id: id,
                 },
@@ -674,7 +788,7 @@ export const updateUser = async (req, res, next) => {
             // 2. Handle multiple LojaFuncionario relationships
             if (colaboradores && Array.isArray(colaboradores) && colaboradores.length > 0) {
                 // First, get all existing LojaFuncionario records for this user
-                const existingRecords = await prisma.lojaFuncionario.findMany({
+                const existingRecords = await prisma.LojaFuncionario.findMany({
                     where: {
                         user_id: id
                     }
@@ -704,7 +818,7 @@ export const updateUser = async (req, res, next) => {
                     if (existingRecordsMap.has(loja_id)) {
                         // Update existing record
                         const existingRecord = existingRecordsMap.get(loja_id);
-                        await prisma.lojaFuncionario.update({
+                        await prisma.LojaFuncionario.update({
                             where: {
                                 id: existingRecord.id
                             },
@@ -714,7 +828,7 @@ export const updateUser = async (req, res, next) => {
                         });
                     } else {
                         // Create new record
-                        await prisma.lojaFuncionario.create({
+                        await prisma.LojaFuncionario.create({
                             data: {
                                 user_id: id,
                                 loja_id: loja_id,
@@ -727,7 +841,7 @@ export const updateUser = async (req, res, next) => {
                 // Delete any records that weren't in the update list
                 for (const [lojaId, record] of existingRecordsMap.entries()) {
                     if (!updatedLojaIds.has(lojaId)) {
-                        await prisma.lojaFuncionario.delete({
+                        await prisma.LojaFuncionario.delete({
                             where: {
                                 id: record.id
                             }
@@ -754,7 +868,7 @@ export const updateUserPassword = async (req, res, next) => {
     }
 
     try {
-        let user = await prisma.user.findUnique({
+        let user = await prisma.User.findUnique({
             where: {
                 id: id,
             },
@@ -800,12 +914,12 @@ export const updateUserPassword = async (req, res, next) => {
 export const deleteUser = async (req, res, next) => {
     try {
         const id = req.body.id;
-        const currentUserId = req.userId;
+        const currentUserId = req.user.id;
         if (id === currentUserId) {
             return res.status(404).json({ error: "You cant delete yourself" });
         }
 
-        await prisma.user.delete({
+        await prisma.User.delete({
             where: {
                 id: id,
             },
@@ -821,8 +935,8 @@ export const deleteUser = async (req, res, next) => {
 
 export const deleteCurrentUser = async (req, res, next) => {
     try {
-        const currentUserId = req.userId;
-        prisma.user.delete({
+        const currentUserId = req.user.id;
+        prisma.User.delete({
             where: {
                 id: currentUserId,
             },
@@ -835,11 +949,11 @@ export const deleteCurrentUser = async (req, res, next) => {
 };
 
 export const getCurrentUser = async (req, res, next) => {
-    if (req.userId) {
+    if (req.user?.id) {
         try {
             const user = await prisma.user.findUnique({
                 where: {
-                    id: req.userId,
+                    id: req.user.id,
                 },
                 relationLoadStrategy: "join",
                 include: objectIncludesUser,
@@ -863,11 +977,11 @@ export const getCurrentUser = async (req, res, next) => {
 };
 
 export const currentUserIsAdmin = async (req, res, next) => {
-    if (req.userId) {
+    if (req.user?.id) {
         try {
-            const user = await prisma.user.findUnique({
+            const user = await prisma.User.findUnique({
                 where: {
-                    id: req.userId,
+                    id: req.user.id,
                 },
                 relationLoadStrategy: "join",
                 include: {
@@ -909,7 +1023,7 @@ export const currentUserIsAdmin = async (req, res, next) => {
 
 export const getAllUsers = async (req, res, next) => {
     try {
-        const users = await prisma.user.findMany({
+        const users = await prisma.User.findMany({
             orderBy: [{
                 username: "asc",
             }],
@@ -933,7 +1047,7 @@ export const getAllUsers = async (req, res, next) => {
 
 export const getAllUsersInternal = async (req, res, next) => {
     try {
-        const users = await prisma.user.findMany({
+        const users = await prisma.User.findMany({
             orderBy: [{
                 username: "asc",
             }],
@@ -957,7 +1071,7 @@ export const getAllUsersInternal = async (req, res, next) => {
 
 export const getAllUsersTable = async (req, res, next) => {
     try {
-        const users = await prisma.user.findMany({
+        const users = await prisma.User.findMany({
             orderBy: [{
                 username: "asc",
             }],
@@ -1030,7 +1144,7 @@ export const uploadProfileImage = async (req, res, next) => {
         }
 
         // Find the user
-        const user = await prisma.user.findUnique({
+        const user = await prisma.User.findUnique({
             where: { id }
         });
 
@@ -1050,7 +1164,7 @@ export const uploadProfileImage = async (req, res, next) => {
         fs.unlinkSync(file.path);
 
         // Update user with new image public ID
-        await prisma.user.update({
+        await prisma.User.update({
             where: { id },
             data: { profile_img: result.public_id }
         });
@@ -1079,7 +1193,7 @@ export const deleteProfileImage = async (req, res, next) => {
         }
 
         // Find the user
-        const user = await prisma.user.findUnique({
+        const user = await prisma.User.findUnique({
             where: { id }
         });
 
@@ -1093,7 +1207,7 @@ export const deleteProfileImage = async (req, res, next) => {
         }
 
         // Update user to remove image reference
-        await prisma.user.update({
+        await prisma.User.update({
             where: { id },
             data: { profile_img: '' }
         });

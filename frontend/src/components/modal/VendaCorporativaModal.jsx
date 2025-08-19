@@ -94,7 +94,7 @@ export default function VendaCorporativaModal({ isOpen, onClose, vendaCorporativ
       <div className="modal-box max-w-2xl p-6 bg-base-100 rounded-lg shadow-xl">
         <div className="flex justify-between items-center border-b border-base-200 pb-4">
           <h3 className="text-2xl font-bold text-base-content text-center">
-            {vendaCorporativaId ? 'Editar Venda Corporativa' : 'Nova Venda Corporativa'}
+            {vendaCorporativaId ? 'Editar VCG' : 'Nova VCG'}
           </h3>
           <button
             onClick={onClose}
@@ -118,7 +118,7 @@ export default function VendaCorporativaModal({ isOpen, onClose, vendaCorporativ
                   value={formData.nome}
                   onChange={(e) => setFormData(prev => ({ ...prev, nome: e.target.value }))}
                   className="input input-bordered input-sm w-full focus:input-primary"
-                  placeholder="Digite o nome da venda corporativa"
+                  placeholder="Digite o nome da VCG"
                   required
                 />
               </div>
@@ -162,7 +162,7 @@ export default function VendaCorporativaModal({ isOpen, onClose, vendaCorporativ
                 className="btn btn-primary btn-sm"
                 disabled={vendaCorporativaId && !hasChanges()} // Disable if editing and no changes
               >
-                {vendaCorporativaId ? 'Salvar Alterações' : 'Criar Venda Corporativa'}
+                {vendaCorporativaId ? 'Salvar Alterações' : 'Criar VCG'}
               </button>
             </div>
           </form>

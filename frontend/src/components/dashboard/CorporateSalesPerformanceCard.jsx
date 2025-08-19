@@ -1,0 +1,128 @@
+import React, { useState } from 'react';
+import { FaStore, FaChevronDown, FaChevronRight, FaMoneyBillWave, FaBuilding, FaExternalLinkAlt, FaExclamationTriangle, FaInfoCircle } from 'react-icons/fa';
+import { GiExpense } from 'react-icons/gi';
+import { formatCurrency } from '../../utils/formattDateCurrency';
+import Loading from '../Loading';
+
+export default function CorporateSalesPerformanceCard({ storeGroup, isSelected, onSelect, isLoading, detailedData }) {
+  
+  // Handle null or undefined storeGroup
+  if (!storeGroup) {
+    return null;
+  }
+
+  // Ensure we have numeric values for store totals
+  const totalRevenue = typeof storeGroup.totalRevenue === 'object' ? storeGroup.totalRevenue.raw :
+    (typeof storeGroup.totalRevenue === 'number' ? storeGroup.totalRevenue : 0);
+
+  const totalExpenses = typeof storeGroup.totalExpenses === 'object' ? storeGroup.totalExpenses.raw :
+    (typeof storeGroup.totalExpenses === 'number' ? storeGroup.totalExpenses : 0);
+
+  return (
+    <div className="card bg-base-100 shadow-lg">
+      <div className="card-body p-5">
+        <div
+          className="flex justify-between items-center cursor-pointer"
+          onClick={onSelect}
+        >
+          <div className="flex items-center">
+            <div className="w-10 h-10 rounded-full bg-accent flex items-center justify-center mr-3">
+              <FaBuilding className="text-white" />
+            </div>
+            <div>
+              <h3 className="font-bold">{storeGroup.storeName}</h3>
+              <p className="text-sm text-gray-500">
+                {storeGroup.corporateSalesCount} VCG{storeGroup.corporateSalesCount !== 1 ? 's' : ''}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center">
+            {isSelected ? <FaChevronDown /> : <FaChevronRight />}
+          </div>
+        </div>
+
+        {/* Store Totals Metrics - Only Revenue and Expenses */}
+        <div className="grid grid-cols-2 gap-4 mt-4">
+          <div className="text-center">
+            <div className="stat-value text-sm text-green-600">
+              {formatCurrency(totalRevenue)}
+            </div>
+            <div className="stat-desc">Receita Total</div>
+          </div>
+          <div className="text-center">
+            <div className="stat-value text-sm text-red-600">
+              {formatCurrency(totalExpenses)}
+            </div>
+            <div className="stat-desc">Despesas Total</div>
+          </div>
+        </div>
+
+        {/* Detailed View - Individual Corporate Sales */}
+        {isSelected && (
+          <div className="mt-4 border-t pt-4">
+            {isLoading ? (
+              <div className="flex justify-center">
+                <Loading size="sm" />
+              </div>
+            ) : storeGroup.hasCorporateSales ? (
+              <div className="space-y-3">
+                <h4 className="font-semibold text-base-content flex items-center">
+                  <FaBuilding className="mr-2 text-accent" />
+                  VCGs
+                </h4>
+                
+                <div className="space-y-2">
+                  {storeGroup.corporateSales.map((corporateSale, index) => (
+                    <div key={index} className="p-3 bg-base-200 rounded-lg">
+                      <div className="flex justify-between items-start">
+                        <div>
+                          <h5 className="font-medium text-sm">{corporateSale.name}</h5>
+                        </div>
+                      </div>
+                      
+                      <div className="grid grid-cols-2 gap-2 mt-2">
+                        <div className="text-center">
+                          <div className="text-xs text-green-600 font-medium">
+                            {formatCurrency(corporateSale.revenue?.raw || 0)}
+                          </div>
+                          <div className="text-xs text-gray-500">Receita</div>
+                        </div>
+                        <div className="text-center">
+                          <div className="text-xs text-red-600 font-medium">
+                            {formatCurrency(corporateSale.expenses?.raw || 0)}
+                          </div>
+                          <div className="text-xs text-gray-500">Despesas</div>
+                        </div>
+                      </div>
+                      
+                      {/* Show activity counts if available */}
+                      {corporateSale.revenueCount > 0 && (
+                        <div className="text-xs text-gray-400 mt-1">
+                          {corporateSale.revenueCount} receita{corporateSale.revenueCount !== 1 ? 's' : ''}
+                          {corporateSale.expensesCount > 0 && `, ${corporateSale.expensesCount} despesa${corporateSale.expensesCount !== 1 ? 's' : ''}`}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+
+                {/* Quick Action */}
+                <div className="flex justify-end pt-2">
+                  <button className="btn btn-xs btn-outline btn-accent">
+                    <FaExternalLinkAlt className="mr-1" />
+                    Ver Detalhes
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="text-center text-gray-500">
+                <FaInfoCircle className="mx-auto mb-2" />
+                <p className="text-sm">Nenhuma VCG cadastrada</p>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

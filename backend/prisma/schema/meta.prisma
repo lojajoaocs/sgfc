@@ -21,5 +21,6 @@ model Meta {
 
     metasIndividuais Meta_Individual[]
 
+    @@index([mes_inicial, mes_final, ano_inicial, ano_final], name: "metas_period_idx")
     @@map("metas")
 }

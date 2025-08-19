@@ -1,21 +1,23 @@
 import { useQuery } from "@tanstack/react-query";
 import { instance } from "../services/axios";
-import UserModal from './../components/modal/UserModal';
 
-export async function fetchData(){ 
+export async function fetchCurrentUser(){ 
     const response = await instance.get('user/current')
-    //console.log('fecth response data data',response.data)
     return response.data;
 }
 
-export function useUserData () {
-    const query =  useQuery({
-        queryFn: fetchData,
-        queryKey:['user-data']
+export function useCurrentUser() {
+    const query = useQuery({
+        queryFn: fetchCurrentUser,
+        queryKey: ['user', 'current'],
+        staleTime: 5 * 60 * 1000, // 5 minutes
+        retry: 2
     })
     return {
         ...query,
-        data:query.data,
+        user: query.data,
     }
-    
-};
+}
+
+// Legacy alias for backward compatibility
+export const useUserData = useCurrentUser;

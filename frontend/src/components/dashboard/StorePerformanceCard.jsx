@@ -6,9 +6,9 @@ import Loading from '../Loading';
 
 export default function StorePerformanceCard({ store, isSelected, onSelect, isLoading, detailedData }) {
   
-  // State for showing ponto extra and venda corporativa details
+  // State for showing ponto extra and VCG details
   const [showPontoExtra, setShowPontoExtra] = useState(false);
-  const [showVendaCorporativa, setShowVendaCorporativa] = useState(false);
+  const [showVCG, setShowVCG] = useState(false);
   
   // Handle null or undefined store
   if (!store) {
@@ -112,7 +112,7 @@ export default function StorePerformanceCard({ store, isSelected, onSelect, isLo
                     </div>
                   </div>
                   <div className="text-xs text-gray-500 mt-2 text-center">
-                    Inclui: Loja + Ponto Extra + Venda Corporativa
+                    Inclui: Loja + Ponto Extra + VCG
                   </div>
                 </div>
 

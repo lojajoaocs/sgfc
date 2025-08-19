@@ -118,7 +118,15 @@ export const getAllTipoCapacidade = async (req, res, next) => {
         if(tipoCapacidade.length === 0){
             return res.status(200).json(['Nenhum tipo de capacidade']);
         }
-        return res.status(200).json(tipoCapacidade);
+
+        // Sort to put ADMIN type first
+        const sortedTipoCapacidade = tipoCapacidade.sort((a, b) => {
+            if (a.codigo === 'ADMIN') return -1;
+            if (b.codigo === 'ADMIN') return 1;
+            return a.descricao.localeCompare(b.descricao);
+        });
+
+        return res.status(200).json(sortedTipoCapacidade);
         
     } catch (error) {
         next(error);

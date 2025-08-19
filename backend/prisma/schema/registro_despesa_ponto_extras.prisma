@@ -20,5 +20,6 @@ model Registro_Despesa_Ponto_Extra {
     loja             Loja              @relation(fields: [loja_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
     pontosExtras     Ponto_Extra       @relation(fields: [ponto_extra_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
 
+    @@index([loja_id, data(sort: Desc)], name: "registros_despesas_pontos_extras_loja_data_idx")
     @@map("registros_despesas_pontos_extras")
 }

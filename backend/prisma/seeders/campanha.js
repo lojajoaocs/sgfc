@@ -1,37 +1,26 @@
 import prisma from "../../db/db.js";
 
-async function deletaCampanha() {
-    await prisma.campanha.deleteMany().finally();
-    return true;
-}
-
 export default async function campanhaSeed() {
+    console.log("🔄 Seeding campanhas...");
     
-    const check = await prisma.campanha.findMany().then((data) => {
-            if (data.length > 0) {
-               deletaCampanha();
-            }
-        }).catch((error) => {
-            console.error("Erro em Busca Campanha  pra ver se tem dados :", error);
-            return false;       
-        });
-
     try {
-        await prisma.campanha.create({
-            data: [
-                {
-                    nome: "Campanha inicial do sistemna",
-                    descricao: "CAMP_INICIAL",
-                
-                },
-            ]
-        }).finally();
+        // Delete existing records first
+        await prisma.Campanha.deleteMany({});
+        console.log("🗑️ Registros existentes de campanhas removidos");
+
+        const createdCampanha = await prisma.Campanha.create({
+            data: {
+                nome: "Campanha inicial do sistema",
+                descricao: "CAMP_INICIAL"
+            }
+        });
         
+        console.log(`✅ Campanha criada com sucesso! ID: ${createdCampanha.id}`);
         return true;
         
     } catch (error) {
-        console.error("Campanha seeding error:", error);
-        return false;
+        console.error("❌ Erro ao criar campanha:", error);
+        throw error;
     }
 
 };

@@ -18,7 +18,8 @@ import {
     getPontoExtraPerformanceAdmin,
     getExtraPointDetailsAdmin,
     getRevenueAnalysisAdmin,
-    getVendaCorporativaPerformanceAdmin
+    getVendaCorporativaPerformanceAdmin,
+    getCorporateSaleDetailsAdmin
 } from '../controller/admin.controller.js';
 
 const router = express.Router();
@@ -40,6 +41,7 @@ router.post('/admin/revenue-analysis', getRevenueAnalysisAdmin);
 router.post('/admin/ponto-extra-performance', getPontoExtraPerformanceAdmin);
 router.post('/admin/extra-point-details/:extraPointId', getExtraPointDetailsAdmin);
 router.post('/admin/venda-corporativa-performance', getVendaCorporativaPerformanceAdmin);
+router.post('/admin/corporate-sale-details/:corporateSaleId', getCorporateSaleDetailsAdmin);
 router.post('/admin/meta-achievement', getMetaAchievementAdmin);
 router.post('/admin/comprehensive', getComprehensiveDashboardAdmin);
 

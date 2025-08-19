@@ -20,5 +20,6 @@ model Registro_Despesa_Venda_Corporativa {
     loja             Loja              @relation(fields: [loja_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
     vendaCorporativa Venda_Corporativa @relation(fields: [venda_corporativa_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
 
+    @@index([loja_id, data(sort: Desc)], name: "registros_despesas_vendas_corporativas_loja_data_idx")
     @@map("registros_despesas_vendas_corporativas")
 }

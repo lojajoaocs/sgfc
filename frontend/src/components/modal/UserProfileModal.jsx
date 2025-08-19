@@ -157,6 +157,11 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
     }
 
     if (isOpen) {
+      // Reset image states when opening modal for different user
+      setImagePreview('');
+      setProfileImage(null);
+      setProfileImageId('');
+      
       // Trigger a refetch when the modal opens
       refetchUser();
     }
@@ -168,6 +173,13 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
       setIsNewUser(false);
     }
   }, [userDataFromHook]);
+
+  // Reset image states when userId changes
+  useEffect(() => {
+    setImagePreview('');
+    setProfileImage(null);
+    setProfileImageId('');
+  }, [userId]);
 
   // Update form data when userData changes
   useEffect(() => {
@@ -714,7 +726,7 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
       formDataToSubmit.append('username', formData.username);
       formDataToSubmit.append('email', formData.email);
       formDataToSubmit.append('fullName', formData.fullName || '');
-      formDataToSubmit.append('ativo', formData.ativo);
+      formDataToSubmit.append('ativo', Boolean(formData.ativo));
       formDataToSubmit.append('loja_padrao_id', defaultStoreId);
 
       // Add ID for existing users
@@ -738,6 +750,12 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
         funcao_id: store.function_id
       }));
       formDataToSubmit.append('colaboradores', JSON.stringify(colaboradoresData));
+
+      // Add capacidades (permissions)
+      if (formData.capacidades && formData.capacidades.length > 0) {
+        const capacidadesIds = formData.capacidades.map(cap => cap.id || cap);
+        formDataToSubmit.append('capacidades', JSON.stringify(capacidadesIds));
+      }
 
       // Add ponto extra assignments
       if (userPontosExtras.length > 0) {
@@ -828,8 +846,16 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
             <form onSubmit={handleSubmit} className="space-y-3">
               {/* Profile Image */}
               <div className="flex flex-col items-center mb-2">
-                {userData?.colaboradores && userData.colaboradores[0]?.funcao?.nome && (
+                {/* Show admin badge if user has ADMIN capacity */}
+                {formData?.capacidades?.some(cap => cap.codigo === 'ADMIN') && (
                   <span className="badge badge-sm badge-primary text-xs mb-1">
+                    Administrador
+                  </span>
+                )}
+                {/* Show function name for non-admin users */}
+                {!formData?.capacidades?.some(cap => cap.codigo === 'ADMIN') && 
+                 userData?.colaboradores && userData.colaboradores[0]?.funcao?.nome && (
+                  <span className="badge badge-sm badge-ghost text-xs mb-1 bg-gray-100 text-gray-600">
                     {userData.colaboradores[0].funcao.nome}
                   </span>
                 )}

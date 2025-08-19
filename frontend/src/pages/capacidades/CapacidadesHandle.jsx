@@ -106,6 +106,7 @@ export default function CapacidadesHandle() {
                             authType={type}
                             initialUserAuths={initialUserAuths}
                             onAuthChange={handleAuthChange}
+                            currentUserIsAdmin={initialUserAuths.some(auth => auth.codigo === 'ADMIN')}
                         />
                     ))}
                 </div>

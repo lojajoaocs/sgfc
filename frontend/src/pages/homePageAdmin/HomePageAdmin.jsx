@@ -3,12 +3,14 @@ import { useNavigate } from 'react-router-dom';
 import {
   FaStore, FaChartBar, FaUsers, FaCalendarAlt, FaFilter,
   FaMoneyBillWave, FaChevronRight, FaChevronDown, FaChevronUp,
-  FaRegClock, FaPercentage, FaChartLine, FaBullseye, FaMapMarkerAlt
+  FaRegClock, FaPercentage, FaChartLine, FaBullseye, FaMapMarkerAlt, FaBuilding,
+  FaCheckCircle, FaCircle
 } from 'react-icons/fa';
 import { GiExpense } from "react-icons/gi";
 import { useAdminDashboard } from '../../hooks/useAdminDashboard';
 import { useLojas } from '../../hooks/useLojas';
 import { useExtraPointsPerformance, useExtraPointDetails } from '../../hooks/useExtraPointsPerformance';
+import { useCorporateSalesPerformance, useCorporateSaleDetails } from '../../hooks/useCorporateSalesPerformance';
 import { formatCurrency } from '../../utils/formattDateCurrency';
 import { Line, Bar, Doughnut } from 'react-chartjs-2';
 import { Chart, registerables } from 'chart.js';
@@ -18,13 +20,14 @@ import DashboardFilterPanel from '../../components/dashboard/DashboardFilterPane
 import MetaProgressCard from '../../components/dashboard/MetaProgressCard';
 import StorePerformanceCard from '../../components/dashboard/StorePerformanceCard';
 import ExtraPointPerformanceCard from '../../components/dashboard/ExtraPointPerformanceCard';
+import CorporateSalesPerformanceCard from '../../components/dashboard/CorporateSalesPerformanceCard';
 
 // Register Chart.js components
 Chart.register(...registerables);
 
 export default function HomePageAdminClean() {
   const navigate = useNavigate();
-  const { lojas, isLoading: isLoadingLojas } = useLojas();
+  const { lojas } = useLojas();
 
   // Get dashboard data using the hook
   const {
@@ -41,8 +44,7 @@ export default function HomePageAdminClean() {
 
   // Get meta achievement data
   const {
-    data: metaAchievementData,
-    isLoading: isLoadingMetas
+    data: metaAchievementData
   } = useMetaAchievement();
 
   // State for selected store (for detailed view)
@@ -76,6 +78,22 @@ export default function HomePageAdminClean() {
     isLoading: isLoadingDetailedExtraPoint
   } = useExtraPointDetails(selectedExtraPointId, filters);
 
+  // State for Corporate Sales selection
+  const [selectedCorporateSaleId, setSelectedCorporateSaleId] = useState(null);
+
+  // Get corporate sales performance data
+  const {
+    corporateSalesData,
+    isLoading: isLoadingCorporateSales,
+    error: corporateSalesError
+  } = useCorporateSalesPerformance(filters);
+
+  // Get detailed corporate sale data if one is selected
+  const {
+    data: detailedCorporateSaleData,
+    isLoading: isLoadingDetailedCorporateSale
+  } = useCorporateSaleDetails(selectedCorporateSaleId, filters);
+
   // Debug logging
   useEffect(() => {
     console.log('Clean Admin Dashboard Data:', {
@@ -100,6 +118,11 @@ export default function HomePageAdminClean() {
   // Handle extra point selection for detailed view
   const handleExtraPointSelect = (extraPointId) => {
     setSelectedExtraPointId(extraPointId === selectedExtraPointId ? null : extraPointId);
+  };
+
+  // Handle corporate sale selection for detailed view
+  const handleCorporateSaleSelect = (corporateSaleId) => {
+    setSelectedCorporateSaleId(corporateSaleId === selectedCorporateSaleId ? null : corporateSaleId);
   };
 
   // Process summary data directly from comprehensiveData
@@ -199,6 +222,19 @@ export default function HomePageAdminClean() {
     }));
   }, [extraPointsData]);
 
+  // Process corporate sales data for display - group by store
+  const processedCorporateSalesData = useMemo(() => {
+    if (!corporateSalesData || corporateSalesData.length === 0) {
+      return [];
+    }
+
+    // Return store groups directly - don't flatten
+    return corporateSalesData.map(storeGroup => ({
+      ...storeGroup,
+      id: storeGroup.storeId // Use store ID as unique identifier for selection
+    }));
+  }, [corporateSalesData]);
+
   // Loading state
   if (isLoading && !comprehensiveData) {
     return <Loading />;
@@ -277,16 +313,54 @@ export default function HomePageAdminClean() {
           color="bg-gradient-to-br from-red-500 to-red-700"
         />
 
-        <DashboardCard
-          title="Metas Atingidas"
-          value={`${summaryData.completedMetaCount}/${summaryData.metaCount}`}
-          icon={<FaBullseye className="text-blue-500" />}
-          change={summaryData.metaCount > 0 ? (summaryData.completedMetaCount / summaryData.metaCount) * 100 : 0}
-          changeLabel="taxa de conclusão"
-          subtitle={`${summaryData.metaCount} metas no total`}
-          color="bg-gradient-to-br from-blue-500 to-blue-700"
-          isPercentage={true}
-        />
+        <div className="card overflow-hidden shadow-lg">
+          <div className="card-body p-6 text-white bg-gradient-to-br from-blue-500 to-blue-700">
+            <div className="flex justify-between items-start">
+              <div>
+                <h2 className="card-title text-white opacity-90 text-lg font-medium mb-1">Metas</h2>
+                <p className="text-2xl font-bold">{summaryData.completedMetaCount}/{summaryData.metaCount}</p>
+                
+                {/* Improved visualization with icons */}
+                <div className="flex items-center gap-4 mt-3 text-sm">
+                  <div className="flex items-center">
+                    <FaCircle className="mr-1 text-blue-200" />
+                    <span className="opacity-90">{summaryData.metaCount} existentes</span>
+                  </div>
+                  <div className="flex items-center">
+                    <FaCheckCircle className="mr-1 text-green-200" />
+                    <span className="opacity-90">{summaryData.completedMetaCount} atingidas</span>
+                  </div>
+                </div>
+              </div>
+              <div className="p-3 rounded-full bg-white bg-opacity-20">
+                <FaBullseye className="text-blue-500" />
+              </div>
+            </div>
+            
+            {/* Progress bar and percentage */}
+            <div className="mt-4 space-y-2">
+              <div className="flex items-center justify-between text-sm">
+                <div className="flex items-center text-green-200">
+                  <FaChartLine className="mr-1" />
+                  <span className="font-medium">
+                    {summaryData.metaCount > 0 ? ((summaryData.completedMetaCount / summaryData.metaCount) * 100).toFixed(1) : '0.0'}%
+                  </span>
+                </div>
+                <span className="opacity-80">taxa de conclusão</span>
+              </div>
+              
+              {/* Visual progress bar */}
+              <div className="w-full bg-white bg-opacity-20 rounded-full h-2">
+                <div 
+                  className="bg-green-300 h-2 rounded-full transition-all duration-300"
+                  style={{
+                    width: `${summaryData.metaCount > 0 ? (summaryData.completedMetaCount / summaryData.metaCount) * 100 : 0}%`
+                  }}
+                ></div>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* Charts Section */}
@@ -446,7 +520,7 @@ export default function HomePageAdminClean() {
         <div className="card bg-base-100 shadow-lg">
           <div className="card-body">
             <h2 className="card-title flex justify-between">
-              <span>Metas Atingidas</span>
+              <span>Metas</span>
               <button
                 className="btn btn-xs btn-outline"
                 onClick={() => navigate('/home/metas')}
@@ -618,6 +692,55 @@ export default function HomePageAdminClean() {
                 <p className="text-gray-500">Nenhum ponto extra cadastrado</p>
                 <p className="text-sm text-gray-400 mt-2">
                   Cadastre pontos extras nas lojas para visualizar o desempenho
+                </p>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Corporate Sales Performance Section */}
+      <div className="mb-8">
+        <div className="flex justify-between items-center mb-4">
+          <h2 className="text-xl font-bold flex items-center gap-2">
+            <FaBuilding className="text-accent" />
+            Desempenho VCG
+          </h2>
+          <button
+            className="btn btn-sm btn-outline"
+            onClick={() => navigate('/home/vendas-corporativas')}
+          >
+            Ver todas
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {isLoadingCorporateSales ? (
+            <div className="col-span-3 flex justify-center">
+              <Loading />
+            </div>
+          ) : corporateSalesError ? (
+            <div className="col-span-3 text-center py-8">
+              <p className="text-error">Erro ao carregar VCGs: {corporateSalesError}</p>
+            </div>
+          ) : processedCorporateSalesData.length > 0 ? (
+            processedCorporateSalesData.slice(0, 6).map(storeGroup => (
+              <CorporateSalesPerformanceCard
+                key={storeGroup.id}
+                storeGroup={storeGroup}
+                isSelected={selectedCorporateSaleId === storeGroup.id}
+                onSelect={() => handleCorporateSaleSelect(storeGroup.id)}
+                isLoading={isLoadingDetailedCorporateSale && selectedCorporateSaleId === storeGroup.id}
+                detailedData={selectedCorporateSaleId === storeGroup.id ? detailedCorporateSaleData : null}
+              />
+            ))
+          ) : (
+            <div className="col-span-3 text-center py-8">
+              <div className="text-center">
+                <FaBuilding className="mx-auto text-4xl text-gray-300 mb-4" />
+                <p className="text-gray-500">Nenhuma VCG cadastrada</p>
+                <p className="text-sm text-gray-400 mt-2">
+                  Cadastre VCGs nas lojas para visualizar o desempenho
                 </p>
               </div>
             </div>

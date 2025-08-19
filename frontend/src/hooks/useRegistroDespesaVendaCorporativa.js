@@ -92,8 +92,8 @@ export const useRegistroDespesaVendaCorporativa = () => {
     staleTime: 5 * 60 * 1000, // 5 minutes
     onError: (error) => {
       console.error('Failed to fetch registros despesa venda corporativa:', error);
-      toast.error('Falha ao carregar registros de despesa de venda corporativa', errorToastObject);
-      setError(`Erro ao buscar registros de despesa de venda corporativa: ${error.response?.data?.error || error.message}`);
+      toast.error('Falha ao carregar registros de despesa de VCG', errorToastObject);
+      setError(`Erro ao buscar registros de despesa de VCG: ${error.response?.data?.error || error.message}`);
     }
   });
 
@@ -106,8 +106,8 @@ export const useRegistroDespesaVendaCorporativa = () => {
       staleTime: 5 * 60 * 1000,
       onError: (error) => {
         console.error(`Failed to fetch registro despesa venda corporativa with id ${id}:`, error);
-        toast.error('Falha ao carregar detalhes do registro de despesa de venda corporativa', errorToastObject);
-        setError(`Erro ao buscar registro de despesa de venda corporativa: ${error.response?.data?.error || error.message}`);
+        toast.error('Falha ao carregar detalhes do registro de despesa de VCG', errorToastObject);
+        setError(`Erro ao buscar registro de despesa de VCG: ${error.response?.data?.error || error.message}`);
       }
     });
   };
@@ -139,12 +139,12 @@ export const useRegistroDespesaVendaCorporativa = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['registrosDespesaVendaCorporativa'] });
-      toast.success('Registro de despesa de venda corporativa criado com sucesso!');
+      toast.success('Registro de despesa de VCG criado com sucesso!');
     },
     onError: (error) => {
       console.error('Error creating registro despesa venda corporativa:', error);
-      toast.error(error.response?.data?.error || 'Erro ao criar registro de despesa de venda corporativa', errorToastObject);
-      setError(`Erro ao criar registro de despesa de venda corporativa: ${error.response?.data?.error || error.message}`);
+      toast.error(error.response?.data?.error || 'Erro ao criar registro de despesa de VCG', errorToastObject);
+      setError(`Erro ao criar registro de despesa de VCG: ${error.response?.data?.error || error.message}`);
     }
   });
 
@@ -153,12 +153,12 @@ export const useRegistroDespesaVendaCorporativa = () => {
     mutationFn: createManyRegistrosDespesaVendaCorporativa,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['registrosDespesaVendaCorporativa'] });
-      toast.success('Registros de despesa de venda corporativa criados com sucesso!');
+      toast.success('Registros de despesa de VCG criados com sucesso!');
     },
     onError: (error) => {
       console.error('Error creating multiple registros despesa venda corporativa:', error);
-      toast.error(error.response?.data?.error || 'Erro ao criar registros de despesa de venda corporativa', errorToastObject);
-      setError(`Erro ao criar múltiplos registros de despesa de venda corporativa: ${error.response?.data?.error || error.message}`);
+      toast.error(error.response?.data?.error || 'Erro ao criar registros de despesa de VCG', errorToastObject);
+      setError(`Erro ao criar múltiplos registros de despesa de VCG: ${error.response?.data?.error || error.message}`);
     }
   });
 
@@ -177,12 +177,12 @@ export const useRegistroDespesaVendaCorporativa = () => {
       queryClient.invalidateQueries({ queryKey: ['registrosDespesaVendaCorporativa'] });
       queryClient.invalidateQueries({ queryKey: ['registroDespesaVendaCorporativa', data.id] });
       queryClient.invalidateQueries({ queryKey: ['comprovanteVendaCorporativaUrl', data.comprovante] });
-      toast.success('Registro de despesa de venda corporativa atualizado com sucesso!');
+      toast.success('Registro de despesa de VCG atualizado com sucesso!');
     },
     onError: (error) => {
       console.error('Error updating registro despesa venda corporativa:', error);
-      toast.error(error.response?.data?.error || 'Erro ao atualizar registro de despesa de venda corporativa', errorToastObject);
-      setError(`Erro ao atualizar registro de despesa de venda corporativa: ${error.response?.data?.error || error.message}`);
+      toast.error(error.response?.data?.error || 'Erro ao atualizar registro de despesa de VCG', errorToastObject);
+      setError(`Erro ao atualizar registro de despesa de VCG: ${error.response?.data?.error || error.message}`);
     }
   });
 
@@ -191,12 +191,12 @@ export const useRegistroDespesaVendaCorporativa = () => {
     mutationFn: updateManyRegistrosDespesaVendaCorporativa,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['registrosDespesaVendaCorporativa'] });
-      toast.success('Registros de despesa de venda corporativa atualizados com sucesso!');
+      toast.success('Registros de despesa de VCG atualizados com sucesso!');
     },
     onError: (error) => {
       console.error('Error updating multiple registros despesa venda corporativa:', error);
-      toast.error(error.response?.data?.error || 'Erro ao atualizar registros de despesa de venda corporativa', errorToastObject);
-      setError(`Erro ao atualizar múltiplos registros de despesa de venda corporativa: ${error.response?.data?.error || error.message}`);
+      toast.error(error.response?.data?.error || 'Erro ao atualizar registros de despesa de VCG', errorToastObject);
+      setError(`Erro ao atualizar múltiplos registros de despesa de VCG: ${error.response?.data?.error || error.message}`);
     }
   });
 
@@ -205,12 +205,12 @@ export const useRegistroDespesaVendaCorporativa = () => {
     mutationFn: deleteRegistroDespesaVendaCorporativa,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['registrosDespesaVendaCorporativa'] });
-      toast.success('Registro de despesa de venda corporativa excluído com sucesso!');
+      toast.success('Registro de despesa de VCG excluído com sucesso!');
     },
     onError: (error) => {
       console.error('Error deleting registro despesa venda corporativa:', error);
-      toast.error(error.response?.data?.error || 'Erro ao excluir registro de despesa de venda corporativa', errorToastObject);
-      setError(`Erro ao excluir registro de despesa de venda corporativa: ${error.response?.data?.error || error.message}`);
+      toast.error(error.response?.data?.error || 'Erro ao excluir registro de despesa de VCG', errorToastObject);
+      setError(`Erro ao excluir registro de despesa de VCG: ${error.response?.data?.error || error.message}`);
     }
   });
 
@@ -219,12 +219,12 @@ export const useRegistroDespesaVendaCorporativa = () => {
     mutationFn: deleteManyRegistrosDespesaVendaCorporativa,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['registrosDespesaVendaCorporativa'] });
-      toast.success('Registros de despesa de venda corporativa excluídos com sucesso!');
+      toast.success('Registros de despesa de VCG excluídos com sucesso!');
     },
     onError: (error) => {
       console.error('Error deleting multiple registros despesa venda corporativa:', error);
-      toast.error(error.response?.data?.error || 'Erro ao excluir registros de despesa de venda corporativa', errorToastObject);
-      setError(`Erro ao excluir múltiplos registros de despesa de venda corporativa: ${error.response?.data?.error || error.message}`);
+      toast.error(error.response?.data?.error || 'Erro ao excluir registros de despesa de VCG', errorToastObject);
+      setError(`Erro ao excluir múltiplos registros de despesa de VCG: ${error.response?.data?.error || error.message}`);
     }
   });
 

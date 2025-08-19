@@ -17,5 +17,9 @@ model Registro_Caixa {
     tipoPagamento      Tipo_Pagamento      @relation(fields: [tipo_pagamento_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
     usuario            User                @relation(fields: [user_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
 
+    @@index([loja_id, data(sort: Desc)], name: "registros_caixas_loja_data_idx")
+    @@index([user_id, data(sort: Desc)], name: "registros_caixas_user_data_idx")
+    @@index([data(sort: Desc)], name: "registros_caixas_data_idx")
+    @@index([loja_id, data(sort: Desc), valor], name: "registros_caixas_loja_data_valor_idx")
     @@map("registros_caixas")
 }

@@ -85,7 +85,7 @@ export const useVendaCorporativa = () => {
       staleTime: 5 * 60 * 1000,
       onError: (error) => {
         console.error(`Failed to fetch venda corporativa with id ${id}:`, error);
-        toast.error('Falha ao carregar detalhes da venda corporativa', errorToastObject);
+        toast.error('Falha ao carregar detalhes da VCG', errorToastObject);
         setError(`Erro ao buscar venda corporativa: ${error.response?.data?.error || error.message}`);
       }
     });
@@ -96,11 +96,11 @@ export const useVendaCorporativa = () => {
     mutationFn: createVendaCorporativa,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['vendasCorporativas'] });
-      toast.success('Venda corporativa criada com sucesso!');
+      toast.success('VCG criada com sucesso!');
     },
     onError: (error) => {
       console.error('Error creating venda corporativa:', error);
-      toast.error(error.response?.data?.error || 'Erro ao criar venda corporativa', errorToastObject);
+      toast.error(error.response?.data?.error || 'Erro ao criar VCG', errorToastObject);
       setError(`Erro ao criar venda corporativa: ${error.response?.data?.error || error.message}`);
     }
   });
@@ -111,11 +111,11 @@ export const useVendaCorporativa = () => {
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['vendasCorporativas'] });
       queryClient.invalidateQueries({ queryKey: ['vendaCorporativa', data.id] });
-      toast.success('Venda corporativa atualizada com sucesso!');
+      toast.success('VCG atualizada com sucesso!');
     },
     onError: (error) => {
       console.error('Error updating venda corporativa:', error);
-      toast.error(error.response?.data?.error || 'Erro ao atualizar venda corporativa', errorToastObject);
+      toast.error(error.response?.data?.error || 'Erro ao atualizar VCG', errorToastObject);
       setError(`Erro ao atualizar venda corporativa: ${error.response?.data?.error || error.message}`);
     }
   });

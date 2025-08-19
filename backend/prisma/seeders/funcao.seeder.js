@@ -1,18 +1,14 @@
 import prisma from "../../db/db.js";
 
 export default async function funcaoSeed() {
+    console.log("🔄 Seeding funções...");
     
-    const check = await prisma.funcao.findMany().then((data) => {
-        if (data.length > 0) {
-           prisma.funcao.deleteMany().finally();
-        }
-    }).catch((error) => {
-        console.error("Busca tipo Capacidade pra ver se tem dados :", error);
-        return false;       
-    });
-
     try {
-        await prisma.funcao.createMany({
+        // Delete existing records first
+        await prisma.Funcao.deleteMany({});
+        console.log("🗑️ Registros existentes de funções removidos");
+
+        const createdFuncoes = await prisma.Funcao.createMany({
             data: [
             {
                 nome: "Administrador",
@@ -49,15 +45,15 @@ export default async function funcaoSeed() {
                 codigo: "SUPERVISOR",        
                 nivel_acesso: "SUPERVISOR",
             }
-        
         ]
-        }).finally();
+        });
         
+        console.log(`✅ ${createdFuncoes.count} funções criadas com sucesso!`);
         return true;
         
     } catch (error) {
-        console.error("Funcao seeding error:", error);
-        return false;
+        console.error("❌ Erro ao criar funções:", error);
+        throw error;
     }
 
 };

@@ -83,7 +83,7 @@ export default function VendaCorporativaPage() {
                 id: vendaCorporativa.id,
                 ativo: !vendaCorporativa.ativo
             });
-            toast.success(`Venda corporativa ${!vendaCorporativa.ativo ? 'ativada' : 'desativada'} com sucesso`);
+            toast.success(`VCG ${!vendaCorporativa.ativo ? 'ativada' : 'desativada'} com sucesso`);
             refetchVendasCorporativas();
         } catch (error) {
             console.error('Failed to update status:', error);
@@ -117,11 +117,11 @@ export default function VendaCorporativaPage() {
     const confirmDelete = useCallback(async (id) => {
         try {
             await deleteVendaCorporativa(id);
-            toast.success('Venda corporativa excluída com sucesso');
+            toast.success('VCG excluída com sucesso');
             refetchVendasCorporativas();
         } catch (error) {
             console.error('Failed to delete venda corporativa:', error);
-            toast.error('Falha ao excluir venda corporativa');
+            toast.error('Falha ao excluir VCG');
         }
     }, [deleteVendaCorporativa, refetchVendasCorporativas]);
 
@@ -135,7 +135,7 @@ export default function VendaCorporativaPage() {
         // Use toast for confirmation instead of modal
         toast.warn(
             <div>
-                <p>Tem certeza que deseja excluir a venda corporativa "{vendaCorporativa.nome}"?</p>
+                <p>Tem certeza que deseja excluir a VCG "{vendaCorporativa.nome}"?</p>
                 <p className="text-xs mt-1">Esta ação não pode ser desfeita.</p>
                 <div className="flex justify-end mt-2 gap-2">
                     <button
@@ -211,7 +211,7 @@ export default function VendaCorporativaPage() {
         renderExpandedContent: (vendaCorporativa) => (
             <div className="bg-base-200/30 p-4 rounded-md">
                 <h5 className="font-medium text-base-content mb-2 flex items-center">
-                    <FaInfoCircle className="mr-2 text-primary" /> Detalhes da Venda Corporativa
+                    <FaInfoCircle className="mr-2 text-primary" /> Detalhes da VCG
                 </h5>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
@@ -289,13 +289,13 @@ export default function VendaCorporativaPage() {
                         title="Vendas Corporativas"
                         titleIcon={<FaStore size={24} />}
                         subtitle="Gerencie as vendas corporativas do sistema"
-                        emptyMessage="Nenhuma venda corporativa encontrada. Crie uma nova venda corporativa para começar."
+                        emptyMessage="Nenhuma VCG encontrada. Crie uma nova VCG para começar."
                         onRowClick={handleRowClick}
                         showActiveFilter={false}
                         canCreate={canCreate}
                         onCreateClick={handleNewVendaCorporativa}
-                        createButtonLabel="Nova Venda Corporativa"
-                        searchPlaceholder="Buscar vendas corporativas..."
+                        createButtonLabel="Nova VCG"
+                        searchPlaceholder="Buscar VCGs..."
                         containerWidth="max-w-5xl"
                         createButtonPosition="top"
                         customSearchAndFilters={customSearchAndFilters}

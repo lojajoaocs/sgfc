@@ -3,10 +3,12 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { getfuncao } from '../services/getFuncao';
 import Loading from '../components/Loading';
 import { toast } from 'react-toastify';
+import { useQueryClient } from '@tanstack/react-query';
 
 export const CallbackPage = () => {
     const navigate = useNavigate();
     const location = useLocation();
+    const queryClient = useQueryClient();
 
     useEffect(() => {
         const handleCallback = async () => {
@@ -15,7 +17,11 @@ export const CallbackPage = () => {
                 const token = params.get('token');
                 
                 if (token) {
-                    localStorage.setItem('token', token);
+                    // Token is already set in cookies by the backend OAuth callback
+                    // No need to store in localStorage since we use cookies for authentication
+                    
+                    // Clear React Query cache to ensure fresh user data is loaded
+                    queryClient.clear();
                     
                     const codigoFuncao = await getfuncao();
                     

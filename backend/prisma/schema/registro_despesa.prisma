@@ -18,5 +18,9 @@ model Registro_Despesa {
     categoriaDespesa Categoria_Despesa @relation(fields: [categoria_despesa_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
     loja             Loja              @relation(fields: [lojaId], references: [id], onUpdate: Cascade, onDelete: Cascade)
 
+    @@index([lojaId, data(sort: Desc)], name: "registros_despesas_loja_data_idx")
+    @@index([userId, data(sort: Desc)], name: "registros_despesas_user_data_idx")
+    @@index([data(sort: Desc)], name: "registros_despesas_data_idx")
+    @@index([lojaId, data(sort: Desc), valor], name: "registros_despesas_loja_data_valor_idx")
     @@map("registros_despesas")
 }
