@@ -507,6 +507,44 @@ export default function RegistroCaixaModal({
                     }));
                 }
             }
+        } else if (name === 'tipo_pagamento_id') {
+            // Auto-select category when payment type changes
+            const newPaymentForm = { ...paymentForm, [name]: value };
+            
+            // Find the selected payment type
+            const selectedTipo = tiposPagamento?.find(tipo => tipo.id === value);
+            
+            // Auto-select matching category based on payment type
+            if (selectedTipo?.tipo === 'DINHEIRO') {
+                const dinheiroCategory = categoriasPagamento?.find(
+                    categoria => categoria.nome === 'Dinheiro' && categoria.tipo_pagamento_id === value
+                );
+                
+                if (dinheiroCategory) {
+                    newPaymentForm.categoria_pagamento_id = dinheiroCategory.id;
+                }
+            } else if (selectedTipo?.tipo === 'BOLETO') {
+                const boletoCategory = categoriasPagamento?.find(
+                    categoria => categoria.nome === 'Boleto' && categoria.tipo_pagamento_id === value
+                );
+                
+                if (boletoCategory) {
+                    newPaymentForm.categoria_pagamento_id = boletoCategory.id;
+                }
+            } else if (selectedTipo?.tipo === 'VALE_PRESENTE') {
+                const valePresenteCategory = categoriasPagamento?.find(
+                    categoria => categoria.nome === 'Vale Presente' && categoria.tipo_pagamento_id === value
+                );
+                
+                if (valePresenteCategory) {
+                    newPaymentForm.categoria_pagamento_id = valePresenteCategory.id;
+                }
+            } else {
+                // Reset category when changing to different payment type
+                newPaymentForm.categoria_pagamento_id = '';
+            }
+            
+            setPaymentForm(prev => ({ ...prev, ...newPaymentForm }));
         } else {
             setPaymentForm(prev => ({ ...prev, [name]: value }));
         }
@@ -515,7 +553,7 @@ export default function RegistroCaixaModal({
         if (errors.payment || errors[name]) {
             setErrors(prev => ({ ...prev, payment: null, [name]: null }));
         }
-    }, [errors, parseCurrencyValue]);
+    }, [errors, parseCurrencyValue, paymentForm, tiposPagamento, categoriasPagamento]);
 
     // Handle currency blur to format properly
     const handleCurrencyBlur = useCallback(() => {

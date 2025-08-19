@@ -38,6 +38,7 @@ enum tipoPagamento {
     CHEQUE
     BOLETO
     CARTAO_ALIMENTACAO
+    VALE_PRESENTE
     PIX
 }
 

@@ -469,20 +469,53 @@ export default function RegistroCaixaVendaCorporativaModal({
                 valor: numericValue,
                 displayValue: formattedValue || ''
             }));
+        } else if (name === 'tipo_pagamento_id') {
+            // Auto-select category when payment type changes
+            const newPaymentForm = { ...paymentForm, [name]: value };
+            
+            // Find the selected payment type
+            const selectedTipo = tiposPagamento?.find(tipo => tipo.id === value);
+            
+            // Auto-select matching category based on payment type
+            if (selectedTipo?.tipo === 'DINHEIRO') {
+                const dinheiroCategory = categoriasPagamento?.find(
+                    categoria => categoria.nome === 'Dinheiro' && categoria.tipo_pagamento_id === value
+                );
+                
+                if (dinheiroCategory) {
+                    newPaymentForm.categoria_pagamento_id = dinheiroCategory.id;
+                }
+            } else if (selectedTipo?.tipo === 'BOLETO') {
+                const boletoCategory = categoriasPagamento?.find(
+                    categoria => categoria.nome === 'Boleto' && categoria.tipo_pagamento_id === value
+                );
+                
+                if (boletoCategory) {
+                    newPaymentForm.categoria_pagamento_id = boletoCategory.id;
+                }
+            } else if (selectedTipo?.tipo === 'VALE_PRESENTE') {
+                const valePresenteCategory = categoriasPagamento?.find(
+                    categoria => categoria.nome === 'Vale Presente' && categoria.tipo_pagamento_id === value
+                );
+                
+                if (valePresenteCategory) {
+                    newPaymentForm.categoria_pagamento_id = valePresenteCategory.id;
+                }
+            } else {
+                // Reset category when changing to different payment type
+                newPaymentForm.categoria_pagamento_id = '';
+            }
+            
+            setPaymentForm(prev => ({ ...prev, ...newPaymentForm }));
         } else {
             setPaymentForm(prev => ({ ...prev, [name]: value }));
-
-            // If tipo_pagamento_id changes, reset categoria_pagamento_id
-            if (name === 'tipo_pagamento_id') {
-                setPaymentForm(prev => ({ ...prev, categoria_pagamento_id: '' }));
-            }
         }
 
         // Clear errors for this field
         if (errors[`payment_${name}`]) {
             setErrors(prev => ({ ...prev, [`payment_${name}`]: '' }));
         }
-    }, [errors]);
+    }, [errors, paymentForm, tiposPagamento, categoriasPagamento]);
 
     // Validate form
     const validateForm = useCallback(() => {

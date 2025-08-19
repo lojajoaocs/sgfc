@@ -22,6 +22,7 @@ export default async function categoriaPagamentoSeed() {
     const cartaoDebitoTipo = tiposPagamento.find(tipo => tipo.tipo === 'CARTAO_DEBITO');
     const cartaoCreditoTipo = tiposPagamento.find(tipo => tipo.tipo === 'CARTAO_CREDITO');
     const cartaoCreditoParceladoTipo = tiposPagamento.find(tipo => tipo.tipo === 'CARTAO_CREDITO_PARCELADO');
+    const boletoTipo = tiposPagamento.find(tipo => tipo.tipo === 'BOLETO');
     const defaultTipo = pixTipo || dinheiroTipo || tiposPagamento[0];
 
     const categoriasPagamento = [
@@ -79,7 +80,7 @@ export default async function categoriaPagamentoSeed() {
       },
       // Outras categorias
       {
-        nome: "Vendas Balcão",
+        nome: "Dinheiro",
         tipo_pagamento_id: dinheiroTipo?.id || defaultTipo.id,
         ativo: true
       },
@@ -101,6 +102,11 @@ export default async function categoriaPagamentoSeed() {
       {
         nome: "Produtos",
         tipo_pagamento_id: dinheiroTipo?.id || defaultTipo.id,
+        ativo: true
+      },
+      {
+        nome: "Boleto",
+        tipo_pagamento_id: boletoTipo?.id || defaultTipo.id,
         ativo: true
       }
     ];

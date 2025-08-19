@@ -192,6 +192,7 @@ async function seedDatabase() {
         { descricao: "Cheque", tipo: "CHEQUE", ativo: false },
         { descricao: "Boleto", tipo: "BOLETO", ativo: true },
         { descricao: "Cartão Alimentação", tipo: "CARTAO_ALIMENTACAO", ativo: true },
+        { descricao: "Vale Presente", tipo: "VALE_PRESENTE", ativo: true },
         { descricao: "PIX", tipo: "PIX", ativo: true }
       ]
     });
@@ -205,6 +206,8 @@ async function seedDatabase() {
     const cartaoCreditoParcelado = tiposPagamento.find(t => t.tipo === 'CARTAO_CREDITO_PARCELADO');
     const pixTipo = tiposPagamento.find(t => t.tipo === 'PIX');
     const dinheiroTipo = tiposPagamento.find(t => t.tipo === 'DINHEIRO');
+    const boletoTipo = tiposPagamento.find(t => t.tipo === 'BOLETO');
+    const valePresenteTipo = tiposPagamento.find(t => t.tipo === 'VALE_PRESENTE');
     
     await prisma.Categoria_Pagamento.createMany({
       data: [
@@ -221,8 +224,10 @@ async function seedDatabase() {
         { nome: "Dinners Parcelado", tipo_pagamento_id: cartaoCreditoParcelado.id, ativo: true },
         { nome: "Elo Parcelado", tipo_pagamento_id: cartaoCreditoParcelado.id, ativo: true },
         // Outras categorias
-        { nome: "PIX Geral", tipo_pagamento_id: pixTipo.id, ativo: true },
-        { nome: "Vendas Balcão", tipo_pagamento_id: dinheiroTipo.id, ativo: true },
+        { nome: "PIX", tipo_pagamento_id: pixTipo.id, ativo: true },
+        { nome: "Dinheiro", tipo_pagamento_id: dinheiroTipo.id, ativo: true },
+        { nome: "Boleto", tipo_pagamento_id: boletoTipo.id, ativo: true },
+        { nome: "Vale Presente", tipo_pagamento_id: valePresenteTipo.id, ativo: true },
       ]
     });
     console.log("✅ Categorias de pagamento criadas");
@@ -284,8 +289,8 @@ async function seedDatabase() {
     console.log(`  - 3 Users (com capacidade e função ADMIN)`);
     console.log(`  - 3 Lojas com relacionamentos de campanha`);
     console.log(`  - 3 LojaFuncionario relationships (todos na Loja Principal)`);
-    console.log(`  - 8 Tipos de Pagamento (incluindo parcelado)`);
-    console.log(`  - 13 Categorias de Pagamento (com bandeiras)`);
+    console.log(`  - 9 Tipos de Pagamento (incluindo Vale Presente)`);
+    console.log(`  - 15 Categorias de Pagamento (com bandeiras)`);
     console.log(`  - 7 Tipos de Despesa`);
     console.log(`  - 13 Categorias de Despesa`);
 

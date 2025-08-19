@@ -437,6 +437,8 @@ cd frontend && npm run build  # Build do frontend
 cd backend && npx prisma generate        # Gerar Prisma Client
 cd backend && npx prisma db push         # Sincronizar schema
 npm run seed                             # Popular banco com dados iniciais
+npm run seed:tipos-capacidades          # Seed tipos e capacidades completo
+npm run seed:capacidades                # Seed apenas capacidades
 node check-tables.js                    # Verificar tabelas e índices
 
 # Utilitários
@@ -494,27 +496,40 @@ node check-tables.js       # Verificar estrutura do banco
 
 ## 🆕 Melhorias Recentes
 
-### 📱 **Interface Mobile**
+### 🔐 **Sistema de Capacidades Modernizado**
+- **Estrutura Reorganizada**: 105 capacidades organizadas em 13 tipos funcionais
+- **Ordenação Inteligente**: ADMIN sempre aparece primeiro nos modais
+- **Seeder Protegido**: Preserva relações usuário-capacidades durante atualizações
+- **Tipos Legacy Removidos**: Limpeza de tipos órfãos sem capacidades associadas
+- **Modal de Imagem Corrigido**: Reseta estados entre usuários diferentes
+
+### 📱 **Interface Mobile & UX**
 - **Sidebar Responsivo**: Submenus abrem lateralmente em dispositivos móveis
 - **Backdrop Mobile**: Fechamento automático ao clicar fora do menu
 - **Layout Adaptativo**: Sidebar se fecha automaticamente em telas pequenas
+- **Tooltips Melhorados**: Labels aparecem em modo icon-only
+- **Ícones Específicos**: Cada submenu tem ícone único e apropriado
 
 ### 🗄️ **Banco de Dados**
 - **Schema Consolidado**: Migração de múltiplos arquivos para schema único
 - **Prisma v6.14.0**: Atualização para versão mais recente
 - **Novos Tipos de Pagamento**: `CARTAO_CREDITO_PARCELADO` adicionado
 - **Categorias Expandidas**: Cielo, Mastercard, Amex, Dinners, Elo para cartões
-- **Seeders Melhorados**: Reset automático de dados antes da inserção
+- **Seeders Inteligentes**: Detectam dados existentes para evitar perda de relações
 
-### ⚡ **Performance**
-- **Índices Automáticos**: 15 índices otimizados integrados ao schema
+### ⚡ **Performance & Backend**
+- **Controllers Modularizados**: Dashboard dividido em serviços especializados
+- **Índices Automáticos**: 16 índices otimizados integrados ao schema
 - **Dashboard Otimizado**: Queries mais eficientes com índices estratégicos
 - **Prisma Accelerate**: Configuração condicional baseada no tipo de conexão
+- **Ordenação Backend**: Tipos de capacidade ordenados automaticamente
 
 ### 🔧 **Ferramentas de Desenvolvimento**
+- **Scripts Expandidos**: `seed:tipos-capacidades` e `seed:capacidades`
 - **check-tables.js**: Utilitário para verificar estrutura do banco
-- **Seeders Robustos**: Eliminam dados existentes antes de inserir novos
+- **VS Code Debug**: Configurações prontas para debug em `.vscode/launch.json`
 - **Compatibilidade**: Suporte completo ao Prisma v6.14.0
+- **Documentação**: Arquivo `capacidades.md` com estrutura completa
 
 ## 🤝 Contribuição
 1. Faça o fork do projeto
