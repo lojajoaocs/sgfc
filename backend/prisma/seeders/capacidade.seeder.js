@@ -22,7 +22,7 @@ export default async function capacidadeSeed() {
             tipoMap[tipo.codigo] = tipo.id;
         });
 
-        const requiredTypes = ['ADMIN', 'GERENCIAMENTO_USUARIOS', 'VISUALIZACAO_MENU', 'REGISTROS_CAIXA', 'REGISTROS_DESPESAS', 'VENDAS_CORPORATIVAS', 'CADASTROS_FUNCOES', 'CADASTROS_LOJAS', 'CADASTROS_METAS', 'CADASTROS_CAMPANHAS', 'PONTOS_EXTRAS', 'DASHBOARD_VISUALIZACOES', 'AUTORIZACOES', 'INSERIR', 'DELETAR', 'ATUALIZAR', 'VISUALIZAR'];
+        const requiredTypes = ['ADMIN', 'GERENCIAMENTO_USUARIOS', 'VISUALIZACAO_MENU', 'REGISTROS_CAIXA', 'REGISTROS_DESPESAS', 'VENDAS_CORPORATIVAS', 'CADASTROS_FUNCOES', 'CADASTROS_LOJAS', 'CADASTROS_METAS', 'CADASTROS_CAMPANHAS', 'PONTOS_EXTRAS', 'DASHBOARD_VISUALIZACOES', 'AUTORIZACOES'];
         const missingTypes = requiredTypes.filter(type => !tipoMap[type]);
         
         if (missingTypes.length > 0) {

@@ -1,6 +1,8 @@
 import dotenv from 'dotenv';
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
+import tipoCapacidadeSeed from "./backend/prisma/seeders/tipo_capacidade.seeder.js";
+import capacidadeSeed from "./backend/prisma/seeders/capacidade.seeder.js";
 
 // Load environment
 dotenv.config();
@@ -19,7 +21,7 @@ const Regiao = {
 };
 
 async function seedDatabase() {
-  console.log("🌱 Iniciando seed do banco de dados...");
+  console.log("ðŸŒ± Iniciando seed do banco de dados...");
 
   try {
     console.log("Testing prisma connection...");
@@ -28,8 +30,8 @@ async function seedDatabase() {
     
     console.log("Available models:", Object.keys(prisma).filter(key => typeof prisma[key] === 'object' && prisma[key].findMany).slice(0, 5));
     
-    // 1. Campanhas (sem dependências)
-    console.log("📋 1/10 - Seeding campanhas...");
+    // 1. Campanhas (sem dependÃªncias)
+    console.log("ðŸ“‹ 1/10 - Seeding campanhas...");
     console.log("About to call prisma.Campanha.deleteMany...");
     await prisma.Campanha.deleteMany({});
     const campanha = await prisma.Campanha.create({
@@ -38,50 +40,20 @@ async function seedDatabase() {
         descricao: "CAMP_INICIAL"
       }
     });
-    console.log("✅ Campanha criada");
+    console.log("âœ… Campanha criada");
 
     // 2. Tipos de Capacidade
-    console.log("📋 2/10 - Seeding tipos de capacidade...");
-    await prisma.Tipo_Capacidade.deleteMany({});
-    await prisma.Tipo_Capacidade.createMany({
-      data: [
-        { descricao: "Capacidade de inserir/gravar", codigo: "INSERIR" },
-        { descricao: "Capacidade de deletar", codigo: "DELETAR" },
-        { descricao: "Capacidade de atualizar", codigo: "ATUALIZAR" },
-        { descricao: "Capacidade de visualizar", codigo: "VISUALIZAR" },
-        { descricao: "Administrador", codigo: "ADMIN" },
-      ]
-    });
-    console.log("✅ Tipos de capacidade criados");
+    console.log("ðŸ“‹ 2/10 - Seeding tipos de capacidade...");
+    await tipoCapacidadeSeed();
+    console.log("âœ… Tipos de capacidade criados");
 
-    // 3. Capacidades
-    console.log("📋 3/10 - Seeding capacidades...");
-    await prisma.Capacidade.deleteMany({});
-    const tiposCapacidade = await prisma.Tipo_Capacidade.findMany();
-    const inserir = tiposCapacidade.find(t => t.codigo === "INSERIR");
-    const deletar = tiposCapacidade.find(t => t.codigo === "DELETAR");
-    const atualizar = tiposCapacidade.find(t => t.codigo === "ATUALIZAR");
-    const visualizar = tiposCapacidade.find(t => t.codigo === "VISUALIZAR");
-    const admin = tiposCapacidade.find(t => t.codigo === "ADMIN");
+    // 3. Capacidades  
+    console.log("ðŸ“‹ 3/10 - Seeding capacidades...");
+    await capacidadeSeed();
+    console.log("âœ… Capacidades criadas");
 
-    await prisma.Capacidade.createMany({
-      data: [
-        { descricao: "Inserir Capacidade", codigo: "INS_CAPACIDADE", tipo_capacidade_id: inserir.id },
-        { descricao: "Inserir Usuario", codigo: "INS_USUARIO", tipo_capacidade_id: inserir.id },
-        { descricao: "Inserir Despesa", codigo: "INS_DESPESA", tipo_capacidade_id: inserir.id },
-        { descricao: "Inserir Caixa", codigo: "INS_CAIXA", tipo_capacidade_id: inserir.id },
-        { descricao: "inserir Funcao", codigo: "INS_FUNCAO", tipo_capacidade_id: inserir.id },
-        { descricao: "inserir Meta", codigo: "INS_META", tipo_capacidade_id: inserir.id },
-        { descricao: "Capacidade de deleta usuario", codigo: "DEL_USER", tipo_capacidade_id: deletar.id },
-        { descricao: "Capacidade de atualizar usuario", codigo: "ATL_USER", tipo_capacidade_id: atualizar.id },
-        { descricao: "Capacidade de visualizar usuario", codigo: "VIS_USER", tipo_capacidade_id: visualizar.id },
-        { descricao: "Capacidade de Administrador", codigo: "ADMIN", tipo_capacidade_id: admin.id },
-      ]
-    });
-    console.log("✅ Capacidades criadas");
-
-    // 4. Funções
-    console.log("📋 4/10 - Seeding funções...");
+    // 4. FunÃ§Ãµes
+    console.log("ðŸ“‹ 4/10 - Seeding funÃ§Ãµes...");
     await prisma.Funcao.deleteMany({});
     await prisma.Funcao.createMany({
       data: [
@@ -94,26 +66,58 @@ async function seedDatabase() {
         { nome: "Supervisor", codigo: "SUPERVISOR", nivel_acesso: "SUPERVISOR" },
       ]
     });
-    console.log("✅ Funções criadas");
+    console.log("âœ… FunÃ§Ãµes criadas");
 
     // 5. Users
-    console.log("📋 5/10 - Seeding users...");
-    await prisma.User.deleteMany({});
+    console.log("ðŸ“‹ 5/10 - Seeding users...");
+    
+    // Check if default users already exist
+    const defaultUsers = [
+      { email: "admin@admin.com", username: "admin" },
+      { email: "consultor@admin.com", username: "consultor" },
+      { email: "user@admin.com", username: "user" }
+    ];
+    
     const password = "123456";
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(password, salt);
     
-    await prisma.User.createMany({
-      data: [
-        { email: "admin@admin.com", password: hashedPassword, username: "admin" },
-        { email: "consultor@admin.com", password: hashedPassword, username: "consultor" },
-        { email: "user@admin.com", password: hashedPassword, username: "user" },
-      ]
-    });
-    console.log("✅ Users criados");
+    let usersCreated = 0;
+    
+    for (const defaultUser of defaultUsers) {
+      // Check if user already exists
+      const existingUser = await prisma.User.findFirst({
+        where: {
+          OR: [
+            { email: defaultUser.email },
+            { username: defaultUser.username }
+          ]
+        }
+      });
+      
+      if (!existingUser) {
+        await prisma.User.create({
+          data: {
+            email: defaultUser.email,
+            username: defaultUser.username,
+            password: hashedPassword
+          }
+        });
+        usersCreated++;
+        console.log(`  âœ… Usuario ${defaultUser.username} criado`);
+      } else {
+        console.log(`  â„¹ï¸ Usuario ${defaultUser.username} jÃ¡ existe`);
+      }
+    }
+    
+    if (usersCreated > 0) {
+      console.log(`✅ ${usersCreated} novos usuarios criados`);
+    } else {
+      console.log("✅ Todos os usuarios padrao ja existem");
+    }
 
     // 5.1. Connect users with ADMIN capacity
-    console.log("📋 5.1/10 - Connecting users with ADMIN capacity...");
+    console.log("ðŸ“‹ 5.1/10 - Connecting users with ADMIN capacity...");
     const adminCapacity = await prisma.Capacidade.findFirst({
       where: { codigo: "ADMIN" }
     });
@@ -131,10 +135,10 @@ async function seedDatabase() {
         }
       });
     }
-    console.log("✅ Users connected to ADMIN capacity");
+    console.log("âœ… Users connected to ADMIN capacity");
 
     // 6. Lojas
-    console.log("📋 6/10 - Seeding lojas...");
+    console.log("ðŸ“‹ 6/10 - Seeding lojas...");
     await prisma.Loja.deleteMany({});
     const lojas = await prisma.Loja.createManyAndReturn({
       data: [
@@ -143,10 +147,10 @@ async function seedDatabase() {
         { nome: "Loja Filial Sudeste", codigo: "LOJA3", regiao: Regiao.Sudeste },
       ]
     });
-    console.log("✅ Lojas criadas");
+    console.log("âœ… Lojas criadas");
 
     // 6.1. LojaCampanha relationships
-    console.log("📋 6.1/10 - Creating loja-campanha relationships...");
+    console.log("ðŸ“‹ 6.1/10 - Creating loja-campanha relationships...");
     await prisma.LojaCampanha.deleteMany({});
     await prisma.LojaCampanha.createMany({
       data: lojas.map(loja => ({
@@ -154,10 +158,10 @@ async function seedDatabase() {
         campanha_id: campanha.id
       }))
     });
-    console.log("✅ Loja-campanha relationships created");
+    console.log("âœ… Loja-campanha relationships created");
 
     // 6.2. Create LojaFuncionario relationships (all users working in the same loja)
-    console.log("📋 6.2/10 - Creating user-loja-function relationships...");
+    console.log("ðŸ“‹ 6.2/10 - Creating user-loja-function relationships...");
     await prisma.LojaFuncionario.deleteMany({});
     
     const adminFunction = await prisma.Funcao.findFirst({
@@ -178,28 +182,28 @@ async function seedDatabase() {
     await prisma.LojaFuncionario.createMany({
       data: lojaFuncionarioData
     });
-    console.log("✅ User-loja-function relationships created (all users in Loja Principal)");
+    console.log("âœ… User-loja-function relationships created (all users in Loja Principal)");
 
     // 7. Tipos de Pagamento
-    console.log("📋 7/10 - Seeding tipos de pagamento...");
+    console.log("ðŸ“‹ 7/10 - Seeding tipos de pagamento...");
     await prisma.Tipo_Pagamento.deleteMany({});
     await prisma.Tipo_Pagamento.createMany({
       data: [
-        { descricao: "Cartão de Crédito", tipo: "CARTAO_CREDITO", ativo: true },
-        { descricao: "Cartão de Crédito Parcelado", tipo: "CARTAO_CREDITO_PARCELADO", ativo: true },
-        { descricao: "Cartão de Débito", tipo: "CARTAO_DEBITO", ativo: true },
+        { descricao: "CartÃ£o de CrÃ©dito", tipo: "CARTAO_CREDITO", ativo: true },
+        { descricao: "CartÃ£o de CrÃ©dito Parcelado", tipo: "CARTAO_CREDITO_PARCELADO", ativo: true },
+        { descricao: "CartÃ£o de DÃ©bito", tipo: "CARTAO_DEBITO", ativo: true },
         { descricao: "Dinheiro", tipo: "DINHEIRO", ativo: true },
         { descricao: "Cheque", tipo: "CHEQUE", ativo: false },
         { descricao: "Boleto", tipo: "BOLETO", ativo: true },
-        { descricao: "Cartão Alimentação", tipo: "CARTAO_ALIMENTACAO", ativo: true },
+        { descricao: "CartÃ£o AlimentaÃ§Ã£o", tipo: "CARTAO_ALIMENTACAO", ativo: true },
         { descricao: "Vale Presente", tipo: "VALE_PRESENTE", ativo: true },
         { descricao: "PIX", tipo: "PIX", ativo: true }
       ]
     });
-    console.log("✅ Tipos de pagamento criados");
+    console.log("âœ… Tipos de pagamento criados");
 
     // 8. Categorias de Pagamento
-    console.log("📋 8/10 - Seeding categorias de pagamento...");
+    console.log("ðŸ“‹ 8/10 - Seeding categorias de pagamento...");
     await prisma.Categoria_Pagamento.deleteMany({});
     const tiposPagamento = await prisma.Tipo_Pagamento.findMany();
     const cartaoCredito = tiposPagamento.find(t => t.tipo === 'CARTAO_CREDITO');
@@ -211,13 +215,13 @@ async function seedDatabase() {
     
     await prisma.Categoria_Pagamento.createMany({
       data: [
-        // Cartão de Crédito - Bandeiras
+        // CartÃ£o de CrÃ©dito - Bandeiras
         { nome: "Cielo", tipo_pagamento_id: cartaoCredito.id, ativo: true },
         { nome: "Mastercard", tipo_pagamento_id: cartaoCredito.id, ativo: true },
         { nome: "Amex", tipo_pagamento_id: cartaoCredito.id, ativo: true },
         { nome: "Dinners", tipo_pagamento_id: cartaoCredito.id, ativo: true },
         { nome: "Elo", tipo_pagamento_id: cartaoCredito.id, ativo: true },
-        // Cartão de Crédito Parcelado - Mesmas Bandeiras
+        // CartÃ£o de CrÃ©dito Parcelado - Mesmas Bandeiras
         { nome: "Cielo Parcelado", tipo_pagamento_id: cartaoCreditoParcelado.id, ativo: true },
         { nome: "Mastercard Parcelado", tipo_pagamento_id: cartaoCreditoParcelado.id, ativo: true },
         { nome: "Amex Parcelado", tipo_pagamento_id: cartaoCreditoParcelado.id, ativo: true },
@@ -230,10 +234,10 @@ async function seedDatabase() {
         { nome: "Vale Presente", tipo_pagamento_id: valePresenteTipo.id, ativo: true },
       ]
     });
-    console.log("✅ Categorias de pagamento criadas");
+    console.log("âœ… Categorias de pagamento criadas");
 
     // 9. Tipos de Despesa
-    console.log("📋 9/10 - Seeding tipos de despesa...");
+    console.log("ðŸ“‹ 9/10 - Seeding tipos de despesa...");
     await prisma.Tipo_Despesa.deleteMany({});
     await prisma.Tipo_Despesa.createMany({
       data: [
@@ -243,13 +247,13 @@ async function seedDatabase() {
         { nome: "Despesas Financeiras", ativo: true },
         { nome: "Despesas com Pessoal", ativo: true },
         { nome: "Despesas de Marketing", ativo: true },
-        { nome: "Manutenção e Reparos", ativo: true },
+        { nome: "ManutenÃ§Ã£o e Reparos", ativo: true },
       ]
     });
-    console.log("✅ Tipos de despesa criados");
+    console.log("âœ… Tipos de despesa criados");
 
     // 10. Categorias de Despesa
-    console.log("📋 10/10 - Seeding categorias de despesa...");
+    console.log("ðŸ“‹ 10/10 - Seeding categorias de despesa...");
     await prisma.Categoria_Despesa.deleteMany({});
     const tiposDespesa = await prisma.Tipo_Despesa.findMany();
     const operacional = tiposDespesa.find(t => t.nome.includes('Operacionais'));
@@ -260,33 +264,33 @@ async function seedDatabase() {
     await prisma.Categoria_Despesa.createMany({
       data: [
         // Despesas Operacionais
-        { nome: "Energia Elétrica", tipo_despesa_id: operacional.id, ativo: true },
-        { nome: "Água e Esgoto", tipo_despesa_id: operacional.id, ativo: true },
+        { nome: "Energia ElÃ©trica", tipo_despesa_id: operacional.id, ativo: true },
+        { nome: "Ãgua e Esgoto", tipo_despesa_id: operacional.id, ativo: true },
         { nome: "Internet e Telefone", tipo_despesa_id: operacional.id, ativo: true },
         { nome: "Aluguel", tipo_despesa_id: operacional.id, ativo: true },
-        { nome: "Segurança", tipo_despesa_id: operacional.id, ativo: true },
+        { nome: "SeguranÃ§a", tipo_despesa_id: operacional.id, ativo: true },
         // Despesas Administrativas
-        { nome: "Material de Escritório", tipo_despesa_id: administrativo.id, ativo: true },
-        { nome: "Software e Licenças", tipo_despesa_id: administrativo.id, ativo: true },
+        { nome: "Material de EscritÃ³rio", tipo_despesa_id: administrativo.id, ativo: true },
+        { nome: "Software e LicenÃ§as", tipo_despesa_id: administrativo.id, ativo: true },
         { nome: "Contabilidade", tipo_despesa_id: administrativo.id, ativo: true },
         // Despesas com Pessoal
-        { nome: "Salários", tipo_despesa_id: pessoal.id, ativo: true },
-        { nome: "Benefícios", tipo_despesa_id: pessoal.id, ativo: true },
+        { nome: "SalÃ¡rios", tipo_despesa_id: pessoal.id, ativo: true },
+        { nome: "BenefÃ­cios", tipo_despesa_id: pessoal.id, ativo: true },
         { nome: "Encargos Sociais", tipo_despesa_id: pessoal.id, ativo: true },
         // Despesas de Vendas
-        { nome: "Comissões", tipo_despesa_id: vendas.id, ativo: true },
+        { nome: "ComissÃµes", tipo_despesa_id: vendas.id, ativo: true },
         { nome: "Frete e Entregas", tipo_despesa_id: vendas.id, ativo: true },
       ]
     });
-    console.log("✅ Categorias de despesa criadas");
+    console.log("âœ… Categorias de despesa criadas");
 
-    console.log("\n🎉 Seed concluído com sucesso!");
-    console.log("\n📊 Dados criados:");
+    console.log("\nðŸŽ‰ Seed concluÃ­do com sucesso!");
+    console.log("\nðŸ“Š Dados criados:");
     console.log(`  - 1 Campanha`);
-    console.log(`  - 5 Tipos de Capacidade`);
-    console.log(`  - 10 Capacidades`);
-    console.log(`  - 7 Funções`);
-    console.log(`  - 3 Users (com capacidade e função ADMIN)`);
+    console.log(`  - 13 Tipos de Capacidade`);
+    console.log(`  - 105 Capacidades`);
+    console.log(`  - 7 FunÃ§Ãµes`);
+    console.log(`  - 3 Users (com capacidade e funÃ§Ã£o ADMIN)`);
     console.log(`  - 3 Lojas com relacionamentos de campanha`);
     console.log(`  - 3 LojaFuncionario relationships (todos na Loja Principal)`);
     console.log(`  - 9 Tipos de Pagamento (incluindo Vale Presente)`);
@@ -295,7 +299,7 @@ async function seedDatabase() {
     console.log(`  - 13 Categorias de Despesa`);
 
   } catch (error) {
-    console.error("❌ Erro durante o seed:", error);
+    console.error("âŒ Erro durante o seed:", error);
     throw error;
   } finally {
     await prisma.$disconnect();

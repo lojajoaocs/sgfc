@@ -12,6 +12,7 @@
     "start:dev": "nodemon backend/server.js",
     "add-indexes": "node backend/scripts/simple-add-indexes.js",
     "seed": "node seed-database.js",
+    "seed:production": "node seed-production.js",
     "seed:capacidades": "node seed-capacidades.js",
     "seed:tipos-capacidades": "node seed-tipos-capacidades.js",
     "seed:categorias-pagamento": "node seed-categorias-pagamento.js",
