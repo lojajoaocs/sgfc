@@ -10,8 +10,8 @@ console.log('DATABASE_URL loaded:', !!process.env.DATABASE_URL);
 const prisma = new PrismaClient();
 
 // Safe seeder functions
-import tipoCapacidadeSeed from "./backend/prisma/seeders/tipo_capacidade.seeder.js";
-import capacidadeSeed from "./backend/prisma/seeders/capacidade.seeder.js";
+import tipoCapacidadeSeed from "./prisma/seeders/tipo_capacidade.seeder.js";
+import capacidadeSeed from "./prisma/seeders/capacidade.seeder.js";
 
 async function seedProductionSafe() {
   try {
@@ -49,7 +49,7 @@ async function seedProductionSafe() {
       console.log(`🔄 Encontrados ${existingTipos} tipos, atualizando para estrutura moderna...`);
       
       // Use the safe seeder that checks for existing data
-      const tipoCapacidadeModule = await import('./backend/prisma/seeders/tipo_capacidade.seeder.js');
+      const tipoCapacidadeModule = await import('./prisma/seeders/tipo_capacidade.seeder.js');
       const tipoCapacidadeSeedSafe = tipoCapacidadeModule.default;
       
       // Temporarily modify the seeder to not delete existing data
@@ -77,7 +77,7 @@ async function seedProductionSafe() {
         console.log(`⚠️  Tipos faltantes detectados: ${missingTypes.join(', ')}`);
         console.log('🔄 Executando atualização segura...');
         
-        const tipoCapacidadeModule = await import('./backend/prisma/seeders/tipo_capacidade.seeder.js');
+        const tipoCapacidadeModule = await import('./prisma/seeders/tipo_capacidade.seeder.js');
         const tipoCapacidadeSeedSafe = tipoCapacidadeModule.default;
         await tipoCapacidadeSeedSafe();
       } else {
@@ -92,7 +92,7 @@ async function seedProductionSafe() {
     if (existingCapacidades < 50) { // Arbitrary threshold for "modern" capacity system
       console.log(`🔄 Encontradas ${existingCapacidades} capacidades, atualizando para estrutura moderna...`);
       
-      const capacidadeModule = await import('./backend/prisma/seeders/capacidade.seeder.js');
+      const capacidadeModule = await import('./prisma/seeders/capacidade.seeder.js');
       const capacidadeSeedSafe = capacidadeModule.default;
       await capacidadeSeedSafe();
       
@@ -237,7 +237,7 @@ async function seedProductionSafe() {
 
     // 6. Check and seed Lojas (safe)
     console.log('\n📋 6/10 - Verificando lojas...');
-    const existingLojas = await prisma.Loja.count();
+    const existingLojas = await prisma.loja.count();
     
     if (existingLojas === 0) {
       const lojas = [
@@ -246,7 +246,7 @@ async function seedProductionSafe() {
         { nome: "Loja Filial Sudeste", codigo: "LOJA3", regiao: "Sudeste" },
       ];
       
-      await prisma.Loja.createMany({ data: lojas });
+      await prisma.loja.createMany({ data: lojas });
       console.log('✅ Lojas criadas');
     } else {
       console.log(`ℹ️  ${existingLojas} loja(s) já existem - pulando`);
@@ -446,7 +446,7 @@ async function seedProductionSafe() {
       capacidades: await prisma.capacidade.count(),
       funcoes: await prisma.funcao.count(),
       users: await prisma.user.count(),
-      lojas: await prisma.Loja.count(),
+      lojas: await prisma.loja.count(),
       tiposPagamento: await prisma.tipo_pagamento.count(),
       categoriasPagamento: await prisma.categoria_pagamento.count(),
       tiposDespesa: await prisma.tipo_despesa.count(),

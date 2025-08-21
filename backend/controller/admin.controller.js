@@ -146,7 +146,7 @@ export const getComprehensiveDashboardAdmin = async (req, res, next) => {
 
         // Get additional counts for summary
         const [storeCount, userCount] = await Promise.all([
-            prisma.Loja.count({ where: { ativo: true } }),
+            prisma.loja.count({ where: { ativo: true } }),
             prisma.user.count()
         ]);
 

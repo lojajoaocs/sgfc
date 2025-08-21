@@ -414,7 +414,7 @@ export const getStorePerformance = async (req, res, next) => {
         const currentYear = today.getFullYear();
 
         // Get all lojas or just the user's lojas based on permissions
-        const lojas = await prisma.Loja.findMany({
+        const lojas = await prisma.loja.findMany({
             where: isAdmin ? {} : { id: { in: userLojaIds } },
             orderBy: { nome: 'asc' }
         });
@@ -1162,7 +1162,7 @@ async function getTopStoresForUser(isAdmin, userLojaIds, currentMonth, currentYe
     // Safety check for userLojaIds
     const safeUserLojaIds = Array.isArray(userLojaIds) && userLojaIds.length > 0 ? userLojaIds : [];
     
-    const lojas = await prisma.Loja.findMany({
+    const lojas = await prisma.loja.findMany({
         where: isAdmin ? {} : (safeUserLojaIds.length > 0 ? { id: { in: safeUserLojaIds } } : { id: 'non-existent' }),
         take: 3,
         orderBy: { nome: 'asc' }

@@ -13,7 +13,7 @@ export default async function lojaSeed() {
 
     try {
         // Delete existing records first
-        await prisma.Loja.deleteMany({});
+        await prisma.loja.deleteMany({});
         console.log("🗑️ Registros existentes de lojas removidos");
 
         const users = await prisma.user.findMany({
@@ -33,7 +33,7 @@ export default async function lojaSeed() {
         return false;
         }
 
-        const createdLojas = await prisma.Loja.createMany({
+        const createdLojas = await prisma.loja.createMany({
             data: [
                 {
                     nome: "Loja Exemplo 1",

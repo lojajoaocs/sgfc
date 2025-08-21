@@ -139,8 +139,8 @@ async function seedDatabase() {
 
     // 6. Lojas
     console.log("ðŸ“‹ 6/10 - Seeding lojas...");
-    await prisma.Loja.deleteMany({});
-    const lojas = await prisma.Loja.createManyAndReturn({
+    await prisma.loja.deleteMany({});
+    const lojas = await prisma.loja.createManyAndReturn({
       data: [
         { nome: "Loja Principal", codigo: "LOJA1", regiao: Regiao.Sul },
         { nome: "Loja Filial Norte", codigo: "LOJA2", regiao: Regiao.Norte },
@@ -169,7 +169,7 @@ async function seedDatabase() {
     });
     
     const usersForRelation = await prisma.user.findMany();
-    const lojasForRelation = await prisma.Loja.findMany();
+    const lojasForRelation = await prisma.loja.findMany();
     
     // Connect all users to the first loja (Loja Principal) with ADMIN function
     const mainLoja = lojasForRelation[0]; // Loja Principal

@@ -1,5 +1,5 @@
 import prisma from '../db/db.js';
-import { centsToMoneyBRL } from '../services/moneytocents.service.js';
+import { centsToMoneyBRL } from './moneytocents.service.js';
 
 // Fix missing import
 if (!prisma) {

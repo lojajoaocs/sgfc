@@ -14,7 +14,7 @@ export default async function lojaFuncionarioSeed() {
             }
         });
         
-        const lojas = await prisma.Loja.findMany({
+        const lojas = await prisma.loja.findMany({
             select: {
                 id: true,
             }

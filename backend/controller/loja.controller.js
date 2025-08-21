@@ -7,7 +7,7 @@ import { objectIncludesLoja, objectIncludesLojaFull } from "../lib/utils/objecst
 export const getLoja = async (req, res, next) => {
     const { id } = req.body;
 try {
-    const loja = await prisma.Loja.findUnique({
+    const loja = await prisma.loja.findUnique({
         where: {
             id: id
         },
@@ -29,7 +29,7 @@ export const createLoja = async (req, res, next) => {
         const {codigo, nome, endereco, cidade, estado, regiao, campanha_id} = req.body;
             
         
-        const newRegister = await prisma.Loja.create({
+        const newRegister = await prisma.loja.create({
             data: {
                 codigo: codigo,
                 nome: nome,
@@ -51,7 +51,7 @@ export const createLoja = async (req, res, next) => {
         }
 
         // Fetch the created loja with its relationships
-        const lojaWithRelations = await prisma.Loja.findUnique({
+        const lojaWithRelations = await prisma.loja.findUnique({
             where: {
                 id: newRegister.id
             },
@@ -77,7 +77,7 @@ export const deleteLoja = async (req, res, next) => {
     try {
         const { id } = req.body;
        
-        const loja = await prisma.Loja.delete({
+        const loja = await prisma.loja.delete({
             where: {
                 id: id
             }
@@ -110,7 +110,7 @@ export const updateLoja = async (req, res, next) => {
     const { id } = req.body;
 
     try {
-        let loja = await prisma.Loja.findUnique({
+        let loja = await prisma.loja.findUnique({
             where: {
                 id: id
             },
@@ -127,7 +127,7 @@ export const updateLoja = async (req, res, next) => {
         // Start a transaction to ensure all operations succeed or fail together
         const result = await prisma.$transaction(async (prisma) => {
             // Update the loja
-            const updatedLoja = await prisma.Loja.update({
+            const updatedLoja = await prisma.loja.update({
                 where: {
                     id: id
                 },
@@ -177,7 +177,7 @@ export const updateLoja = async (req, res, next) => {
             }
 
             // Fetch the updated loja with all its relationships
-            return await prisma.Loja.findUnique({
+            return await prisma.loja.findUnique({
                 where: {
                     id: id
                 },
@@ -195,7 +195,7 @@ export const updateLoja = async (req, res, next) => {
 
 export const getAllLoja = async (req, res, next) => {
     try {
-        const loja = await prisma.Loja.findMany({
+        const loja = await prisma.loja.findMany({
             relationLoadStrategy: "join",
             include: objectIncludesLojaFull,
         });

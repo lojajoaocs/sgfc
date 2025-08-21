@@ -1,6 +1,6 @@
 import 'dotenv/config';
-import capacidadeSeed from './backend/prisma/seeders/capacidade.seeder.js';
-import prisma from './backend/db/db.js';
+import capacidadeSeed from './prisma/seeders/capacidade.seeder.js';
+import prisma from './db/db.js';
 
 async function main() {
     console.log("🚀 Executando seed de capacidades...");

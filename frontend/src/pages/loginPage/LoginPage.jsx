@@ -4,7 +4,8 @@ import { BsGoogle } from "react-icons/bs";
 import { BsMicrosoft } from 'react-icons/bs';
 import logo from '../../assets/sgccs1.jpeg';
 import { instance } from '../../services/axios';
-import { getfuncao } from '../../services/getFuncao';
+
+import { isUserAdmin } from '../../utils/adminCheck';
 import Loading from '../../components/Loading';
 import { toast } from 'react-toastify';
 
@@ -48,9 +49,9 @@ export default function LoginPage () {
         if (token) {
             localStorage.setItem('token', token);
             try {
-                const codigoFuncao = await getfuncao();
+                const userIsAdmin = await isUserAdmin();
                 setIsLoading(false);
-                if (codigoFuncao === 'ADMIN') {
+                if (userIsAdmin) {
                     navigate('/admin');
                 } else {
                     navigate('/home');
@@ -91,9 +92,9 @@ export default function LoginPage () {
             console.log('Success:', response.data);
             localStorage.setItem('token', response.data.token);
 
-            const codigoFuncao = await getfuncao();
+            const userIsAdmin = await isUserAdmin();
 
-            if (codigoFuncao === 'ADMIN') {
+            if (userIsAdmin) {
                 setIsLoading(false);
                 navigate('/admin');
             } else {
