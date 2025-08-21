@@ -45,7 +45,7 @@ export const createLojaCampanha = async (req, res, next) => {
         if (existingAssociation) {
             return res.status(409).json({ 
                 error: "This loja is already associated with this campanha",
-                lojaCampanha: existingAssociation
+                loja_campanha: existingAssociation
             });
         }
         

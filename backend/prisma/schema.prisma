@@ -181,7 +181,7 @@ model loja_campanha {
 
 model loja_funcionario {
     id        String @id @default(uuid())
-    user      user   @relation(fields: [user_id], references: [id], onDelete: Cascade)
+    usuario   user   @relation(fields: [user_id], references: [id], onDelete: Cascade)
     user_id   String
     loja      loja   @relation(fields: [loja_id], references: [id], onDelete: Cascade)
     loja_id   String
@@ -211,7 +211,7 @@ model meta {
     updated_at            DateTime @updatedAt
     loja_campanha_id      String
 
-    lojaCampanha loja_campanha @relation(fields: [loja_campanha_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    loja_campanha loja_campanha @relation(fields: [loja_campanha_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
 
     metasIndividuais meta_individual[]
 
@@ -261,7 +261,7 @@ model ponto_extra_funcionario {
     ponto_extra_id String
     funcao_id      String
 
-    user       user        @relation(fields: [user_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    usuario    user        @relation(fields: [user_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
     pontoExtra ponto_extra @relation(fields: [ponto_extra_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
     funcao     funcao      @relation(fields: [funcao_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
 }
@@ -474,7 +474,7 @@ model venda_corporativa_funcionario {
     funcao_id            String
 
     vendaCorporativa venda_corporativa @relation(fields: [venda_corporativa_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
-    user             user              @relation(fields: [user_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    usuario          user              @relation(fields: [user_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
     funcao           funcao            @relation(fields: [funcao_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
 
     @@unique([user_id, venda_corporativa_id])

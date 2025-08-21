@@ -426,12 +426,12 @@ export const getStorePerformance = async (req, res, next) => {
                 mes_final: { gte: currentMonth },
                 ano_inicial: { lte: currentYear },
                 ano_final: { gte: currentYear },
-                lojaCampanha: {
+                loja_campanha: {
                     loja_id: isAdmin ? undefined : { in: userLojaIds }
                 }
             },
             include: {
-                lojaCampanha: {
+                loja_campanha: {
                     include: {
                         loja: true
                     }
@@ -619,7 +619,7 @@ export const getUserDashboard = async (req, res, next) => {
             include: {
                 meta: {
                     include: {
-                        lojaCampanha: {
+                        loja_campanha: {
                             include: {
                                 loja: true
                             }
@@ -817,7 +817,7 @@ export const getUserDashboard = async (req, res, next) => {
 
         // Format the response
         const userDashboard = {
-            user: {
+            usuario: {
                 id: user.id,
                 username: user.username,
                 email: user.email,
@@ -882,7 +882,7 @@ export const getUserMetaProgress = async (req, res, next) => {
             include: {
                 meta: {
                     include: {
-                        lojaCampanha: {
+                        loja_campanha: {
                             include: {
                                 loja: true,
                                 campanha: true
@@ -1046,7 +1046,7 @@ export const getComprehensiveDashboard = async (req, res, next) => {
             recentActivities: recentActivity,
             storePerformance: isAdmin ? storePerformance : null,
             userMetaProgress,
-            user: {
+            usuario: {
                 id: user.id,
                 username: user.username,
                 isAdmin,
@@ -1198,7 +1198,7 @@ async function getTopStoresForUser(isAdmin, userLojaIds, currentMonth, currentYe
         // Get real meta for this store from database
         const metaData = await prisma.meta.findFirst({
             where: {
-                lojaCampanha: {
+                loja_campanha: {
                     loja_id: loja.id
                 },
                 mes_inicial: { lte: currentMonth },
@@ -1243,7 +1243,7 @@ async function getUserMetaProgressData(userId, currentMonth, currentYear) {
             include: {
                 meta: {
                     include: {
-                        lojaCampanha: {
+                        loja_campanha: {
                             include: {
                                 loja: true,
                                 campanha: true

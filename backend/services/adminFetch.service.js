@@ -165,14 +165,14 @@ export const fetchMetasByStore = async (loja_id, startDate, endDate) => {
     // Fetch metas for the specified store and date range
     const metas = await prisma.meta.findMany({
         where: {
-            lojaCampanha: {
+            loja_campanha: {
                 loja_id: loja_id
             },
             data_inicial: { lte: endDate },
             data_final: { gte: startDate }
         },
         include: {
-            lojaCampanha: {
+            loja_campanha: {
                 include: {
                     loja: true
                 }
@@ -227,7 +227,7 @@ export const fetchMetasByUser = async (user_id, startDate, endDate) => {
         include: {
             meta: {
                 include: {
-                    lojaCampanha: {
+                    loja_campanha: {
                         include: {
                             loja: true
                         }
@@ -662,7 +662,7 @@ export const fetchMetas = async (loja_id, startDate, endDate) => {
     const metas = await prisma.meta.findMany({
         where: whereClause,
         include: {
-            lojaCampanha: {
+            loja_campanha: {
                 include: {
                     loja: true,
                     campanha: true

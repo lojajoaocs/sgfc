@@ -11,7 +11,7 @@ export const getPontoExtraFuncionario = async (req, res, next) => {
                 id: id
             },
             include: {
-                user: {
+                usuario: {
                     omit:{
                         password: true,
                     }
@@ -46,7 +46,7 @@ export const createPontoExtraFuncionario = async (req, res, next) => {
                 funcao_id: funcao_id
             },
             include: {
-                user: {
+                usuario: {
                    omit:{
                         password: true,
                     }
@@ -112,7 +112,7 @@ export const updatePontoExtraFuncionario = async (req, res, next) => {
                 funcao_id: funcao_id
             },
             include: {
-                user: {
+                usuario: {
                    omit:{
                         password: true,
                     }
@@ -135,7 +135,7 @@ export const getAllPontoExtraFuncionario = async (req, res, next) => {
     try {
         const pontoExtraFuncionarios = await prisma.ponto_extra_funcionario.findMany({
             include: {
-                user: {
+                usuario: {
                     omit:{
                         password: true,
                     }
@@ -190,7 +190,7 @@ export const getPontoExtraFuncionariosByPontoExtra = async (req, res, next) => {
                 ponto_extra_id: ponto_extra_id
             },
             include: {
-                user: {
+                usuario: {
                    omit:{
                         password: true,
                     }

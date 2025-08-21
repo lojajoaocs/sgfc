@@ -54,27 +54,27 @@ export default async function categoriaPagamentoSeed() {
       },
       // Cartão de Crédito Parcelado - Mesmas Bandeiras
       {
-        nome: "Cielo",
+        nome: "Cielo Parcelado",
         tipo_pagamento_id: cartaoCreditoParceladoTipo?.id || defaultTipo.id,
         ativo: true
       },
       {
-        nome: "Mastercard",
+        nome: "Mastercard Parcelado",
         tipo_pagamento_id: cartaoCreditoParceladoTipo?.id || defaultTipo.id,
         ativo: true
       },
       {
-        nome: "Amex",
+        nome: "Amex Parcelado",
         tipo_pagamento_id: cartaoCreditoParceladoTipo?.id || defaultTipo.id,
         ativo: true
       },
       {
-        nome: "Dinners",
+        nome: "Dinners Parcelado",
         tipo_pagamento_id: cartaoCreditoParceladoTipo?.id || defaultTipo.id,
         ativo: true
       },
       {
-        nome: "Elo",
+        nome: "Elo Parcelado",
         tipo_pagamento_id: cartaoCreditoParceladoTipo?.id || defaultTipo.id,
         ativo: true
       },

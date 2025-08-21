@@ -11,7 +11,7 @@ export const getLojaFuncionario = async (req, res, next) => {
                 id: id
             },
             include: {
-                user: {
+                usuario: {
                     select: {
                         id: true,
                         username: true,
@@ -67,7 +67,7 @@ export const createLojaFuncionario = async (req, res, next) => {
                 funcao_id: funcao_id
             },
             include: {
-                user: {
+                usuario: {
                     select: {
                         id: true,
                         username: true,
@@ -139,7 +139,7 @@ export const updateLojaFuncionario = async (req, res, next) => {
                 funcao_id: funcao_id
             },
             include: {
-                user: {
+                usuario: {
                     select: {
                         id: true,
                         username: true,
@@ -168,7 +168,7 @@ export const getAllLojaFuncionario = async (req, res, next) => {
     try {
         const lojaFuncionarios = await prisma.lojaFuncionario.findMany({
             include: {
-                user: {
+                usuario: {
                     select: {
                         id: true,
                         username: true,
@@ -229,7 +229,7 @@ export const getLojaFuncionariosByLoja = async (req, res, next) => {
                 loja_id: loja_id
             },
             include: {
-                user: {
+                usuario: {
                     select: {
                         id: true,
                         username: true,

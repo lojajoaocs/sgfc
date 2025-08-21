@@ -804,7 +804,7 @@ export const getUserPerformanceAdmin = async (req, res, next) => {
 
         // Prepare response
         const response = {
-            user: {
+            usuario: {
                 id: user.id,
                 username: user.username,
                 fullName: user.fullName,
@@ -1126,7 +1126,7 @@ const fetchMetas = async (loja_id, startDate, endDate) => {
             data_final: { gte: startDate }
         },
         include: {
-            lojaCampanha: {
+            loja_campanha: {
                 include: {
                     loja: true,
                     campanha: true
@@ -1626,12 +1626,12 @@ const fetchMetasByStore = async (loja_id, startDate, endDate) => {
             ativo: true,
             data_inicial: { lte: endDate },
             data_final: { gte: startDate },
-            lojaCampanha: {
+            loja_campanha: {
                 loja_id
             }
         },
         include: {
-            lojaCampanha: {
+            loja_campanha: {
                 include: {
                     loja: true,
                     campanha: true
@@ -1779,7 +1779,7 @@ const fetchUserMetaAchievement = async (user_id, startDate, endDate) => {
         include: {
             meta: {
                 include: {
-                    lojaCampanha: {
+                    loja_campanha: {
                         include: {
                             loja: true,
                             campanha: true
@@ -2585,7 +2585,7 @@ const fetchMetasWithAchievement = async (loja_id, startDate, endDate) => {
             data_final: { gte: startDate }
         },
         include: {
-            lojaCampanha: {
+            loja_campanha: {
                 include: {
                     loja: true,
                     campanha: true
@@ -2647,7 +2647,7 @@ const fetchIndividualMetasWithAchievement = async (loja_id, startDate, endDate) 
         include: {
             meta: {
                 include: {
-                    lojaCampanha: {
+                    loja_campanha: {
                         include: {
                             loja: true,
                             campanha: true
@@ -2662,7 +2662,7 @@ const fetchIndividualMetasWithAchievement = async (loja_id, startDate, endDate) 
     // Add loja filter if specified
     if (loja_id) {
         metaIndividualQuery.where.meta = {
-            lojaCampanha: {
+            loja_campanha: {
                 loja_id
             }
         };

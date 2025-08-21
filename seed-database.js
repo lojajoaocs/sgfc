@@ -3,6 +3,8 @@ import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import tipoCapacidadeSeed from "./backend/prisma/seeders/tipo_capacidade.seeder.js";
 import capacidadeSeed from "./backend/prisma/seeders/capacidade.seeder.js";
+import tipoPagamentoSeed from "./backend/prisma/seeders/tipo_pagamento.seeder.js";
+import categoriaPagamentoSeed from "./backend/prisma/seeders/categoria_pagamento.seeder.js";
 
 // Load environment
 dotenv.config();
@@ -186,54 +188,12 @@ async function seedDatabase() {
 
     // 7. Tipos de Pagamento
     console.log("ðŸ“‹ 7/10 - Seeding tipos de pagamento...");
-    await prisma.tipo_pagamento.deleteMany({});
-    await prisma.tipo_pagamento.createMany({
-      data: [
-        { descricao: "CartÃ£o de CrÃ©dito", tipo: "CARTAO_CREDITO", ativo: true },
-        { descricao: "CartÃ£o de CrÃ©dito Parcelado", tipo: "CARTAO_CREDITO_PARCELADO", ativo: true },
-        { descricao: "CartÃ£o de DÃ©bito", tipo: "CARTAO_DEBITO", ativo: true },
-        { descricao: "Dinheiro", tipo: "DINHEIRO", ativo: true },
-        { descricao: "Cheque", tipo: "CHEQUE", ativo: false },
-        { descricao: "Boleto", tipo: "BOLETO", ativo: true },
-        { descricao: "CartÃ£o AlimentaÃ§Ã£o", tipo: "CARTAO_ALIMENTACAO", ativo: true },
-        { descricao: "Vale Presente", tipo: "VALE_PRESENTE", ativo: true },
-        { descricao: "PIX", tipo: "PIX", ativo: true }
-      ]
-    });
+    await tipoPagamentoSeed();
     console.log("âœ… Tipos de pagamento criados");
 
     // 8. Categorias de Pagamento
     console.log("ðŸ“‹ 8/10 - Seeding categorias de pagamento...");
-    await prisma.categoria_pagamento.deleteMany({});
-    const tiposPagamento = await prisma.tipo_pagamento.findMany();
-    const cartaoCredito = tiposPagamento.find(t => t.tipo === 'CARTAO_CREDITO');
-    const cartaoCreditoParcelado = tiposPagamento.find(t => t.tipo === 'CARTAO_CREDITO_PARCELADO');
-    const pixTipo = tiposPagamento.find(t => t.tipo === 'PIX');
-    const dinheiroTipo = tiposPagamento.find(t => t.tipo === 'DINHEIRO');
-    const boletoTipo = tiposPagamento.find(t => t.tipo === 'BOLETO');
-    const valePresenteTipo = tiposPagamento.find(t => t.tipo === 'VALE_PRESENTE');
-    
-    await prisma.categoria_pagamento.createMany({
-      data: [
-        // CartÃ£o de CrÃ©dito - Bandeiras
-        { nome: "Cielo", tipo_pagamento_id: cartaoCredito.id, ativo: true },
-        { nome: "Mastercard", tipo_pagamento_id: cartaoCredito.id, ativo: true },
-        { nome: "Amex", tipo_pagamento_id: cartaoCredito.id, ativo: true },
-        { nome: "Dinners", tipo_pagamento_id: cartaoCredito.id, ativo: true },
-        { nome: "Elo", tipo_pagamento_id: cartaoCredito.id, ativo: true },
-        // CartÃ£o de CrÃ©dito Parcelado - Mesmas Bandeiras
-        { nome: "Cielo Parcelado", tipo_pagamento_id: cartaoCreditoParcelado.id, ativo: true },
-        { nome: "Mastercard Parcelado", tipo_pagamento_id: cartaoCreditoParcelado.id, ativo: true },
-        { nome: "Amex Parcelado", tipo_pagamento_id: cartaoCreditoParcelado.id, ativo: true },
-        { nome: "Dinners Parcelado", tipo_pagamento_id: cartaoCreditoParcelado.id, ativo: true },
-        { nome: "Elo Parcelado", tipo_pagamento_id: cartaoCreditoParcelado.id, ativo: true },
-        // Outras categorias
-        { nome: "PIX", tipo_pagamento_id: pixTipo.id, ativo: true },
-        { nome: "Dinheiro", tipo_pagamento_id: dinheiroTipo.id, ativo: true },
-        { nome: "Boleto", tipo_pagamento_id: boletoTipo.id, ativo: true },
-        { nome: "Vale Presente", tipo_pagamento_id: valePresenteTipo.id, ativo: true },
-      ]
-    });
+    await categoriaPagamentoSeed();
     console.log("âœ… Categorias de pagamento criadas");
 
     // 9. Tipos de Despesa

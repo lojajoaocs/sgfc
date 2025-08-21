@@ -11,7 +11,7 @@ export const getVendaCorporativa = async (req, res, next) => {
                 include: {
                     vendasCorporativasColaboradores:{
                         include: {
-                            user: {
+                            usuario: {
                                 omit: {
                                     password: true,
                                 }
@@ -123,7 +123,7 @@ export const getAllVendaCorporativa = async (req, res, next) => {
                include: {
                 vendasCorporativasColaboradores:{
                        include: {
-                           user: {
+                           usuario: {
                                omit: {
                                    password: true,
                                }

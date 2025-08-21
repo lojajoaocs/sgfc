@@ -63,7 +63,7 @@ export class DashboardMetasService {
         const metas = await prisma.meta.findMany({
             where: whereClause,
             include: {
-                lojaCampanha: {
+                loja_campanha: {
                     include: {
                         loja: true,
                         campanha: true
@@ -193,7 +193,7 @@ export class DashboardMetasService {
                 include: {
                     meta: {
                         include: {
-                            lojaCampanha: {
+                            loja_campanha: {
                                 include: {
                                     loja: true,
                                     campanha: true

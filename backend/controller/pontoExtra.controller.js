@@ -11,7 +11,7 @@ export const getPontoExtra = async (req, res, next) => {
             include: {
                 colaboradores:{
                     include: {
-                        user: {
+                        usuario: {
                             omit: {
                                 password: true,
                             }
@@ -119,7 +119,7 @@ export const getAllPontoExtra = async (req, res, next) => {
             include: {
                 colaboradores:{
                     include: {
-                        user: {
+                        usuario: {
                             omit: {
                                 password: true,
                             }

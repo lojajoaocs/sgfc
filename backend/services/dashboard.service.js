@@ -262,12 +262,12 @@ export class DashboardService {
                 mes_final: { gte: currentMonth },
                 ano_inicial: { lte: currentYear },
                 ano_final: { gte: currentYear },
-                lojaCampanha: {
+                loja_campanha: {
                     loja_id: isAdmin ? undefined : { in: userLojaIds }
                 }
             },
             include: {
-                lojaCampanha: {
+                loja_campanha: {
                     select: {
                         loja_id: true
                     }

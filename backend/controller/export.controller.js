@@ -172,7 +172,7 @@ export const exportMetasToExcel = async (req, res) => {
     const metas = await prisma.meta.findMany({
       where: filter,
       include: {
-        lojaCampanha: {
+        loja_campanha: {
           include: {
             loja: true,
             campanha: true
@@ -231,7 +231,7 @@ export const exportMetasToPDF = async (req, res) => {
     const metas = await prisma.meta.findMany({
       where: filter,
       include: {
-        lojaCampanha: {
+        loja_campanha: {
           include: {
             loja: true,
             campanha: true

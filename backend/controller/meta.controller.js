@@ -17,7 +17,7 @@ export const getMeta = async (req, res, next) => {
             relationLoadStrategy: "join",
             include: {
                 metasIndividuais: true,
-                lojaCampanha: {
+                loja_campanha: {
                     include: {
                         campanha: true,
                         loja: true
@@ -165,7 +165,7 @@ export const createMeta = async (req, res, next) => {
                     loja_campanha_id: lojaCampanha.id,
                 },
                 include: {
-                    lojaCampanha: {
+                    loja_campanha: {
                         include: {
                             loja: true,
                             campanha: true
@@ -282,7 +282,7 @@ export const updateMeta = async (req, res, next) => {
                 id: id
             },
             include: {
-                lojaCampanha: true
+                loja_campanha: true
             }
         });
 
@@ -385,7 +385,7 @@ export const updateMeta = async (req, res, next) => {
                     loja_campanha_id: lojaCampanhaId
                 },
                 include: {
-                    lojaCampanha: {
+                    loja_campanha: {
                         include: {
                             loja: true,
                             campanha: true
@@ -416,7 +416,7 @@ export const getAllMeta = async (req, res, next) => {
             relationLoadStrategy: "join",
             include: {
                 metasIndividuais: true,
-                lojaCampanha: {
+                loja_campanha: {
                     include: {
                         campanha: true,
                         loja: true
@@ -453,7 +453,7 @@ export const getAllMetaActive = async (req, res, next) => {
             relationLoadStrategy: "join",
             include: {
                 metasIndividuais: true,
-                lojaCampanha: {
+                loja_campanha: {
                     include: {
                         campanha: true,
                         loja: true

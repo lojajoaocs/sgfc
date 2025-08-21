@@ -90,7 +90,7 @@ export class DashboardStoresService {
                 }),
                 prisma.registro_despesa.aggregate({
                     where: {
-                        lojaId: store.id,
+                        loja_id: store.id,
                         data: { gte: startDate, lte: endDate }
                     },
                     _sum: { valor: true }
@@ -186,7 +186,7 @@ export class DashboardStoresService {
             // Regular expenses
             prisma.registro_despesa.aggregate({
                 where: {
-                    lojaId: storeId,
+                    loja_id: storeId,
                     data: { gte: startDate, lte: endDate }
                 },
                 _sum: { valor: true },

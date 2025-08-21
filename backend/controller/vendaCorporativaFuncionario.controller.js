@@ -11,7 +11,7 @@ export const getVendaCorporativaFuncionario = async (req, res, next) => {
                 id: id
             },
             include: {
-                user: {
+                usuario: {
                     omit: {
                         password: true,
                     },
@@ -69,7 +69,7 @@ export const createVendaCorporativaFuncionario = async (req, res, next) => {
                 funcao_id: funcao_id
             },
             include: {
-                user: {
+                usuario: {
                     omit: {
                         password: true,
                     }
@@ -137,7 +137,7 @@ export const updateVendaCorporativaFuncionario = async (req, res, next) => {
                 funcao_id: funcao_id
             },
             include: {
-                user: {
+                usuario: {
                    omit: {
                        password: true,
                    }
@@ -160,7 +160,7 @@ export const getAllVendaCorporativaFuncionario = async (req, res, next) => {
     try {
         const vendaCorporativaFuncionarios = await prisma.venda_corporativa_funcionario.findMany({
             include: {
-                user: {
+                usuario: {
                     omit: {
                         password: true,
                     }
@@ -215,7 +215,7 @@ export const getVendaCorporativaFuncionariosByVendaCorporativa = async (req, res
                 venda_direta_id: venda_direta_id
             },
             include: {
-                user: {
+                usuario: {
                     omit: {
                         password: true,
                     }
