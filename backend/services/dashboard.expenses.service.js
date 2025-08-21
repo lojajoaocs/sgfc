@@ -14,7 +14,7 @@ export class DashboardExpensesService {
         console.log('Getting expenses by category for period:', { startDate, endDate, lojaId });
         
         // First check total expenses in database
-        const totalExpenses = await prisma.registro_Despesa.count();
+        const totalExpenses = await prisma.registro_despesa.count();
         console.log('Total expenses in database:', totalExpenses);
         
         // Use broader date range if no data in current period
@@ -28,7 +28,7 @@ export class DashboardExpensesService {
 
         try {
             // Group expenses by tipo_despesa
-            let expensesByTipo = await prisma.registro_Despesa.groupBy({
+            let expensesByTipo = await prisma.registro_despesa.groupBy({
                 by: ['tipo_despesa_id'],
                 where: whereClause,
                 _sum: { valor: true },
@@ -81,7 +81,7 @@ export class DashboardExpensesService {
                 };
             }
 
-            const tiposDespesa = await prisma.tipo_Despesa.findMany({
+            const tiposDespesa = await prisma.tipo_despesa.findMany({
                 where: { id: { in: tipoIds } },
                 select: { id: true, nome: true }
             });
@@ -153,7 +153,7 @@ export class DashboardExpensesService {
             whereClause.lojaId = lojaId;
         }
 
-        const expenses = await prisma.registro_Despesa.findMany({
+        const expenses = await prisma.registro_despesa.findMany({
             where: whereClause,
             include: {
                 loja: true,
@@ -197,11 +197,11 @@ export class DashboardExpensesService {
         }
 
         const [currentExpenses, comparisonExpenses] = await Promise.all([
-            prisma.registro_Despesa.aggregate({
+            prisma.registro_despesa.aggregate({
                 where: whereClause,
                 _sum: { valor: true }
             }),
-            prisma.registro_Despesa.aggregate({
+            prisma.registro_despesa.aggregate({
                 where: comparisonWhereClause,
                 _sum: { valor: true }
             })

@@ -1,6 +1,6 @@
-//import { Regiao } from "@prisma/client";
+//import { regiao } from "@prisma/client";
 import pkg from '@prisma/client';
-const { PrismaClient, Regiao } = pkg;
+const { PrismaClient, regiao } = pkg;
 import prisma from "../db/db.js";
 import { objectIncludesLoja, objectIncludesLojaFull } from "../lib/utils/objecstIncludes.js";
 
@@ -42,7 +42,7 @@ export const createLoja = async (req, res, next) => {
         });
 
         if (campanha_id) {
-            await prisma.LojaCampanha.create({
+            await prisma.loja_campanha.create({
                 data: {
                     loja_id: newRegister.id,
                     campanha_id: campanha_id
@@ -56,7 +56,7 @@ export const createLoja = async (req, res, next) => {
                 id: newRegister.id
             },
             include: {
-                lojaCampanhas: {
+                loja_campanha: {
                     include: {
                         campanha: true,
                         metas: true,
@@ -116,7 +116,7 @@ export const updateLoja = async (req, res, next) => {
             },
             include: {
                 colaboradores: true,
-                lojaCampanhas: true
+                loja_campanha: true
             }
         });
        
@@ -147,13 +147,13 @@ export const updateLoja = async (req, res, next) => {
                 // Process each campaign ID
                 for (const campanha_id of campanha_ids) {
                     // Check if this loja-campanha relationship already exists
-                    const existingRelation = loja.lojaCampanhas.find(
+                    const existingRelation = loja.loja_campanha.find(
                         lc => lc.campanha_id === campanha_id
                     );
 
                     if (!existingRelation) {
                         // Create new relationship
-                        await prisma.LojaCampanha.create({
+                        await prisma.loja_campanha.create({
                             data: {
                                 loja_id: id,
                                 campanha_id: campanha_id
@@ -166,7 +166,7 @@ export const updateLoja = async (req, res, next) => {
             // Handle removing campaign relationships if remove_campanha_ids is provided
             if (remove_campanha_ids && Array.isArray(remove_campanha_ids) && remove_campanha_ids.length > 0) {
                 // Delete the specified loja-campanha relationships
-                await prisma.LojaCampanha.deleteMany({
+                await prisma.loja_campanha.deleteMany({
                     where: {
                         loja_id: id,
                         campanha_id: {
@@ -205,7 +205,7 @@ export const getAllLoja = async (req, res, next) => {
        /*  const transformedLojas = loja.map(loja => ({
             ...loja,
             // Add a campanhas array with the associated campaigns
-            campanhas: loja.lojaCampanhas.map(lc => lc.campanha)
+            campanhas: loja.loja_campanha.map(lc => lc.campanha)
         })); */
         
         res.status(200).json(loja);
@@ -274,7 +274,7 @@ export const getLojaCampanhaByLoja = async (req, res, next) => {
         }
         
         // Find all LojaCampanha records for this loja
-        const lojaCampanhas = await prisma.LojaCampanha.findMany({
+        const lojaCampanhas = await prisma.loja_campanha.findMany({
             where: {
                 loja_id: loja_id
             },
@@ -299,7 +299,7 @@ export const getAvailableCampanhasForLoja = async (req, res, next) => {
         }
         
         // Find all LojaCampanha records for this loja to get already associated campanhas
-        const existingAssociations = await prisma.LojaCampanha.findMany({
+        const existingAssociations = await prisma.loja_campanha.findMany({
             where: {
                 loja_id: loja_id
             },
@@ -312,7 +312,7 @@ export const getAvailableCampanhasForLoja = async (req, res, next) => {
         const existingCampanhaIds = existingAssociations.map(assoc => assoc.campanha_id);
         
         // Find all campanhas that are not yet associated with this loja
-        const availableCampanhas = await prisma.Campanha.findMany({
+        const availableCampanhas = await prisma.campanha.findMany({
             where: {
                 id: {
                     notIn: existingCampanhaIds

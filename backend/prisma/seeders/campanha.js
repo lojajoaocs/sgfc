@@ -5,10 +5,10 @@ export default async function campanhaSeed() {
     
     try {
         // Delete existing records first
-        await prisma.Campanha.deleteMany({});
+        await prisma.campanha.deleteMany({});
         console.log("🗑️ Registros existentes de campanhas removidos");
 
-        const createdCampanha = await prisma.Campanha.create({
+        const createdCampanha = await prisma.campanha.create({
             data: {
                 nome: "Campanha inicial do sistema",
                 descricao: "CAMP_INICIAL"

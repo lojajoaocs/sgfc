@@ -44,7 +44,7 @@ export const getExtraPointsPerformance = async (filters = {}) => {
         }
 
         // Get all extra points with their associated store data
-        const extraPointsData = await prisma.ponto_Extra.findMany({
+        const extraPointsData = await prisma.ponto_extra.findMany({
             where: {
                 ativo: true,
                 ...storeFilter
@@ -253,7 +253,7 @@ export const getExtraPointDetails = async (extraPointId, filters = {}) => {
         }
 
         // Get detailed data for specific extra point
-        const extraPointDetails = await prisma.ponto_Extra.findUnique({
+        const extraPointDetails = await prisma.ponto_extra.findUnique({
             where: {
                 id: extraPointId
             },

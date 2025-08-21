@@ -51,7 +51,7 @@ export const exportCaixaToExcel = async (req, res) => {
     console.log('Using filter for Caixa Excel:', filter);
 
     // Get data from database with relations
-    const registros = await prisma.registro_Caixa.findMany({
+    const registros = await prisma.registro_caixa.findMany({
       where: filter,
       include: {
         loja: true,
@@ -110,7 +110,7 @@ export const exportCaixaToPDF = async (req, res) => {
     console.log('Using filter for Caixa PDF:', filter);
 
     // Get data from database with relations
-    const registros = await prisma.registro_Caixa.findMany({
+    const registros = await prisma.registro_caixa.findMany({
       where: filter,
       include: {
         loja: true,
@@ -288,7 +288,7 @@ export const exportMetasIndividuaisToExcel = async (req, res) => {
     console.log('Using filter for Metas Individuais Excel:', filter);
 
     // Get data from database with relations
-    const metasIndividuais = await prisma.meta_Individual.findMany({
+    const metasIndividuais = await prisma.meta_individual.findMany({
       where: filter,
       include: {
         meta: true,
@@ -342,7 +342,7 @@ export const exportMetasIndividuaisToPDF = async (req, res) => {
     console.log('Using filter for Metas Individuais PDF:', filter);
 
     // Get data from database with relations
-    const metasIndividuais = await prisma.meta_Individual.findMany({
+    const metasIndividuais = await prisma.meta_individual.findMany({
       where: filter,
       include: {
         meta: true,
@@ -408,7 +408,7 @@ export const exportCampanhasToExcel = async (req, res) => {
         updated_at: true,
       },
       include: {
-        lojaCampanhas: {
+        loja_campanha: {
           include: {
             loja: true
           }
@@ -459,7 +459,7 @@ export const exportCampanhasToPDF = async (req, res) => {
         updated_at: true,
       },
       include: {
-        lojaCampanhas: {
+        loja_campanha: {
           include: {
             loja: true
           }
@@ -511,7 +511,7 @@ export const exportLojasToExcel = async (req, res) => {
       where: filter,
       include: {
         funcionarios: true,
-        lojaCampanhas: {
+        loja_campanha: {
           include: {
             campanha: true
           }
@@ -559,7 +559,7 @@ export const exportLojasToPDF = async (req, res) => {
       where: filter,
       include: {
         funcionarios: true,
-        lojaCampanhas: {
+        loja_campanha: {
           include: {
             campanha: true
           }
@@ -734,7 +734,7 @@ export const exportRegistroCaixaPontoExtraToExcel = async (req, res) => {
     console.log('Using filter for Registro Caixa Ponto Extra Excel:', filter);
 
     // Get data from database with relations
-    const registros = await prisma.registro_Caixa_Ponto_Extra.findMany({
+    const registros = await prisma.registro_caixa_ponto_extra.findMany({
       where: filter,
       include: {
         loja: true,
@@ -794,7 +794,7 @@ export const exportRegistroCaixaPontoExtraToPDF = async (req, res) => {
     console.log('Using filter for Registro Caixa Ponto Extra PDF:', filter);
 
     // Get data from database with relations
-    const registros = await prisma.registro_Caixa_Ponto_Extra.findMany({
+    const registros = await prisma.registro_caixa_ponto_extra.findMany({
       where: filter,
       include: {
         loja: true,
@@ -858,7 +858,7 @@ export const exportRegistroCaixaVendaCorporativaToExcel = async (req, res) => {
     console.log('Using filter for Registro Caixa Venda Corporativa Excel:', filter);
 
     // Get data from database with relations
-    const registros = await prisma.registro_Caixa_Venda_Corporativa.findMany({
+    const registros = await prisma.registro_caixa_venda_corporativa.findMany({
       where: filter,
       include: {
         loja: true,
@@ -918,7 +918,7 @@ export const exportRegistroCaixaVendaCorporativaToPDF = async (req, res) => {
     console.log('Using filter for Registro Caixa Venda Corporativa PDF:', filter);
 
     // Get data from database with relations
-    const registros = await prisma.registro_Caixa_Venda_Corporativa.findMany({
+    const registros = await prisma.registro_caixa_venda_corporativa.findMany({
       where: filter,
       include: {
         loja: true,

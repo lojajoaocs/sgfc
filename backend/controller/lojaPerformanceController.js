@@ -40,7 +40,7 @@ export const getStorePerformance = async (req, res) => {
         }
 
         // Get caixa records for the store in the date range
-        const caixaRecords = await prisma.registro_Caixa.findMany({
+        const caixaRecords = await prisma.registro_caixa.findMany({
             where: {
                 loja_id: id,
                 data: {
@@ -54,7 +54,7 @@ export const getStorePerformance = async (req, res) => {
         });
 
         // Get despesa records for the store in the date range
-        const despesaRecords = await prisma.registro_Despesa.findMany({
+        const despesaRecords = await prisma.registro_despesa.findMany({
             where: {
                 loja_id: id,
                 data: {
@@ -86,7 +86,7 @@ export const getStorePerformance = async (req, res) => {
 
         if (compareWithPrevious) {
             // Get previous period caixa records
-            const prevCaixaRecords = await prisma.registro_Caixa.findMany({
+            const prevCaixaRecords = await prisma.registro_caixa.findMany({
                 where: {
                     loja_id: id,
                     data: {
@@ -97,7 +97,7 @@ export const getStorePerformance = async (req, res) => {
             });
 
             // Get previous period despesa records
-            const prevDespesaRecords = await prisma.registro_Despesa.findMany({
+            const prevDespesaRecords = await prisma.registro_despesa.findMany({
                 where: {
                     loja_id: id,
                     data: {
@@ -218,7 +218,7 @@ export const getStoreEmployees = async (req, res) => {
         const { start, end } = getDateRange(startDate, endDate);
 
         // Get all employees for the store
-        const lojaFuncionarios = await prisma.loja_Funcionario.findMany({
+        const lojaFuncionarios = await prisma.loja_funcionario.findMany({
             where: {
                 loja_id: id
             },
@@ -229,7 +229,7 @@ export const getStoreEmployees = async (req, res) => {
         });
 
         // Get caixa records for the store in the date range
-        const caixaRecords = await prisma.registro_Caixa.findMany({
+        const caixaRecords = await prisma.registro_caixa.findMany({
             where: {
                 loja_id: id,
                 data: {
@@ -295,7 +295,7 @@ export const getStorePaymentMethods = async (req, res) => {
         const { start, end } = getDateRange(startDate, endDate);
 
         // Get caixa records for the store in the date range
-        const caixaRecords = await prisma.registro_Caixa.findMany({
+        const caixaRecords = await prisma.registro_caixa.findMany({
             where: {
                 loja_id: id,
                 data: {

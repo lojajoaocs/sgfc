@@ -67,7 +67,7 @@ export const getRegistroDespesaVendaCorporativa = async (req, res, next) => {
             return res.status(400).json({ error: "ID is required" });
         }
 
-        const registro = await prisma.registro_Despesa_Venda_Corporativa.findUnique({
+        const registro = await prisma.registro_despesa_venda_corporativa.findUnique({
             where: { id },
             include: {
                 tipoDespesa: true,
@@ -141,7 +141,7 @@ export const createRegistroDespesaVendaCorporativa = async (req, res, next) => {
             fs.unlinkSync(req.file.path);
         }
 
-        const newRegistro = await prisma.registro_Despesa_Venda_Corporativa.create({
+        const newRegistro = await prisma.registro_despesa_venda_corporativa.create({
             data: {
                 descricao,
                 valor: valor,
@@ -219,7 +219,7 @@ export const updateRegistroDespesaVendaCorporativa = async (req, res, next) => {
         }
 
         // Get existing record to check if we need to delete an old comprovante
-        const existingRegistro = await prisma.registro_Despesa_Venda_Corporativa.findUnique({
+        const existingRegistro = await prisma.registro_despesa_venda_corporativa.findUnique({
             where: { id }
         });
 
@@ -244,7 +244,7 @@ export const updateRegistroDespesaVendaCorporativa = async (req, res, next) => {
             fs.unlinkSync(req.file.path);
         }
 
-        const updatedRegistro = await prisma.registro_Despesa_Venda_Corporativa.update({
+        const updatedRegistro = await prisma.registro_despesa_venda_corporativa.update({
             where: { id },
             data: {
                 data: dataRegistro || existingRegistro.data,
@@ -276,7 +276,7 @@ export const deleteRegistroDespesaVendaCorporativa = async (req, res, next) => {
         }
 
         // Get existing record to check if we need to delete a comprovante
-        const existingRegistro = await prisma.registro_Despesa_Venda_Corporativa.findUnique({
+        const existingRegistro = await prisma.registro_despesa_venda_corporativa.findUnique({
             where: { id }
         });
 
@@ -290,7 +290,7 @@ export const deleteRegistroDespesaVendaCorporativa = async (req, res, next) => {
         }
 
         // Delete the record
-        await prisma.registro_Despesa_Venda_Corporativa.delete({
+        await prisma.registro_despesa_venda_corporativa.delete({
             where: { id }
         });
 
@@ -380,7 +380,7 @@ export const createManyRegistroDespesaVendaCorporativa = async (req, res, next) 
         // Use Prisma's transaction to insert multiple records
         const createdRegistros = await prisma.$transaction(
             registrosToCreate.map(registroData =>
-                prisma.registro_Despesa_Venda_Corporativa.create({ data: registroData })
+                prisma.registro_despesa_venda_corporativa.create({ data: registroData })
             )
         );
 
@@ -449,7 +449,7 @@ export const updateManyRegistroDespesaVendaCorporativa = async (req, res, next) 
                 if (user_id) updateData.usuario = { connect: { id: user_id } };
 
                 // Return the Prisma update operation
-                return prisma.registro_Despesa_Venda_Corporativa.update({
+                return prisma.registro_despesa_venda_corporativa.update({
                     where: { id },
                     data: updateData
                 });
@@ -477,7 +477,7 @@ export const deleteManyRegistroDespesaVendaCorporativa = async (req, res, next) 
         }
 
         // First, get all registros to check for comprovantes
-        const registros = await prisma.registro_Despesa_Venda_Corporativa.findMany({
+        const registros = await prisma.registro_despesa_venda_corporativa.findMany({
             where: {
                 id: { in: ids }
             },
@@ -495,7 +495,7 @@ export const deleteManyRegistroDespesaVendaCorporativa = async (req, res, next) 
         }
 
         // Delete all registros
-        const deletedCount = await prisma.registro_Despesa_Venda_Corporativa.deleteMany({
+        const deletedCount = await prisma.registro_despesa_venda_corporativa.deleteMany({
             where: {
                 id: { in: ids }
             }
@@ -566,7 +566,7 @@ export const getAllRegistroDespesaVendaCorporativa = async (req, res, next) => {
             }
         } */
 
-        const registros = await prisma.registro_Despesa_Venda_Corporativa.findMany({
+        const registros = await prisma.registro_despesa_venda_corporativa.findMany({
             where: whereClause,
             include: {
                 tipoDespesa: true,
@@ -606,7 +606,7 @@ export const getRegistroDespesaVendaCorporativaByVendaCorporativa = async (req, 
             return res.status(400).json({ error: "venda_corporativa_id is required" });
         }
 
-        const registros = await prisma.registro_Despesa_Venda_Corporativa.findMany({
+        const registros = await prisma.registro_despesa_venda_corporativa.findMany({
             where: {
                 venda_corporativa_id: venda_corporativa_id
             },
@@ -645,7 +645,7 @@ export const getRegistroDespesaVendaCorporativaByLoja = async (req, res, next) =
             return res.status(400).json({ error: "loja_id is required" });
         }
 
-        const registros = await prisma.registro_Despesa_Venda_Corporativa.findMany({
+        const registros = await prisma.registro_despesa_venda_corporativa.findMany({
             where: {
                 loja_id: loja_id
             },
@@ -684,7 +684,7 @@ export const getRegistroDespesaVendaCorporativaByUser = async (req, res, next) =
             return res.status(400).json({ error: "user_id is required" });
         }
 
-        const registros = await prisma.registro_Despesa_Venda_Corporativa.findMany({
+        const registros = await prisma.registro_despesa_venda_corporativa.findMany({
             where: {
                 user_id: user_id
             },
@@ -723,7 +723,7 @@ export const getTotalDespesasByVendaCorporativa = async (req, res, next) => {
             return res.status(400).json({ error: "venda_corporativa_id is required" });
         }
 
-        const result = await prisma.registro_Despesa_Venda_Corporativa.aggregate({
+        const result = await prisma.registro_despesa_venda_corporativa.aggregate({
             where: {
                 venda_corporativa_id: venda_corporativa_id
             },
@@ -753,7 +753,7 @@ export const getDespesasSummaryByVendaCorporativa = async (req, res, next) => {
         }
 
         // Get all despesas for this venda corporativa
-        const despesas = await prisma.registro_Despesa_Venda_Corporativa.findMany({
+        const despesas = await prisma.registro_despesa_venda_corporativa.findMany({
             where: {
                 venda_corporativa_id: venda_corporativa_id
             },

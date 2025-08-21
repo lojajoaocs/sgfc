@@ -4,7 +4,7 @@ import { centsToMoney, stringToCentsBRL } from '../services/moneytocents.service
 export const getRegistroCaixaVendaCorporativa = async (req, res, next) => {
     const { id } = req.body;
     try {
-        const registroCaixaVendaCorporativa = await prisma.registro_Caixa_Venda_Corporativa.findUnique({
+        const registroCaixaVendaCorporativa = await prisma.registro_caixa_venda_corporativa.findUnique({
             where: {
                 id: id
             },
@@ -66,7 +66,7 @@ export const createRegistroCaixaVendaCorporativa = async (req, res, next) => {
         }
 
         // Get loja_id from vendaCorporativa
-        const vendaCorporativa = await prisma.venda_Corporativa.findUnique({
+        const vendaCorporativa = await prisma.venda_corporativa.findUnique({
             where: { id: venda_corporativa_id },
             select: { loja_id: true }
         });
@@ -75,7 +75,7 @@ export const createRegistroCaixaVendaCorporativa = async (req, res, next) => {
             return res.status(404).json({ error: "Venda Corporativa not found" });
         }
 
-        const newRegister = await prisma.registro_Caixa_Venda_Corporativa.create({
+        const newRegister = await prisma.registro_caixa_venda_corporativa.create({
             data: {
                 data: dataRegistro,
                 descricao: descricao,
@@ -143,7 +143,7 @@ export const createManyRegistroCaixaVendaCorporativa = async (req, res, next) =>
             }
 
             // Get loja_id from vendaCorporativa
-            const vendaCorporativa = await prisma.venda_Corporativa.findUnique({
+            const vendaCorporativa = await prisma.venda_corporativa.findUnique({
                 where: { id: venda_corporativa_id },
                 select: { loja_id: true }
             });
@@ -169,7 +169,7 @@ export const createManyRegistroCaixaVendaCorporativa = async (req, res, next) =>
         // Use Prisma's transaction to insert multiple records
         const createdRegistros = await prisma.$transaction(
             registrosData.map(registroData =>
-                prisma.registro_Caixa_Venda_Corporativa.create({ data: registroData })
+                prisma.registro_caixa_venda_corporativa.create({ data: registroData })
             )
         );
 
@@ -188,7 +188,7 @@ export const deleteRegistroCaixaVendaCorporativa = async (req, res, next) => {
             return res.status(400).json({ error: "ID is required" });
         }
 
-        const registroCaixaVendaCorporativa = await prisma.registro_Caixa_Venda_Corporativa.delete({
+        const registroCaixaVendaCorporativa = await prisma.registro_caixa_venda_corporativa.delete({
             where: {
                 id: id
             }
@@ -213,7 +213,7 @@ export const deleteManyRegistroCaixaVendaCorporativa = async (req, res, next) =>
         }
 
         // Use Prisma's deleteMany to delete multiple records
-        const result = await prisma.registro_Caixa_Venda_Corporativa.deleteMany({
+        const result = await prisma.registro_caixa_venda_corporativa.deleteMany({
             where: {
                 id: { in: ids }
             }
@@ -249,7 +249,7 @@ export const updateRegistroCaixaVendaCorporativa = async (req, res, next) => {
         }
 
         // Find the existing record
-        let registroCaixaVendaCorporativa = await prisma.registro_Caixa_Venda_Corporativa.findUnique({
+        let registroCaixaVendaCorporativa = await prisma.registro_caixa_venda_corporativa.findUnique({
             where: { id }
         });
 
@@ -282,7 +282,7 @@ export const updateRegistroCaixaVendaCorporativa = async (req, res, next) => {
 
         // Update loja_id if venda_corporativa_id changes
         if (venda_corporativa_id && venda_corporativa_id !== registroCaixaVendaCorporativa.venda_corporativa_id) {
-            const vendaCorporativa = await prisma.venda_Corporativa.findUnique({
+            const vendaCorporativa = await prisma.venda_corporativa.findUnique({
                 where: { id: venda_corporativa_id },
                 select: { loja_id: true }
             });
@@ -296,7 +296,7 @@ export const updateRegistroCaixaVendaCorporativa = async (req, res, next) => {
         }
 
         // Update the record
-        registroCaixaVendaCorporativa = await prisma.registro_Caixa_Venda_Corporativa.update({
+        registroCaixaVendaCorporativa = await prisma.registro_caixa_venda_corporativa.update({
             where: { id },
             data: updateData
         });
@@ -341,7 +341,7 @@ export const updateManyRegistroCaixaVendaCorporativa = async (req, res, next) =>
             }
 
             // Find the existing record
-            const existingRecord = await prisma.registro_Caixa_Venda_Corporativa.findUnique({
+            const existingRecord = await prisma.registro_caixa_venda_corporativa.findUnique({
                 where: { id }
             });
 
@@ -374,7 +374,7 @@ export const updateManyRegistroCaixaVendaCorporativa = async (req, res, next) =>
 
             // Update loja_id if venda_corporativa_id changes
             if (venda_corporativa_id && venda_corporativa_id !== existingRecord.venda_corporativa_id) {
-                const vendaCorporativa = await prisma.venda_Corporativa.findUnique({
+                const vendaCorporativa = await prisma.venda_corporativa.findUnique({
                     where: { id: venda_corporativa_id },
                     select: { loja_id: true }
                 });
@@ -388,7 +388,7 @@ export const updateManyRegistroCaixaVendaCorporativa = async (req, res, next) =>
             }
 
             // Update the record
-            const updatedRecord = await prisma.registro_Caixa_Venda_Corporativa.update({
+            const updatedRecord = await prisma.registro_caixa_venda_corporativa.update({
                 where: { id },
                 data: updateData
             });
@@ -454,7 +454,7 @@ export const getAllRegistroCaixaVendaCorporativa = async (req, res, next) => {
             }
         }
 
-        const registroCaixaVendaCorporativa = await prisma.registro_Caixa_Venda_Corporativa.findMany({
+        const registroCaixaVendaCorporativa = await prisma.registro_caixa_venda_corporativa.findMany({
             where: whereClause,
             relationLoadStrategy: "join",
             include: {
@@ -537,7 +537,7 @@ export const getSystemRegistroCaixaVendaCorporativa = async (req, res, next) => 
              return res.status(403).json({ error: "You don't have permission to view system records" });
          } */
 
-        const registroCaixaVendaCorporativa = await prisma.registro_Caixa_Venda_Corporativa.findMany({
+        const registroCaixaVendaCorporativa = await prisma.registro_caixa_venda_corporativa.findMany({
             where: whereClause,
             relationLoadStrategy: "join",
             include: {
@@ -577,7 +577,7 @@ export const getRegistroCaixaVendaCorporativaByVendaCorporativa = async (req, re
             return res.status(400).json({ error: "venda_corporativa_id is required" });
         }
         
-        const registros = await prisma.registro_Caixa_Venda_Corporativa.findMany({
+        const registros = await prisma.registro_caixa_venda_corporativa.findMany({
             where: {
                 venda_corporativa_id: venda_corporativa_id
             },
@@ -611,7 +611,7 @@ export const getRegistroCaixaVendaCorporativaByLoja = async (req, res, next) => 
             return res.status(400).json({ error: "loja_id is required" });
         }
         
-        const registros = await prisma.registro_Caixa_Venda_Corporativa.findMany({
+        const registros = await prisma.registro_caixa_venda_corporativa.findMany({
             where: {
                 loja_id: loja_id
             },
@@ -645,7 +645,7 @@ export const getRegistroCaixaVendaCorporativaByUser = async (req, res, next) => 
             return res.status(400).json({ error: "user_id is required" });
         }
         
-        const registros = await prisma.registro_Caixa_Venda_Corporativa.findMany({
+        const registros = await prisma.registro_caixa_venda_corporativa.findMany({
             where: {
                 user_id: user_id
             },
@@ -722,7 +722,7 @@ export const reconcileSystemRegistros = async (req, res, next) => {
         }
 
         // 1. Get all system records for the specified criteria
-        const systemRecords = await prisma.registro_Caixa_Venda_Corporativa.findMany({
+        const systemRecords = await prisma.registro_caixa_venda_corporativa.findMany({
             where: systemWhereClause,
             include: {
                 vendasCorporativas: {
@@ -737,7 +737,7 @@ export const reconcileSystemRegistros = async (req, res, next) => {
         });
 
         // 2. Get all user records for the same period and venda_corporativa
-        const userRecords = await prisma.registro_Caixa_Venda_Corporativa.findMany({
+        const userRecords = await prisma.registro_caixa_venda_corporativa.findMany({
             where: userWhereClause,
             include: {
                 vendasCorporativas: {
@@ -896,7 +896,7 @@ export const resolveDiscrepancies = async (req, res, next) => {
                     }
 
                     // Get loja_id from vendaCorporativa
-                    const vendaCorporativa = await prisma.venda_Corporativa.findUnique({
+                    const vendaCorporativa = await prisma.venda_corporativa.findUnique({
                         where: { id: systemRecord.venda_corporativa_id },
                         select: { loja_id: true }
                     });
@@ -919,7 +919,7 @@ export const resolveDiscrepancies = async (req, res, next) => {
                         tipo_pagamento_id: systemRecord.tipo_pagamento_id
                     };
 
-                    await prisma.registro_Caixa_Venda_Corporativa.create({ data: dataToCreate });
+                    await prisma.registro_caixa_venda_corporativa.create({ data: dataToCreate });
                     results.created++;
                 }
                 else if (action === 'update_user') {
@@ -938,7 +938,7 @@ export const resolveDiscrepancies = async (req, res, next) => {
                         categoria_pagamento_id: systemRecord.categoria_pagamento_id
                     };
 
-                    await prisma.registro_Caixa_Venda_Corporativa.update({
+                    await prisma.registro_caixa_venda_corporativa.update({
                         where: { id: userRecord.id },
                         data: dataToUpdate
                     });
@@ -960,7 +960,7 @@ export const resolveDiscrepancies = async (req, res, next) => {
                         categoria_pagamento_id: userRecord.categoria_pagamento_id
                     };
 
-                    await prisma.registro_Caixa_Venda_Corporativa.update({
+                    await prisma.registro_caixa_venda_corporativa.update({
                         where: { id: systemRecord.id },
                         data: dataToUpdate
                     });
@@ -974,7 +974,7 @@ export const resolveDiscrepancies = async (req, res, next) => {
                     }
 
                     // Get loja_id from vendaCorporativa
-                    const vendaCorporativa = await prisma.venda_Corporativa.findUnique({
+                    const vendaCorporativa = await prisma.venda_corporativa.findUnique({
                         where: { id: userRecord.venda_corporativa_id },
                         select: { loja_id: true }
                     });
@@ -997,7 +997,7 @@ export const resolveDiscrepancies = async (req, res, next) => {
                         tipo_pagamento_id: userRecord.tipo_pagamento_id
                     };
 
-                    await prisma.registro_Caixa_Venda_Corporativa.create({ data: dataToCreate });
+                    await prisma.registro_caixa_venda_corporativa.create({ data: dataToCreate });
                     results.created++;
                 }
             } catch (error) {

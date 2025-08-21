@@ -35,7 +35,7 @@ export class DashboardActivityService {
 
         // Get recent activities from both tables
         const [recentCaixas, recentDespesas] = await Promise.all([
-            prisma.registro_Caixa.findMany({
+            prisma.registro_caixa.findMany({
                 where: caixaWhere,
                 orderBy: { data: 'desc' },
                 take: Math.ceil(limit * 0.6), // 60% caixas
@@ -44,7 +44,7 @@ export class DashboardActivityService {
                     usuario: true
                 }
             }),
-            prisma.registro_Despesa.findMany({
+            prisma.registro_despesa.findMany({
                 where: despesaWhere,
                 orderBy: { data: 'desc' },
                 take: Math.ceil(limit * 0.4), // 40% despesas
@@ -100,7 +100,7 @@ export class DashboardActivityService {
      */
     static async getUserActivities(userId, limit = 10) {
         const [userCaixas, userDespesas] = await Promise.all([
-            prisma.registro_Caixa.findMany({
+            prisma.registro_caixa.findMany({
                 where: { user_id: userId },
                 orderBy: { data: 'desc' },
                 take: Math.ceil(limit * 0.6),
@@ -109,7 +109,7 @@ export class DashboardActivityService {
                     tipoPagamento: true
                 }
             }),
-            prisma.registro_Despesa.findMany({
+            prisma.registro_despesa.findMany({
                 where: { userId: userId },
                 orderBy: { data: 'desc' },
                 take: Math.ceil(limit * 0.4),
@@ -169,14 +169,14 @@ export class DashboardActivityService {
         }
 
         const [caixaStats, despesaStats] = await Promise.all([
-            prisma.registro_Caixa.aggregate({
+            prisma.registro_caixa.aggregate({
                 where: caixaWhere,
                 _count: true,
                 _avg: { valor: true },
                 _max: { valor: true },
                 _min: { valor: true }
             }),
-            prisma.registro_Despesa.aggregate({
+            prisma.registro_despesa.aggregate({
                 where: despesaWhere,
                 _count: true,
                 _avg: { valor: true },

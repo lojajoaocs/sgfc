@@ -86,7 +86,7 @@ export const createRegistroDespesa = async (req, res, next) => {
             fs.unlinkSync(req.file.path);
         }
 
-        const newRegistro = await prisma.registro_Despesa.create({
+        const newRegistro = await prisma.registro_despesa.create({
             data: {
                 descricao,
                 valor: valor,
@@ -146,7 +146,7 @@ export const updateRegistroDespesa = async (req, res, next) => {
 
 
         // Get existing record to check if we need to delete an old comprovante
-        const existingRegistro = await prisma.registro_Despesa.findUnique({
+        const existingRegistro = await prisma.registro_despesa.findUnique({
             where: { id }
         });
 
@@ -171,7 +171,7 @@ export const updateRegistroDespesa = async (req, res, next) => {
             fs.unlinkSync(req.file.path);
         }
 
-        const updatedRegistro = await prisma.registro_Despesa.update({
+        const updatedRegistro = await prisma.registro_despesa.update({
             where: { id },
             data: {
                 data: dataRegistro || registroDespesa.data,
@@ -198,7 +198,7 @@ export const deleteRegistroDespesa = async (req, res, next) => {
         const { id } = req.body;
 
         // Get existing record to check if we need to delete a comprovante
-        const existingRegistro = await prisma.registro_Despesa.findUnique({
+        const existingRegistro = await prisma.registro_despesa.findUnique({
             where: { id }
         });
 
@@ -212,7 +212,7 @@ export const deleteRegistroDespesa = async (req, res, next) => {
         }
 
         // Delete the record
-        await prisma.registro_Despesa.delete({
+        await prisma.registro_despesa.delete({
             where: { id }
         });
 
@@ -283,7 +283,7 @@ export const createManyRegistroDespesa = async (req, res, next) => {
         // Use Prisma's createMany to insert multiple records
         const createdRegistros = await prisma.$transaction(
             registrosToCreate.map(registroData =>
-                prisma.registro_Despesa.create({ data: registroData })
+                prisma.registro_despesa.create({ data: registroData })
             )
         );
 
@@ -340,7 +340,7 @@ export const updateManyRegistroDespesa = async (req, res, next) => {
                 if (usuario_id) updateData.usuario = { connect: { id: usuario_id } };
 
                 // Return the Prisma update operation
-                return prisma.registro_Despesa.update({
+                return prisma.registro_despesa.update({
                     where: { id },
                     data: updateData
                 });
@@ -365,7 +365,7 @@ export const deleteManyRegistroDespesa = async (req, res, next) => {
         }
 
         // First, get all registros to check for comprovantes
-        const registros = await prisma.registro_Despesa.findMany({
+        const registros = await prisma.registro_despesa.findMany({
             where: {
                 id: { in: ids }
             },
@@ -383,7 +383,7 @@ export const deleteManyRegistroDespesa = async (req, res, next) => {
         }
 
         // Delete all registros
-        const deletedCount = await prisma.registro_Despesa.deleteMany({
+        const deletedCount = await prisma.registro_despesa.deleteMany({
             where: {
                 id: { in: ids }
             }
@@ -403,7 +403,7 @@ export const getRegistroDespesa = async (req, res, next) => {
     try {
         const { id } = req.body;
 
-        const registro = await prisma.registro_Despesa.findUnique({
+        const registro = await prisma.registro_despesa.findUnique({
             where: { id },
             include: {
                 tipoDespesa: true,
@@ -435,7 +435,7 @@ export const getRegistroDespesa = async (req, res, next) => {
 // Get all registros despesa
 export const getAllRegistroDespesa = async (req, res, next) => {
     try {
-        const registros = await prisma.registro_Despesa.findMany({
+        const registros = await prisma.registro_despesa.findMany({
             include: {
                 tipoDespesa: true,
                 categoriaDespesa: true,

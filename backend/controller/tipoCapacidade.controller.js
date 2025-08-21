@@ -3,7 +3,7 @@ import prisma from "../db/db.js";
 export const getTipoCapacidade = async (req, res, next) => {
     const { id:id } = req.body;
     try {
-        const tipoCapacidade = await prisma.tipo_Capacidade.findUnique({
+        const tipoCapacidade = await prisma.tipo_capacidade.findUnique({
             where: {
                 id: id
             },
@@ -28,7 +28,7 @@ export const createTipoCapacidade = async (req, res, next) => {
      const {codigo, descricao} = req.body;
          
      
-     const newRegister = prisma.tipo_Capacidade.create({
+     const newRegister = prisma.tipo_capacidade.create({
         data: {
            descricao : descricao,
            codigo: codigo,
@@ -46,7 +46,7 @@ export const deleteTipoCapacidade = async (req, res, next) => {
     try {
         const {id:id} = req.body;
        
-        const tipoCapacidade = await prisma.tipo_Capacidade.delete({
+        const tipoCapacidade = await prisma.tipo_capacidade.delete({
             where: {
                 id: id
             }
@@ -66,7 +66,7 @@ export const updateTipoCapacidade = async (req, res, next) => {
     const { codigo, descricao, ativo} = req.body;
     const {id:id} = req.body;
     try {
-        let tipoCapacidade = await prisma.tipo_Capacidade.findUnique({
+        let tipoCapacidade = await prisma.tipo_capacidade.findUnique({
             where: {
                 id: id
             }
@@ -80,7 +80,7 @@ export const updateTipoCapacidade = async (req, res, next) => {
         tipoCapacidade.codigo = codigo || tipoCapacidade.codigo;
         tipoCapacidade.ativo = ativo === undefined ? tipoCapacidade.ativo : ativo; */
 
-        tipoCapacidade = await prisma.tipo_Capacidade.update({
+        tipoCapacidade = await prisma.tipo_capacidade.update({
             where: {
                 id: id
             },
@@ -105,7 +105,7 @@ export const updateTipoCapacidade = async (req, res, next) => {
 
 export const getAllTipoCapacidade = async (req, res, next) => {
     try {
-        const tipoCapacidade = await prisma.tipo_Capacidade.findMany({
+        const tipoCapacidade = await prisma.tipo_capacidade.findMany({
             orderBy: {
                 descricao: 'asc'
             },

@@ -4,7 +4,7 @@ import { centsToMoney, stringToCentsBRL } from '../services/moneytocents.service
 export const getRegistroCaixa = async (req, res, next) => {
     const { id } = req.body;
     try {
-        const registroCaixa = await prisma.registro_Caixa.findUnique({
+        const registroCaixa = await prisma.registro_caixa.findUnique({
             where: {
                 id: id
             },
@@ -52,7 +52,7 @@ export const createRegistroCaixa = async (req, res, next) => {
             valor = stringToCentsBRL(valor);
         }
 
-        const newRegister = await prisma.registro_Caixa.create({
+        const newRegister = await prisma.registro_caixa.create({
             data: {
                 data: dataRegistro,
                 descricao: descricao,
@@ -125,7 +125,7 @@ export const createManyRegistroCaixa = async (req, res, next) => {
         // Use Prisma's transaction to insert multiple records
         const createdRegistros = await prisma.$transaction(
             registrosToCreate.map(registroData =>
-                prisma.registro_Caixa.create({ data: registroData })
+                prisma.registro_caixa.create({ data: registroData })
             )
         );
 
@@ -140,7 +140,7 @@ export const deleteRegistroCaixa = async (req, res, next) => {
     try {
         const { id } = req.body;
 
-        const registroCaixa = await prisma.registro_Caixa.delete({
+        const registroCaixa = await prisma.registro_caixa.delete({
             where: {
                 id: id
             }
@@ -165,7 +165,7 @@ export const deleteManyRegistroCaixa = async (req, res, next) => {
             return res.status(400).json({ error: "Invalid input: ids must be a non-empty array" });
         }
 
-        /* const existingRecords = await prisma.registro_Caixa.findMany({
+        /* const existingRecords = await prisma.registro_caixa.findMany({
             where: {
                 id: { in: ids }
             },
@@ -183,7 +183,7 @@ export const deleteManyRegistroCaixa = async (req, res, next) => {
         }
  */
         // Use Prisma's deleteMany to delete multiple records
-        const result = await prisma.registro_Caixa.deleteMany({
+        const result = await prisma.registro_caixa.deleteMany({
             where: {
                 id: { in: ids }
             }
@@ -229,7 +229,7 @@ export const updateRegistroCaixa = async (req, res, next) => {
     }
 
     try {
-        let registroCaixa = await prisma.registro_Caixa.findUnique({
+        let registroCaixa = await prisma.registro_caixa.findUnique({
             where: {
                 id: id
             }
@@ -252,7 +252,7 @@ export const updateRegistroCaixa = async (req, res, next) => {
             valor = stringToCentsBRL(valor);
         }
 
-        registroCaixa = await prisma.registro_Caixa.update({
+        registroCaixa = await prisma.registro_caixa.update({
             where: {
                 id: id
             },
@@ -290,7 +290,7 @@ export const updateManyRegistroCaixa = async (req, res, next) => {
         }
         // Get all existing records to check sistema status
         const recordIds = registros.map(r => r.id).filter(Boolean);
-        /* const existingRecords = await prisma.registro_Caixa.findMany({
+        /* const existingRecords = await prisma.registro_caixa.findMany({
             where: {
                 id: { in: recordIds }
             },
@@ -349,7 +349,7 @@ export const updateManyRegistroCaixa = async (req, res, next) => {
                 if (usuario_id) updateData.usuario = { connect: { id: usuario_id } };
 
                 // Return the Prisma update operation
-                return prisma.registro_Caixa.update({
+                return prisma.registro_caixa.update({
                     where: { id },
                     data: updateData
                 });
@@ -368,7 +368,7 @@ export const updateManyRegistroCaixa = async (req, res, next) => {
 
 /* export const getAllRegistroCaixa = async (req, res, next) => {
     try {
-        const registroCaixa = await prisma.registro_Caixa.findMany({
+        const registroCaixa = await prisma.registro_caixa.findMany({
             relationLoadStrategy: "join",
             include: {
                 loja: true,
@@ -438,7 +438,7 @@ export const getAllRegistroCaixa = async (req, res, next) => {
             }
         }
 
-        const registroCaixa = await prisma.registro_Caixa.findMany({
+        const registroCaixa = await prisma.registro_caixa.findMany({
             where: whereClause,
             relationLoadStrategy: "join",
             include: {
@@ -515,7 +515,7 @@ export const getSystemRegistroCaixa = async (req, res, next) => {
              return res.status(403).json({ error: "You don't have permission to view system records" });
          } */
 
-        const registroCaixa = await prisma.registro_Caixa.findMany({
+        const registroCaixa = await prisma.registro_caixa.findMany({
             where: whereClause,
             relationLoadStrategy: "join",
             include: {
@@ -594,7 +594,7 @@ export const getSystemRegistroCaixa = async (req, res, next) => {
         }
 
         // 1. Get all system records for the specified criteria
-        const systemRecords = await prisma.registro_Caixa.findMany({
+        const systemRecords = await prisma.registro_caixa.findMany({
             where: systemWhereClause,
             include: {
                 loja: true,
@@ -606,7 +606,7 @@ export const getSystemRegistroCaixa = async (req, res, next) => {
         console.log('Sistema', systemRecords);
 
         // 2. Get all user records for the same period and loja
-        const userRecords = await prisma.registro_Caixa.findMany({
+        const userRecords = await prisma.registro_caixa.findMany({
             where: userWhereClause,
             include: {
                 loja: true,
@@ -780,7 +780,7 @@ export const reconcileSystemRegistros = async (req, res, next) => {
         }
 
         // 1. Get all system records for the specified criteria
-        const systemRecords = await prisma.registro_Caixa.findMany({
+        const systemRecords = await prisma.registro_caixa.findMany({
             where: systemWhereClause,
             include: {
                 loja: true,
@@ -791,7 +791,7 @@ export const reconcileSystemRegistros = async (req, res, next) => {
         });
 
         // 2. Get all user records for the same period and loja(s)
-        const userRecords = await prisma.registro_Caixa.findMany({
+        const userRecords = await prisma.registro_caixa.findMany({
             where: userWhereClause,
             include: {
                 loja: true,
@@ -956,7 +956,7 @@ export const resolveDiscrepancies = async (req, res, next) => {
                         usuario: { connect: { id: userRecord.user_id || (userRecord.usuario && userRecord.usuario.id) } }
                     };
 
-                    await prisma.registro_Caixa.create({ data: dataToCreate });
+                    await prisma.registro_caixa.create({ data: dataToCreate });
                     results.created++;
                 }
                 else if (action === 'update_user') {
@@ -975,7 +975,7 @@ export const resolveDiscrepancies = async (req, res, next) => {
                         categoria_pagamento_id: systemRecord.categoria_pagamento_id
                     };
 
-                    await prisma.registro_Caixa.update({
+                    await prisma.registro_caixa.update({
                         where: { id: userRecord.id },
                         data: dataToUpdate
                     });
@@ -997,7 +997,7 @@ export const resolveDiscrepancies = async (req, res, next) => {
                         categoria_pagamento_id: userRecord.categoria_pagamento_id
                     };
 
-                    await prisma.registro_Caixa.update({
+                    await prisma.registro_caixa.update({
                         where: { id: systemRecord.id },
                         data: dataToUpdate
                     });
@@ -1022,7 +1022,7 @@ export const resolveDiscrepancies = async (req, res, next) => {
                         usuario: { connect: { id: userRecord.user_id || (userRecord.usuario && userRecord.usuario.id) } }
                     };
 
-                    await prisma.registro_Caixa.create({ data: dataToCreate });
+                    await prisma.registro_caixa.create({ data: dataToCreate });
                     results.created++;
                 }
             } catch (error) {

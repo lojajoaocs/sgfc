@@ -59,42 +59,42 @@ export class DashboardService {
             despesasVC
         ] = await Promise.all([
             // Regular caixas
-            prisma.registro_Caixa.aggregate({
+            prisma.registro_caixa.aggregate({
                 where: { ...caixaWhereClause, data: dateFilter },
                 _sum: { valor: true },
                 _count: true
             }),
 
             // Ponto Extra caixas
-            prisma.registro_Caixa_Ponto_Extra.aggregate({
+            prisma.registro_caixa_ponto_extra.aggregate({
                 where: { ...caixaWhereClause, data: dateFilter },
                 _sum: { valor: true },
                 _count: true
             }),
 
             // Venda Corporativa caixas
-            prisma.registro_Caixa_Venda_Corporativa.aggregate({
+            prisma.registro_caixa_venda_corporativa.aggregate({
                 where: { ...caixaWhereClause, data: dateFilter },
                 _sum: { valor: true },
                 _count: true
             }),
 
             // Regular despesas
-            prisma.registro_Despesa.aggregate({
+            prisma.registro_despesa.aggregate({
                 where: { ...despesaWhereClause, data: dateFilter },
                 _sum: { valor: true },
                 _count: true
             }),
 
             // Ponto Extra despesas
-            prisma.registro_Despesa_Ponto_Extra.aggregate({
+            prisma.registro_despesa_ponto_extra.aggregate({
                 where: { ...caixaWhereClause, data: dateFilter },
                 _sum: { valor: true },
                 _count: true
             }),
 
             // Venda Corporativa despesas
-            prisma.registro_Despesa_Venda_Corporativa.aggregate({
+            prisma.registro_despesa_venda_corporativa.aggregate({
                 where: { ...caixaWhereClause, data: dateFilter },
                 _sum: { valor: true },
                 _count: true

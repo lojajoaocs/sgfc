@@ -60,13 +60,13 @@ export const getComprehensiveDashboardAdmin = async (req, res, next) => {
         // Check if we have data for this period
         const [periodDataCheck] = await Promise.all([
             Promise.all([
-                prisma.registro_Caixa.count({
+                prisma.registro_caixa.count({
                     where: {
                         ...(loja_id ? { loja_id } : {}),
                         data: { gte: startDate, lte: endDate }
                     }
                 }),
-                prisma.registro_Despesa.count({
+                prisma.registro_despesa.count({
                     where: {
                         ...(loja_id ? { lojaId: loja_id } : {}),
                         data: { gte: startDate, lte: endDate }
@@ -147,7 +147,7 @@ export const getComprehensiveDashboardAdmin = async (req, res, next) => {
         // Get additional counts for summary
         const [storeCount, userCount] = await Promise.all([
             prisma.Loja.count({ where: { ativo: true } }),
-            prisma.User.count()
+            prisma.user.count()
         ]);
 
         // Prepare comprehensive response

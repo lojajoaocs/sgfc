@@ -3,7 +3,7 @@ import prisma from '../db/db.js';
 export const getTipoPagamento = async (req, res, next) => {
     const { id } = req.body;
     try {
-        const tipoPagamento = await prisma.tipo_Pagamento.findUnique({
+        const tipoPagamento = await prisma.tipo_pagamento.findUnique({
             where: {
                 id: id
             },
@@ -26,7 +26,7 @@ export const createTipoPagamento = async (req, res, next) => {
     try {
     const {descricao,tipo} = req.body;
    
-    const newRegister = await prisma.tipo_Pagamento.create({
+    const newRegister = await prisma.tipo_pagamento.create({
         data: {
             descricao: descricao,
             tipo: tipo,
@@ -44,7 +44,7 @@ export const deleteTipoPagamento = async (req, res, next) => {
     try {
         const {id} = req.body;
        
-        await prisma.tipo_Pagamento.delete({
+        await prisma.tipo_pagamento.delete({
             where: {
                 id: id
             }
@@ -61,7 +61,7 @@ export const updateTipoPagamento = async (req, res, next) => {
     const { descricao, ativo, tipo, id} = req.body;
     
     try {
-        let tipoPagamento = await prisma.tipo_Pagamento.findUnique({
+        let tipoPagamento = await prisma.tipo_pagamento.findUnique({
             where: {
                 id: id
             }
@@ -72,7 +72,7 @@ export const updateTipoPagamento = async (req, res, next) => {
                 
         }
         
-        tipoPagamento = await prisma.tipo_Pagamento.update({
+        tipoPagamento = await prisma.tipo_pagamento.update({
             where: {
                 id: id
             },
@@ -92,7 +92,7 @@ export const updateTipoPagamento = async (req, res, next) => {
 
 export const getAllTipoPagamento = async (req, res, next) => {
     try {
-        const tipoPagamento = await prisma.tipo_Pagamento.findMany({
+        const tipoPagamento = await prisma.tipo_pagamento.findMany({
             orderBy: {
                 descricao: 'asc'
             },           

@@ -3,7 +3,7 @@ import prisma from "../db/db.js";
 export const getPontoExtra = async (req, res, next) => {
     const { id } = req.body;
     try {
-        const pontoExtra = await prisma.ponto_Extra.findUnique({
+        const pontoExtra = await prisma.ponto_extra.findUnique({
             where: {
                 id: id,
             },
@@ -36,7 +36,7 @@ export const createPontoExtra = async (req, res, next) => {
     try {
      const {nome, loja_id} = req.body;
 
-     const newRegister = await prisma.ponto_Extra.create({
+     const newRegister = await prisma.ponto_extra.create({
         data: {
             nome: nome,
             loja: {connect: {id: loja_id}},
@@ -55,7 +55,7 @@ export const deletePontoExtra = async (req, res, next) => {
     try {
         const {id} = req.body;
        
-        await prisma.ponto_Extra.delete({
+        await prisma.ponto_extra.delete({
             where: {
                 id: id,
             },
@@ -80,7 +80,7 @@ export const updatePontoExtra = async (req, res, next) => {
     }
 
     try {
-        let pontoExtra = await prisma.ponto_Extra.findUnique({
+        let pontoExtra = await prisma.ponto_extra.findUnique({
             where: {
                 id: id,
             },
@@ -90,7 +90,7 @@ export const updatePontoExtra = async (req, res, next) => {
             return res.status(404).json({ error: "Ponto Extra not found" });
         }
 
-        pontoExtra = await prisma.ponto_Extra.update({
+        pontoExtra = await prisma.ponto_extra.update({
             where: {
                 id: id,
             },
@@ -111,7 +111,7 @@ export const updatePontoExtra = async (req, res, next) => {
 
 export const getAllPontoExtra = async (req, res, next) => {
     try {
-        const pontoExtra = await prisma.ponto_Extra.findMany({
+        const pontoExtra = await prisma.ponto_extra.findMany({
             orderBy: {
                 nome: 'asc',
             },

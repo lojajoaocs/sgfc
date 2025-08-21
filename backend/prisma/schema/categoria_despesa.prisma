@@ -1,4 +1,4 @@
-model Categoria_Despesa {
+model categoria_despesa {
     id              String   @id @default(uuid())
     nome            String   @unique
     ativo           Boolean  @default(true)

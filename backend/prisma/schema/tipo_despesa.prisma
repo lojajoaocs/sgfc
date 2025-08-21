@@ -5,7 +5,7 @@ model Tipo_Despesa {
     created_at DateTime @default(now())
     updated_at DateTime @updatedAt
 
-    categorias                          Categoria_Despesa[]
+    categorias                          categoria_despesa[]
     registrosDespesas                   Registro_Despesa[]
     registrosDespesasPontosExtras       Registro_Despesa_Ponto_Extra[]
     registrosDespesasVendasCorporativas Registro_Despesa_Venda_Corporativa[]

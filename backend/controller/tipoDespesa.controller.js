@@ -3,7 +3,7 @@ import prisma from "../db/db.js";
 export const getTipoDespesa = async (req, res, next) => {
     const { id } = req.body;
     try {
-        const tipoDespesa = await prisma.tipo_Despesa.findUnique({
+        const tipoDespesa = await prisma.tipo_despesa.findUnique({
             where: {
                 id: id
             },
@@ -27,7 +27,7 @@ export const createTipoDespesa = async (req, res, next) => {
             categoriaId.connect = { id: categoria };
         }
 
-        const newRegister = await prisma.tipo_Despesa.create({
+        const newRegister = await prisma.tipo_despesa.create({
             data: {
                 nome: nome,
                 categorias: categoriaId,
@@ -45,7 +45,7 @@ export const deleteTipoDespesa = async (req, res, next) => {
     try {
         const {id} = req.body;
        
-       await prisma.tipo_Despesa.delete({
+       await prisma.tipo_despesa.delete({
             where: {
                 id: id
             }
@@ -63,7 +63,7 @@ export const updateTipoDespesa = async (req, res, next) => {
     const { nome, descricao, ativo} = req.body;
     const { id } = req.body;
     try {
-        let tipoDespesa = await prisma.tipo_Despesa.findUnique({
+        let tipoDespesa = await prisma.tipo_despesa.findUnique({
             where: {
                 id: id
             }
@@ -74,7 +74,7 @@ export const updateTipoDespesa = async (req, res, next) => {
                 
         }
         
-        tipoDespesa = await prisma.tipo_Despesa.update({
+        tipoDespesa = await prisma.tipo_despesa.update({
             where: {
                 id: id
             },
@@ -94,7 +94,7 @@ export const updateTipoDespesa = async (req, res, next) => {
 
 export const getAllTipoDespesa = async (req, res, next) => {
     try {
-        const tipoDespesa = await prisma.tipo_Despesa.findMany({
+        const tipoDespesa = await prisma.tipo_despesa.findMany({
             orderBy: {
                 nome: 'asc'
             }

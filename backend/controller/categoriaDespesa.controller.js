@@ -3,7 +3,7 @@ import prisma from '../db/db.js';
 export const getCategoriaDespesa = async (req, res, next) => {
     const { id } = req.body;
     try {
-        const categoria = await prisma.categoria_Despesa.findUnique({
+        const categoria = await prisma.categoria_despesa.findUnique({
             where: {
                 id: id
             },
@@ -24,7 +24,7 @@ export const getCategoriaDespesa = async (req, res, next) => {
 export const createCategoriaDespesa = async (req, res, next) => {
     try {
         const {nome,tipo_despesa_id} = req.body;
-        const newRegister = await prisma.categoria_Despesa.create({
+        const newRegister = await prisma.categoria_despesa.create({
             data: {
                 nome: nome,
                 tipoDespesa: {
@@ -46,7 +46,7 @@ export const deleteCategoriaDespesa = async (req, res, next) => {
     try {
         const {id} = req.body;
        
-       await prisma.categoria_Despesa.delete({
+       await prisma.categoria_despesa.delete({
             where: {
                 id: id
             }
@@ -69,7 +69,7 @@ export const updateCategoriaDespesa = async (req, res, next) => {
     }
 
     try {
-        let categoria = await prisma.categoria_Despesa.findUnique({
+        let categoria = await prisma.categoria_despesa.findUnique({
             where: {
                 id: id
             }
@@ -79,7 +79,7 @@ export const updateCategoriaDespesa = async (req, res, next) => {
             return res.status(404).json({ error: "Categoria not found" });
         }
 
-        categoria = await prisma.categoria_Despesa.update({
+        categoria = await prisma.categoria_despesa.update({
             where: {
                 id: id
             },
@@ -103,7 +103,7 @@ export const updateCategoriaDespesa = async (req, res, next) => {
 
 export const getAllCategoriaDespesa = async (req, res, next) => {
     try {
-        const categorias = await prisma.categoria_Despesa.findMany({
+        const categorias = await prisma.categoria_despesa.findMany({
             orderBy: {
                 nome: 'asc'
             },

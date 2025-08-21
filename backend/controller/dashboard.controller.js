@@ -16,7 +16,7 @@ export const getRecentActivity = async (req, res, next) => {
         const userId = req.user.id; // Get the current user's ID from the request
 
         // Get user information to determine permissions
-        const user = await prisma.User.findUnique({
+        const user = await prisma.user.findUnique({
             where: { id: userId },
             include: {
                 capacidades: true,
@@ -50,7 +50,7 @@ export const getRecentActivity = async (req, res, next) => {
             : { lojaId: { in: userLojaIds } }; // Note: Different field name in Registro_Despesa
 
         // Get recent caixa entries (regular)
-        const recentCaixas = await prisma.Registro_Caixa.findMany({
+        const recentCaixas = await prisma.registro_caixa.findMany({
             where: whereClauseForCaixa,
             orderBy: { data: 'desc' },
             take: 5,
@@ -61,7 +61,7 @@ export const getRecentActivity = async (req, res, next) => {
         });
 
         // Get recent caixa entries (ponto extra)
-        const recentCaixasPE = await prisma.Registro_Caixa_Ponto_Extra.findMany({
+        const recentCaixasPE = await prisma.registro_caixa_ponto_extra.findMany({
             where: whereClauseForCaixa,
             orderBy: { data: 'desc' },
             take: 5,
@@ -73,7 +73,7 @@ export const getRecentActivity = async (req, res, next) => {
         });
 
         // Get recent caixa entries (venda corporativa)
-        const recentCaixasVC = await prisma.Registro_Caixa_Venda_Corporativa.findMany({
+        const recentCaixasVC = await prisma.registro_caixa_venda_corporativa.findMany({
             where: whereClauseForCaixa,
             orderBy: { data: 'desc' },
             take: 5,
@@ -85,7 +85,7 @@ export const getRecentActivity = async (req, res, next) => {
         });
 
         // Get recent despesas (regular)
-        const recentDespesas = await prisma.Registro_Despesa.findMany({
+        const recentDespesas = await prisma.registro_despesa.findMany({
             where: whereClauseForDespesa,
             orderBy: { data: 'desc' },
             take: 5,
@@ -97,7 +97,7 @@ export const getRecentActivity = async (req, res, next) => {
         });
 
         // Get recent despesas (ponto extra)
-        const recentDespesasPE = await prisma.Registro_Despesa_Ponto_Extra.findMany({
+        const recentDespesasPE = await prisma.registro_despesa_ponto_extra.findMany({
             where: whereClauseForCaixa, // Using loja_id
             orderBy: { data: 'desc' },
             take: 5,
@@ -110,7 +110,7 @@ export const getRecentActivity = async (req, res, next) => {
         });
 
         // Get recent despesas (venda corporativa)
-        const recentDespesasVC = await prisma.Registro_Despesa_Venda_Corporativa.findMany({
+        const recentDespesasVC = await prisma.registro_despesa_venda_corporativa.findMany({
             where: whereClauseForCaixa, // Using loja_id
             orderBy: { data: 'desc' },
             take: 5,
@@ -235,7 +235,7 @@ export const getFinancialSummary = async (req, res, next) => {
         const userId = req.user.id;
 
         // Get user information to determine permissions
-        const user = await prisma.User.findUnique({
+        const user = await prisma.user.findUnique({
             where: { id: userId },
             include: {
                 capacidades: true,
@@ -284,7 +284,7 @@ export const getFinancialSummary = async (req, res, next) => {
                 : { gte: startDate };
 
             // Regular caixas
-            const caixas = await prisma.Registro_Caixa.findMany({
+            const caixas = await prisma.registro_caixa.findMany({
                 where: {
                     ...caixaWhereClause,
                     data: dateFilter
@@ -293,7 +293,7 @@ export const getFinancialSummary = async (req, res, next) => {
             });
 
             // Ponto Extra caixas
-            const caixasPE = await prisma.Registro_Caixa_Ponto_Extra.findMany({
+            const caixasPE = await prisma.registro_caixa_ponto_extra.findMany({
                 where: {
                     ...caixaWhereClause,
                     data: dateFilter
@@ -302,7 +302,7 @@ export const getFinancialSummary = async (req, res, next) => {
             });
 
             // Venda Corporativa caixas
-            const caixasVC = await prisma.Registro_Caixa_Venda_Corporativa.findMany({
+            const caixasVC = await prisma.registro_caixa_venda_corporativa.findMany({
                 where: {
                     ...caixaWhereClause,
                     data: dateFilter
@@ -311,7 +311,7 @@ export const getFinancialSummary = async (req, res, next) => {
             });
 
             // Regular despesas
-            const despesas = await prisma.Registro_Despesa.findMany({
+            const despesas = await prisma.registro_despesa.findMany({
                 where: {
                     ...despesaWhereClause,
                     data: dateFilter
@@ -320,7 +320,7 @@ export const getFinancialSummary = async (req, res, next) => {
             });
 
             // Ponto Extra despesas
-            const despesasPE = await prisma.Registro_Despesa_Ponto_Extra.findMany({
+            const despesasPE = await prisma.registro_despesa_ponto_extra.findMany({
                 where: {
                     ...caixaWhereClause, // Using loja_id
                     data: dateFilter
@@ -329,7 +329,7 @@ export const getFinancialSummary = async (req, res, next) => {
             });
 
             // Venda Corporativa despesas
-            const despesasVC = await prisma.Registro_Despesa_Venda_Corporativa.findMany({
+            const despesasVC = await prisma.registro_despesa_venda_corporativa.findMany({
                 where: {
                     ...caixaWhereClause, // Using loja_id
                     data: dateFilter
@@ -384,7 +384,7 @@ export const getStorePerformance = async (req, res, next) => {
         const userId = req.user.id;
 
         // Get user information to determine permissions
-        const user = await prisma.User.findUnique({
+        const user = await prisma.user.findUnique({
             where: { id: userId },
             include: {
                 capacidades: true,
@@ -420,7 +420,7 @@ export const getStorePerformance = async (req, res, next) => {
         });
 
         // Get metas for the current month
-        const metas = await prisma.Meta.findMany({
+        const metas = await prisma.meta.findMany({
             where: {
                 mes_inicial: { lte: currentMonth },
                 mes_final: { gte: currentMonth },
@@ -454,7 +454,7 @@ export const getStorePerformance = async (req, res, next) => {
         // Function to get totals for a specific loja
         const getTotalsForLoja = async (lojaId) => {
             // Regular caixas
-            const caixas = await prisma.Registro_Caixa.findMany({
+            const caixas = await prisma.registro_caixa.findMany({
                 where: {
                     loja_id: lojaId,
                     data: {
@@ -466,7 +466,7 @@ export const getStorePerformance = async (req, res, next) => {
             });
 
             // Ponto Extra caixas
-            const caixasPE = await prisma.Registro_Caixa_Ponto_Extra.findMany({
+            const caixasPE = await prisma.registro_caixa_ponto_extra.findMany({
                 where: {
                     loja_id: lojaId,
                     data: {
@@ -478,7 +478,7 @@ export const getStorePerformance = async (req, res, next) => {
             });
 
             // Venda Corporativa caixas
-            const caixasVC = await prisma.Registro_Caixa_Venda_Corporativa.findMany({
+            const caixasVC = await prisma.registro_caixa_venda_corporativa.findMany({
                 where: {
                     loja_id: lojaId,
                     data: {
@@ -490,7 +490,7 @@ export const getStorePerformance = async (req, res, next) => {
             });
 
             // Regular despesas
-            const despesas = await prisma.Registro_Despesa.findMany({
+            const despesas = await prisma.registro_despesa.findMany({
                 where: {
                     lojaId: lojaId,
                     data: {
@@ -502,7 +502,7 @@ export const getStorePerformance = async (req, res, next) => {
             });
 
             // Ponto Extra despesas
-            const despesasPE = await prisma.Registro_Despesa_Ponto_Extra.findMany({
+            const despesasPE = await prisma.registro_despesa_ponto_extra.findMany({
                 where: {
                     loja_id: lojaId,
                     data: {
@@ -514,7 +514,7 @@ export const getStorePerformance = async (req, res, next) => {
             });
 
             // Venda Corporativa despesas
-            const despesasVC = await prisma.Registro_Despesa_Venda_Corporativa.findMany({
+            const despesasVC = await prisma.registro_despesa_venda_corporativa.findMany({
                 where: {
                     loja_id: lojaId,
                     data: {
@@ -583,7 +583,7 @@ export const getUserDashboard = async (req, res, next) => {
         const userId = req.user.id;
 
         // Get user information
-        const user = await prisma.User.findUnique({
+        const user = await prisma.user.findUnique({
             where: { id: userId },
             include: {
                 colaboradores: {
@@ -605,7 +605,7 @@ export const getUserDashboard = async (req, res, next) => {
         const currentYear = today.getFullYear();
 
         // Get user's meta individual for the current month
-        const metaIndividual = await prisma.Meta_Individual.findFirst({
+        const metaIndividual = await prisma.meta_individual.findFirst({
             where: {
                 colaborador_id: userId,
                 meta: {
@@ -639,7 +639,7 @@ export const getUserDashboard = async (req, res, next) => {
         // Function to get recent activities for the user
         const getUserActivities = async () => {
             // Regular caixas
-            const caixas = await prisma.Registro_Caixa.findMany({
+            const caixas = await prisma.registro_caixa.findMany({
                 where: {
                     user_id: userId
                 },
@@ -652,7 +652,7 @@ export const getUserDashboard = async (req, res, next) => {
             });
 
             // Ponto Extra caixas
-            const caixasPE = await prisma.Registro_Caixa_Ponto_Extra.findMany({
+            const caixasPE = await prisma.registro_caixa_ponto_extra.findMany({
                 where: {
                     user_id: userId
                 },
@@ -666,7 +666,7 @@ export const getUserDashboard = async (req, res, next) => {
             });
 
             // Venda Corporativa caixas
-            const caixasVC = await prisma.Registro_Caixa_Venda_Corporativa.findMany({
+            const caixasVC = await prisma.registro_caixa_venda_corporativa.findMany({
                 where: {
                     user_id: userId
                 },
@@ -680,7 +680,7 @@ export const getUserDashboard = async (req, res, next) => {
             });
 
             // Regular despesas
-            const despesas = await prisma.Registro_Despesa.findMany({
+            const despesas = await prisma.registro_despesa.findMany({
                 where: {
                     userId: userId
                 },
@@ -693,7 +693,7 @@ export const getUserDashboard = async (req, res, next) => {
             });
 
             // Ponto Extra despesas
-            const despesasPE = await prisma.Registro_Despesa_Ponto_Extra.findMany({
+            const despesasPE = await prisma.registro_despesa_ponto_extra.findMany({
                 where: {
                     user_id: userId
                 },
@@ -707,7 +707,7 @@ export const getUserDashboard = async (req, res, next) => {
             });
 
             // Venda Corporativa despesas
-            const despesasVC = await prisma.Registro_Despesa_Venda_Corporativa.findMany({
+            const despesasVC = await prisma.registro_despesa_venda_corporativa.findMany({
                 where: {
                     user_id: userId
                 },
@@ -868,7 +868,7 @@ export const getUserMetaProgress = async (req, res, next) => {
         const currentYear = today.getFullYear();
 
         // Get user's meta individual for the current month
-        const metaIndividual = await prisma.Meta_Individual.findFirst({
+        const metaIndividual = await prisma.meta_individual.findFirst({
             where: {
                 colaborador_id: userId,
                 meta: {
@@ -971,7 +971,7 @@ export const getComprehensiveDashboard = async (req, res, next) => {
         const userId = req.user.id;
 
         // Get user information to determine permissions
-        const user = await prisma.User.findUnique({
+        const user = await prisma.user.findUnique({
             where: { id: userId },
             include: {
                 capacidades: true,
@@ -1081,12 +1081,12 @@ async function getTotalsForDateRange(startDate, endDate, isAdmin, userLojaIds) {
 
     // Get totals using aggregation for better performance
     const [caixaTotal, despesaTotal] = await Promise.all([
-        prisma.Registro_Caixa.aggregate({
+        prisma.registro_caixa.aggregate({
             where: caixaWhereClause,
             _sum: { valor: true }
         }).then(result => result._sum.valor || 0),
         
-        prisma.Registro_Despesa.aggregate({
+        prisma.registro_despesa.aggregate({
             where: despesaWhereClause,
             _sum: { valor: true }
         }).then(result => result._sum.valor || 0)
@@ -1105,7 +1105,7 @@ async function getRecentActivitiesForUser(userId, isAdmin, userLojaIds) {
         : { lojaId: { in: userLojaIds } };
 
     const [caixas, despesas] = await Promise.all([
-        prisma.Registro_Caixa.findMany({
+        prisma.registro_caixa.findMany({
             where: caixaWhereClause,
             orderBy: { data: 'desc' },
             take: 8,
@@ -1115,7 +1115,7 @@ async function getRecentActivitiesForUser(userId, isAdmin, userLojaIds) {
             }
         }),
         
-        prisma.Registro_Despesa.findMany({
+        prisma.registro_despesa.findMany({
             where: despesaWhereClause,
             orderBy: { data: 'desc' },
             take: 7,
@@ -1175,14 +1175,14 @@ async function getTopStoresForUser(isAdmin, userLojaIds, currentMonth, currentYe
 
         // Get store totals for current month
         const [caixaTotal, despesaTotal] = await Promise.all([
-            prisma.Registro_Caixa.aggregate({
+            prisma.registro_caixa.aggregate({
                 where: {
                     loja_id: loja.id,
                     data: { gte: startOfMonth, lte: endOfMonth }
                 },
                 _sum: { valor: true }
             }),
-            prisma.Registro_Despesa.aggregate({
+            prisma.registro_despesa.aggregate({
                 where: {
                     lojaId: loja.id,
                     data: { gte: startOfMonth, lte: endOfMonth }
@@ -1196,7 +1196,7 @@ async function getTopStoresForUser(isAdmin, userLojaIds, currentMonth, currentYe
         const profit = revenue - expenses;
 
         // Get real meta for this store from database
-        const metaData = await prisma.Meta.findFirst({
+        const metaData = await prisma.meta.findFirst({
             where: {
                 lojaCampanha: {
                     loja_id: loja.id
@@ -1235,7 +1235,7 @@ async function getUserMetaProgressData(userId, currentMonth, currentYear) {
             return [];
         }
 
-        const metaIndividual = await prisma.Meta_Individual.findFirst({
+        const metaIndividual = await prisma.meta_individual.findFirst({
             where: {
                 colaborador_id: userId,
                 ativo: true

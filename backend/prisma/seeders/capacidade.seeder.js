@@ -5,7 +5,7 @@ export default async function capacidadeSeed() {
 
     try {
         // Check if capacidades already exist
-        const existingCount = await prisma.Capacidade.count();
+        const existingCount = await prisma.capacidade.count();
         if (existingCount > 0) {
             console.log(`📊 ${existingCount} capacidades já existem no banco. Pulando seed para preservar relações com usuários.`);
             console.log("💡 Para forçar recriação, execute: npx prisma db push --force-reset --accept-data-loss");
@@ -13,7 +13,7 @@ export default async function capacidadeSeed() {
         }
 
         // Get tipos de capacidade
-        const tiposCapacidade = await prisma.Tipo_Capacidade.findMany({
+        const tiposCapacidade = await prisma.tipo_capacidade.findMany({
             select: { id: true, codigo: true }
         });
 
@@ -181,7 +181,7 @@ export default async function capacidadeSeed() {
         console.log(`📊 Criando ${capacidadesData.length} capacidades organizadas por categoria...`);
 
         // Create all capacidades
-        const createdCapacidades = await prisma.Capacidade.createMany({
+        const createdCapacidades = await prisma.capacidade.createMany({
             data: capacidadesData.map(cap => ({
                 codigo: cap.codigo,
                 descricao: cap.descricao,

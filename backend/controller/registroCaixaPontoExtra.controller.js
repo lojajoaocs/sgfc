@@ -4,7 +4,7 @@ import { centsToMoney, stringToCentsBRL } from '../services/moneytocents.service
 export const getRegistroCaixaPontoExtra = async (req, res, next) => {
     const { id } = req.body;
     try {
-        const registroCaixaPontoExtra = await prisma.registro_Caixa_Ponto_Extra.findUnique({
+        const registroCaixaPontoExtra = await prisma.registro_caixa_ponto_extra.findUnique({
             where: {
                 id: id
             },
@@ -66,7 +66,7 @@ export const createRegistroCaixaPontoExtra = async (req, res, next) => {
         }
 
         // Get loja_id from pontoExtra
-        const pontoExtra = await prisma.ponto_Extra.findUnique({
+        const pontoExtra = await prisma.ponto_extra.findUnique({
             where: { id: ponto_extra_id },
             select: { loja_id: true }
         });
@@ -75,7 +75,7 @@ export const createRegistroCaixaPontoExtra = async (req, res, next) => {
             return res.status(404).json({ error: "Ponto Extra not found" });
         }
 
-        const newRegister = await prisma.registro_Caixa_Ponto_Extra.create({
+        const newRegister = await prisma.registro_caixa_ponto_extra.create({
             data: {
                 data: dataRegistro,
                 descricao: descricao,
@@ -143,7 +143,7 @@ export const createManyRegistroCaixaPontoExtra = async (req, res, next) => {
             }
 
             // Get loja_id from pontoExtra
-            const pontoExtra = await prisma.ponto_Extra.findUnique({
+            const pontoExtra = await prisma.ponto_extra.findUnique({
                 where: { id: ponto_extra_id },
                 select: { loja_id: true }
             });
@@ -169,7 +169,7 @@ export const createManyRegistroCaixaPontoExtra = async (req, res, next) => {
         // Use Prisma's transaction to insert multiple records
         const createdRegistros = await prisma.$transaction(
             registrosData.map(registroData =>
-                prisma.registro_Caixa_Ponto_Extra.create({ data: registroData })
+                prisma.registro_caixa_ponto_extra.create({ data: registroData })
             )
         );
 
@@ -188,7 +188,7 @@ export const deleteRegistroCaixaPontoExtra = async (req, res, next) => {
             return res.status(400).json({ error: "ID is required" });
         }
 
-        const registroCaixaPontoExtra = await prisma.registro_Caixa_Ponto_Extra.delete({
+        const registroCaixaPontoExtra = await prisma.registro_caixa_ponto_extra.delete({
             where: {
                 id: id
             }
@@ -213,7 +213,7 @@ export const deleteManyRegistroCaixaPontoExtra = async (req, res, next) => {
         }
 
         // Use Prisma's deleteMany to delete multiple records
-        const result = await prisma.registro_Caixa_Ponto_Extra.deleteMany({
+        const result = await prisma.registro_caixa_ponto_extra.deleteMany({
             where: {
                 id: { in: ids }
             }
@@ -249,7 +249,7 @@ export const updateRegistroCaixaPontoExtra = async (req, res, next) => {
         }
 
         // Find the existing record
-        let registroCaixaPontoExtra = await prisma.registro_Caixa_Ponto_Extra.findUnique({
+        let registroCaixaPontoExtra = await prisma.registro_caixa_ponto_extra.findUnique({
             where: { id }
         });
 
@@ -282,7 +282,7 @@ export const updateRegistroCaixaPontoExtra = async (req, res, next) => {
 
         // Update loja_id if ponto_extra_id changes
         if (ponto_extra_id && ponto_extra_id !== registroCaixaPontoExtra.ponto_extra_id) {
-            const pontoExtra = await prisma.ponto_Extra.findUnique({
+            const pontoExtra = await prisma.ponto_extra.findUnique({
                 where: { id: ponto_extra_id },
                 select: { loja_id: true }
             });
@@ -296,7 +296,7 @@ export const updateRegistroCaixaPontoExtra = async (req, res, next) => {
         }
 
         // Update the record
-        registroCaixaPontoExtra = await prisma.registro_Caixa_Ponto_Extra.update({
+        registroCaixaPontoExtra = await prisma.registro_caixa_ponto_extra.update({
             where: { id },
             data: updateData
         });
@@ -341,7 +341,7 @@ export const updateManyRegistroCaixaPontoExtra = async (req, res, next) => {
             }
 
             // Find the existing record
-            const existingRecord = await prisma.registro_Caixa_Ponto_Extra.findUnique({
+            const existingRecord = await prisma.registro_caixa_ponto_extra.findUnique({
                 where: { id }
             });
 
@@ -374,7 +374,7 @@ export const updateManyRegistroCaixaPontoExtra = async (req, res, next) => {
 
             // Update loja_id if ponto_extra_id changes
             if (ponto_extra_id && ponto_extra_id !== existingRecord.ponto_extra_id) {
-                const pontoExtra = await prisma.ponto_Extra.findUnique({
+                const pontoExtra = await prisma.ponto_extra.findUnique({
                     where: { id: ponto_extra_id },
                     select: { loja_id: true }
                 });
@@ -388,7 +388,7 @@ export const updateManyRegistroCaixaPontoExtra = async (req, res, next) => {
             }
 
             // Update the record
-            const updatedRecord = await prisma.registro_Caixa_Ponto_Extra.update({
+            const updatedRecord = await prisma.registro_caixa_ponto_extra.update({
                 where: { id },
                 data: updateData
             });
@@ -454,7 +454,7 @@ export const getAllRegistroCaixaPontoExtra = async (req, res, next) => {
             }
         }
 
-        const registroCaixaPontoExtra = await prisma.registro_Caixa_Ponto_Extra.findMany({
+        const registroCaixaPontoExtra = await prisma.registro_caixa_ponto_extra.findMany({
             where: whereClause,
             relationLoadStrategy: "join",
             include: {
@@ -537,7 +537,7 @@ export const getSystemRegistroCaixaPontoExtra = async (req, res, next) => {
              return res.status(403).json({ error: "You don't have permission to view system records" });
          } */
 
-        const registroCaixaPontoExtra = await prisma.registro_Caixa_Ponto_Extra.findMany({
+        const registroCaixaPontoExtra = await prisma.registro_caixa_ponto_extra.findMany({
             where: whereClause,
             relationLoadStrategy: "join",
             include: {
@@ -599,7 +599,7 @@ export const reconcileSystemRegistros = async (req, res, next) => {
         // If loja_id is provided but no ponto_extra_id, we need to find all pontos extras for this loja
         if (loja_id && !ponto_extra_id && !all_pontos_extras) {
             // First, find all pontos extras for this loja
-            const pontosExtras = await prisma.ponto_Extra.findMany({
+            const pontosExtras = await prisma.ponto_extra.findMany({
                 where: { loja_id: loja_id },
                 select: { id: true }
             });
@@ -644,7 +644,7 @@ export const reconcileSystemRegistros = async (req, res, next) => {
 
         // Rest of the function remains the same...
         // 1. Get all system records for the specified criteria
-        const systemRecords = await prisma.registro_Caixa_Ponto_Extra.findMany({
+        const systemRecords = await prisma.registro_caixa_ponto_extra.findMany({
             where: systemWhereClause,
             include: {
                 pontoExtra: {
@@ -659,7 +659,7 @@ export const reconcileSystemRegistros = async (req, res, next) => {
         });
 
         // 2. Get all user records for the same period and ponto_extra
-        const userRecords = await prisma.registro_Caixa_Ponto_Extra.findMany({
+        const userRecords = await prisma.registro_caixa_ponto_extra.findMany({
             where: userWhereClause,
             include: {
                 pontoExtra: {
@@ -811,7 +811,7 @@ export const resolveDiscrepancies = async (req, res, next) => {
             if (type === 'system' && action === 'create_user') {
                 // Create user record from system record
                 const systemId = idParts.join('_');
-                const systemRecord = await prisma.registro_Caixa_Ponto_Extra.findUnique({
+                const systemRecord = await prisma.registro_caixa_ponto_extra.findUnique({
                     where: { id: systemId },
                     include: {
                         pontoExtra: true,
@@ -822,7 +822,7 @@ export const resolveDiscrepancies = async (req, res, next) => {
 
                 if (systemRecord) {
                     // Create a new user record based on the system record
-                    await prisma.registro_Caixa_Ponto_Extra.create({
+                    await prisma.registro_caixa_ponto_extra.create({
                         data: {
                             ponto_extra_id: systemRecord.ponto_extra_id,
                             tipo_pagamento_id: systemRecord.tipo_pagamento_id,
@@ -840,7 +840,7 @@ export const resolveDiscrepancies = async (req, res, next) => {
             } else if (type === 'user' && action === 'create_system') {
                 // Create system record from user record
                 const userId = idParts.join('_');
-                const userRecord = await prisma.registro_Caixa_Ponto_Extra.findUnique({
+                const userRecord = await prisma.registro_caixa_ponto_extra.findUnique({
                     where: { id: userId },
                     include: {
                         pontoExtra: true,
@@ -851,7 +851,7 @@ export const resolveDiscrepancies = async (req, res, next) => {
 
                 if (userRecord) {
                     // Create a new system record based on the user record
-                    await prisma.registro_Caixa_Ponto_Extra.create({
+                    await prisma.registro_caixa_ponto_extra.create({
                         data: {
                             ponto_extra_id: userRecord.ponto_extra_id,
                             tipo_pagamento_id: userRecord.tipo_pagamento_id,
@@ -872,12 +872,12 @@ export const resolveDiscrepancies = async (req, res, next) => {
                 
                 if (action === 'update_user') {
                     // Update user record to match system record
-                    const systemRecord = await prisma.registro_Caixa_Ponto_Extra.findUnique({
+                    const systemRecord = await prisma.registro_caixa_ponto_extra.findUnique({
                         where: { id: systemRecordId }
                     });
                     
                     if (systemRecord) {
-                        await prisma.registro_Caixa_Ponto_Extra.update({
+                        await prisma.registro_caixa_ponto_extra.update({
                             where: { id: userRecordId },
                             data: {
                                 valor: systemRecord.valor,
@@ -891,12 +891,12 @@ export const resolveDiscrepancies = async (req, res, next) => {
                     }
                 } else if (action === 'update_system') {
                     // Update system record to match user record
-                    const userRecord = await prisma.registro_Caixa_Ponto_Extra.findUnique({
+                    const userRecord = await prisma.registro_caixa_ponto_extra.findUnique({
                         where: { id: userRecordId }
                     });
                     
                     if (userRecord) {
-                        await prisma.registro_Caixa_Ponto_Extra.update({
+                        await prisma.registro_caixa_ponto_extra.update({
                             where: { id: systemRecordId },
                             data: {
                                 valor: userRecord.valor,

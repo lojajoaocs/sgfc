@@ -9,7 +9,7 @@ BigInt.prototype.toJSON = function () {
 export const getMetaIndividual = async (req, res, next) => {
     const { id } = req.body;
     try {
-        const metaIndividual = await prisma.meta_Individual.findUnique({
+        const metaIndividual = await prisma.meta_individual.findUnique({
             where: {
                 id: id
             },
@@ -58,7 +58,7 @@ export const createMetaIndividual = async (req, res, next) => {
         // Start a transaction
         const result = await prisma.$transaction(async (prisma) => {
             // Create the new meta individual
-            const newRegister = await prisma.meta_Individual.create({
+            const newRegister = await prisma.meta_individual.create({
                 data: {
                     meta: { connect: { id: meta } },
                     colaborador: { connect: { id: colaborador } },
@@ -114,7 +114,7 @@ export const deleteMetaIndividual = async (req, res, next) => {
         const { id } = req.body;
 
         // Find the meta individual to get its valor_realizado and meta_id
-        const metaIndividual = await prisma.meta_Individual.findUnique({
+        const metaIndividual = await prisma.meta_individual.findUnique({
             where: { id }
         });
 
@@ -125,7 +125,7 @@ export const deleteMetaIndividual = async (req, res, next) => {
         // Start a transaction
         await prisma.$transaction(async (prisma) => {
             // Delete the meta individual
-            await prisma.meta_Individual.delete({
+            await prisma.meta_individual.delete({
                 where: { id }
             });
 
@@ -200,7 +200,7 @@ export const updateMetaIndividual = async (req, res, next) => {
 
     try {
 
-        let metaIndividual = await prisma.meta_Individual.findUnique({
+        let metaIndividual = await prisma.meta_individual.findUnique({
             where: {
                 id: id
             },
@@ -224,7 +224,7 @@ export const updateMetaIndividual = async (req, res, next) => {
 
 
 
-        metaIndividual = await prisma.meta_Individual.update({
+        metaIndividual = await prisma.meta_individual.update({
             where: {
                 id: id
             },
@@ -252,7 +252,7 @@ export const updateMetaIndividual = async (req, res, next) => {
 
 export const getAllMetaIndividual = async (req, res, next) => {
     try {
-        const metaIndividual = await prisma.meta_Individual.findMany({
+        const metaIndividual = await prisma.meta_individual.findMany({
             relationLoadStrategy: "join",
             include: {
                 meta: true,
@@ -280,7 +280,7 @@ export const getAllMetaIndividualByUser = async (req, res, next) => {
     const { user_id: id } = req.body;
 
     try {
-        const metaIndividual = await prisma.meta_Individual.findMany({
+        const metaIndividual = await prisma.meta_individual.findMany({
             where: {
                 colaborador: {
                     id: id
@@ -311,7 +311,7 @@ export const updateMetaIndividualWithParentUpdate = async (req, res, next) => {
         let { valor_realizado, valor_meta } = req.body;
 
         // Find the current meta individual to get the old valor_realizado
-        const currentMetaIndividual = await prisma.meta_Individual.findUnique({
+        const currentMetaIndividual = await prisma.meta_individual.findUnique({
             where: { id }
         });
 
@@ -368,7 +368,7 @@ export const updateMetaIndividualWithParentUpdate = async (req, res, next) => {
         }
 
         // First update the meta individual without a transaction
-        const updatedMetaIndividual = await prisma.meta_Individual.update({
+        const updatedMetaIndividual = await prisma.meta_individual.update({
             where: { id },
             data: {
                 meta: metaUpdate,

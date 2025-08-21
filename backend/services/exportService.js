@@ -393,9 +393,9 @@ export const generateMetasExcel = async (metas) => {
         metas.forEach(meta => {
             // Determine the loja
             const lojaId = meta.loja_id || (meta.loja ? meta.loja.id :
-                (meta.lojaCampanha ? meta.lojaCampanha.loja_id : 'unknown'));
+                (meta.loja_campanha ? meta.loja_campanha.loja_id : 'unknown'));
             const lojaNome = meta.loja ? meta.loja.nome :
-                (meta.lojaCampanha && meta.lojaCampanha.loja ? meta.lojaCampanha.loja.nome : 'Loja Desconhecida');
+                (meta.loja_campanha && meta.loja_campanha.loja ? meta.loja_campanha.loja.nome : 'Loja Desconhecida');
 
             if (!storeGroups[lojaId]) {
                 storeGroups[lojaId] = {
@@ -481,7 +481,7 @@ export const generateMetasExcel = async (metas) => {
                     percentual: calculatePercentageFromBrazilianFormat(meta.valor, meta.valor_realizado),
                     dataInicial: formatDate(meta.data_inicial),
                     dataFinal: formatDate(meta.data_final),
-                    campanha: meta.campanha?.nome || meta.lojaCampanha?.campanha?.nome || 'N/A',
+                    campanha: meta.campanha?.nome || meta.loja_campanha?.campanha?.nome || 'N/A',
                     desafioPercentual: meta.desafio_percentual ? `${meta.desafio_percentual}%` : 'N/A',
                     superMetaPercentual: meta.super_meta_percentual ? `${meta.super_meta_percentual}%` : 'N/A',
                     ativo: meta.ativo ? 'Ativo' : 'Inativo'
@@ -590,8 +590,8 @@ export const generateMetasPDF = async (metas) => {
                 percentual: calculatePercentageFromBrazilianFormat(meta.valor, meta.valor_realizado),
                 dataInicial: formatDate(meta.data_inicial),
                 dataFinal: formatDate(meta.data_final),
-                loja: meta.loja?.nome || meta.lojaCampanha?.loja?.nome || 'N/A',
-                campanha: meta.campanha?.nome || meta.lojaCampanha?.campanha?.nome || 'N/A'
+                loja: meta.loja?.nome || meta.loja_campanha?.loja?.nome || 'N/A',
+                campanha: meta.campanha?.nome || meta.loja_campanha?.campanha?.nome || 'N/A'
             };
         })
     };
@@ -944,13 +944,13 @@ export const generateMetasIndividuaisPDF = async (metasIndividuais, dateRange = 
 
 // Excel export service for Campanhas
 export const generateCampanhasExcel = async (campanhas) => {
-    // Group data by store (using the lojaCampanhas relationship)
+    // Group data by store (using the loja_campanha relationship)
     const storeGroups = {};
 
     // First, create a mapping of all lojas that have campaigns
     campanhas.forEach(campanha => {
-        if (campanha.lojaCampanhas && campanha.lojaCampanhas.length > 0) {
-            campanha.lojaCampanhas.forEach(lojaCampanha => {
+        if (campanha.loja_campanha && campanha.loja_campanha.length > 0) {
+            campanha.loja_campanha.forEach(lojaCampanha => {
                 const lojaId = lojaCampanha.loja_id;
                 const lojaNome = lojaCampanha.loja?.nome || 'Loja Desconhecida';
 
@@ -1060,13 +1060,13 @@ export const generateCampanhasPDF = async (campanhas) => {
     doc.fontSize(10).text(`Data de Geração: ${formatDate(new Date())}`, { align: 'center' });
     doc.moveDown();
 
-    // Group data by store (using the lojaCampanhas relationship)
+    // Group data by store (using the loja_campanha relationship)
     const storeGroups = {};
 
     // First, create a mapping of all lojas that have campaigns
     campanhas.forEach(campanha => {
-        if (campanha.lojaCampanhas && campanha.lojaCampanhas.length > 0) {
-            campanha.lojaCampanhas.forEach(lojaCampanha => {
+        if (campanha.loja_campanha && campanha.loja_campanha.length > 0) {
+            campanha.loja_campanha.forEach(lojaCampanha => {
                 const lojaId = lojaCampanha.loja_id;
                 const lojaNome = lojaCampanha.loja?.nome || 'Loja Desconhecida';
 
@@ -1186,8 +1186,8 @@ export const generateLojasExcel = async (lojas) => {
         const funcionariosCount = loja.funcionarios ? loja.funcionarios.length : 0;
 
         // Get campanhas names
-        const campanhasNames = loja.lojaCampanhas
-            ? loja.lojaCampanhas.map(lc => lc.campanha?.nome || 'N/A').join(', ')
+        const campanhasNames = loja.loja_campanha
+            ? loja.loja_campanha.map(lc => lc.campanha?.nome || 'N/A').join(', ')
             : 'N/A';
 
         worksheet.addRow({
@@ -1249,7 +1249,7 @@ export const generateLojasPDF = async (lojas) => {
             cidade: loja.cidade || '',
             estado: loja.estado || '',
             funcionarios: loja.funcionarios?.length || 0,
-            campanhas: loja.lojaCampanhas?.length || 0
+            campanhas: loja.loja_campanha?.length || 0
         }))
     };
 
@@ -1275,7 +1275,7 @@ export const generateLojasPDF = async (lojas) => {
         doc.text(`Cidade: ${loja.cidade || 'N/A'}, ${loja.estado || 'N/A'}`);
         doc.text(`Telefone: ${loja.telefone || 'N/A'}`);
         doc.text(`Funcionários: ${loja.funcionarios?.length || 0}`);
-        doc.text(`Campanhas Ativas: ${loja.lojaCampanhas?.filter(lc => lc.campanha?.ativo).length || 0}`);
+        doc.text(`Campanhas Ativas: ${loja.loja_campanha?.filter(lc => lc.campanha?.ativo).length || 0}`);
         doc.moveDown();
 
         // List funcionários if any
@@ -1304,7 +1304,7 @@ export const generateLojasPDF = async (lojas) => {
         }
 
         // List campanhas if any
-        if (loja.lojaCampanhas && loja.lojaCampanhas.length > 0) {
+        if (loja.loja_campanha && loja.loja_campanha.length > 0) {
             doc.moveDown();
             doc.fontSize(10).fillColor('black').text('Campanhas:');
             const campanhasTable = {
@@ -1314,7 +1314,7 @@ export const generateLojasPDF = async (lojas) => {
                     { label: "Data Final", property: 'dataFinal', width: 80 },
                     { label: "Status", property: 'ativo', width: 50 }
                 ],
-                datas: loja.lojaCampanhas.map(lc => ({
+                datas: loja.loja_campanha.map(lc => ({
                     nome: lc.campanha?.nome || '',
                     dataInicial: formatDate(lc.campanha?.data_inicial),
                     dataFinal: formatDate(lc.campanha?.data_final),

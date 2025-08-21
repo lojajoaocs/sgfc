@@ -1,4 +1,4 @@
-model Campanha {
+model campanha {
     id           String   @id @default(uuid())
     nome         String   @unique
     descricao    String
@@ -8,7 +8,7 @@ model Campanha {
     created_at   DateTime @default(now())
     updated_at   DateTime @updatedAt
 
-    lojaCampanhas    LojaCampanha[]
+    loja_campanha    loja_campanha[]
     metasIndividuais Meta_Individual[]
 
     @@map("campanhas")

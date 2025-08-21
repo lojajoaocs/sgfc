@@ -5,7 +5,7 @@ export default async function tipoDespesaSeed() {
 
   try {
     // Delete existing records first
-    await prisma.tipo_Despesa.deleteMany({});
+    await prisma.tipo_despesa.deleteMany({});
     console.log("🗑️ Registros existentes de tipos de despesa removidos");
 
     const tiposDespesa = [
@@ -52,7 +52,7 @@ export default async function tipoDespesaSeed() {
     ];
 
     // Create tipos de despesa
-    const createdTipos = await prisma.tipo_Despesa.createMany({
+    const createdTipos = await prisma.tipo_despesa.createMany({
       data: tiposDespesa
     });
 

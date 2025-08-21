@@ -16,13 +16,13 @@ export default async function lojaSeed() {
         await prisma.Loja.deleteMany({});
         console.log("🗑️ Registros existentes de lojas removidos");
 
-        const users = await prisma.User.findMany({
+        const users = await prisma.user.findMany({
         select: {
         id: true,
         }
         });
         
-        const campanha = await prisma.Campanha.findFirst({
+        const campanha = await prisma.campanha.findFirst({
         select: {
         id: true,
         }

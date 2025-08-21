@@ -5,7 +5,7 @@ export default async function tipoPagamentoSeed() {
 
   try {
     // Delete existing records first
-    await prisma.tipo_Pagamento.deleteMany({});
+    await prisma.tipo_pagamento.deleteMany({});
     console.log("🗑️ Registros existentes de tipos de pagamento removidos");
 
     const tiposPagamento = [
@@ -52,7 +52,7 @@ export default async function tipoPagamentoSeed() {
     ];
 
     // Create tipos de pagamento
-    const createdTipos = await prisma.tipo_Pagamento.createMany({
+    const createdTipos = await prisma.tipo_pagamento.createMany({
       data: tiposPagamento
     });
 

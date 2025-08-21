@@ -5,11 +5,11 @@ export default async function categoriaDespesaSeed() {
 
   try {
     // Delete existing records first
-    await prisma.categoria_Despesa.deleteMany({});
+    await prisma.categoria_despesa.deleteMany({});
     console.log("🗑️ Registros existentes de categorias de despesa removidos");
 
     // Get tipos de despesa to create categories
-    const tiposDespesa = await prisma.tipo_Despesa.findMany();
+    const tiposDespesa = await prisma.tipo_despesa.findMany();
     
     if (tiposDespesa.length === 0) {
       console.log("⚠️ Nenhum tipo de despesa encontrado. Execute o seed de tipos primeiro.");
@@ -185,7 +185,7 @@ export default async function categoriaDespesaSeed() {
     ];
 
     // Create categorias de despesa
-    const createdCategorias = await prisma.categoria_Despesa.createMany({
+    const createdCategorias = await prisma.categoria_despesa.createMany({
       data: categoriasDespesa
     });
 

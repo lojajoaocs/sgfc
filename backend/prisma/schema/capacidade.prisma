@@ -7,7 +7,7 @@ model Capacidade {
     updated_at         DateTime @updatedAt
     tipo_capacidade_id String
 
-    user             User[]
+    user             user[]
     tiposCapacidades Tipo_Capacidade? @relation(fields: [tipo_capacidade_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
 
     @@map("capacidades")

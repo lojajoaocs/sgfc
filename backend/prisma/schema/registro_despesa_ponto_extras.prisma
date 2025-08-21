@@ -16,7 +16,7 @@ model Registro_Despesa_Ponto_Extra {
 
     usuario          User              @relation(fields: [user_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
     tipoDespesa      Tipo_Despesa      @relation(fields: [tipo_despesa_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
-    categoriaDespesa Categoria_Despesa @relation(fields: [categoria_despesa_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    categoriaDespesa categoria_despesa @relation(fields: [categoria_despesa_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
     loja             Loja              @relation(fields: [loja_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
     pontosExtras     Ponto_Extra       @relation(fields: [ponto_extra_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
 

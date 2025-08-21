@@ -57,7 +57,7 @@ export class DashboardStoresService {
         const metas = await prisma.meta.findMany({
             where: metasWhere,
             include: {
-                lojaCampanha: {
+                loja_campanha: {
                     include: {
                         loja: true
                     }
@@ -70,25 +70,25 @@ export class DashboardStoresService {
         // Create a map of loja_id to metas (can have multiple metas per store)
         const metasByLoja = new Map();
         metas.forEach(meta => {
-            if (meta.lojaCampanha?.loja_id) {
-                if (!metasByLoja.has(meta.lojaCampanha.loja_id)) {
-                    metasByLoja.set(meta.lojaCampanha.loja_id, []);
+            if (meta.loja_campanha?.loja_id) {
+                if (!metasByLoja.has(meta.loja_campanha.loja_id)) {
+                    metasByLoja.set(meta.loja_campanha.loja_id, []);
                 }
-                metasByLoja.get(meta.lojaCampanha.loja_id).push(meta);
+                metasByLoja.get(meta.loja_campanha.loja_id).push(meta);
             }
         });
 
         // Calculate performance for each store in parallel
         const storePerformancePromises = stores.map(async (store) => {
             const [storeRevenue, storeExpenses] = await Promise.all([
-                prisma.registro_Caixa.aggregate({
+                prisma.registro_caixa.aggregate({
                     where: {
                         loja_id: store.id,
                         data: { gte: startDate, lte: endDate }
                     },
                     _sum: { valor: true }
                 }),
-                prisma.registro_Despesa.aggregate({
+                prisma.registro_despesa.aggregate({
                     where: {
                         lojaId: store.id,
                         data: { gte: startDate, lte: endDate }
@@ -151,7 +151,7 @@ export class DashboardStoresService {
         const store = await prisma.loja.findUnique({
             where: { id: storeId },
             include: {
-                lojaCampanhas: {
+                loja_campanha: {
                     include: {
                         campanha: true
                     }
@@ -175,7 +175,7 @@ export class DashboardStoresService {
             vendaCorporativaExpenses
         ] = await Promise.all([
             // Regular revenue
-            prisma.registro_Caixa.aggregate({
+            prisma.registro_caixa.aggregate({
                 where: {
                     loja_id: storeId,
                     data: { gte: startDate, lte: endDate }
@@ -184,7 +184,7 @@ export class DashboardStoresService {
                 _count: true
             }),
             // Regular expenses
-            prisma.registro_Despesa.aggregate({
+            prisma.registro_despesa.aggregate({
                 where: {
                     lojaId: storeId,
                     data: { gte: startDate, lte: endDate }
@@ -193,7 +193,7 @@ export class DashboardStoresService {
                 _count: true
             }),
             // Ponto Extra revenue
-            prisma.registro_Caixa_Ponto_Extra.aggregate({
+            prisma.registro_caixa_ponto_extra.aggregate({
                 where: {
                     loja_id: storeId,
                     data: { gte: startDate, lte: endDate }
@@ -202,7 +202,7 @@ export class DashboardStoresService {
                 _count: true
             }),
             // Ponto Extra expenses
-            prisma.registro_Despesa_Ponto_Extra.aggregate({
+            prisma.registro_despesa_ponto_extra.aggregate({
                 where: {
                     loja_id: storeId,
                     data: { gte: startDate, lte: endDate }
@@ -211,7 +211,7 @@ export class DashboardStoresService {
                 _count: true
             }),
             // Venda Corporativa revenue
-            prisma.registro_Caixa_Venda_Corporativa.aggregate({
+            prisma.registro_caixa_venda_corporativa.aggregate({
                 where: {
                     loja_id: storeId,
                     data: { gte: startDate, lte: endDate }
@@ -220,7 +220,7 @@ export class DashboardStoresService {
                 _count: true
             }),
             // Venda Corporativa expenses
-            prisma.registro_Despesa_Venda_Corporativa.aggregate({
+            prisma.registro_despesa_venda_corporativa.aggregate({
                 where: {
                     loja_id: storeId,
                     data: { gte: startDate, lte: endDate }
@@ -272,7 +272,7 @@ export class DashboardStoresService {
                 code: store.codigo,
                 city: store.cidade,
                 state: store.estado,
-                campaigns: store.lojaCampanhas.map(lc => lc.campanha.nome)
+                campaigns: store.loja_campanha.map(lc => lc.campanha.nome)
             },
             performance: {
                 regular: {

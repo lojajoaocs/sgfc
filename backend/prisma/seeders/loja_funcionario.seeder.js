@@ -5,10 +5,10 @@ export default async function lojaFuncionarioSeed() {
     
     try {
         // Delete existing records first
-        await prisma.LojaFuncionario.deleteMany({});
+        await prisma.loja_funcionario.deleteMany({});
         console.log("🗑️ Registros existentes de loja funcionarios removidos");
 
-        const users = await prisma.User.findMany({
+        const users = await prisma.user.findMany({
             select: {
                 id: true,
             }
@@ -20,7 +20,7 @@ export default async function lojaFuncionarioSeed() {
             }
         });
         
-        const admin = await prisma.Funcao.findUnique({
+        const admin = await prisma.funcao.findUnique({
             where: {
                 codigo: "ADMIN",
             },
@@ -29,7 +29,7 @@ export default async function lojaFuncionarioSeed() {
             }
         });
         
-        const consultor = await prisma.Funcao.findUnique({
+        const consultor = await prisma.funcao.findUnique({
             where: {
                 codigo: "CONSULTOR1",
             },
@@ -43,7 +43,7 @@ export default async function lojaFuncionarioSeed() {
             return false;
         }
 
-        const createdLojaFuncionarios = await prisma.LojaFuncionario.createMany({
+        const createdLojaFuncionarios = await prisma.loja_funcionario.createMany({
             data: [
                 {
                     loja_id: lojas[0].id,

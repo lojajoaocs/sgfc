@@ -5,7 +5,7 @@ export default async function tipoCapacidadeSeed() {
     
     try {
         // Delete existing records first
-        await prisma.Tipo_Capacidade.deleteMany({});
+        await prisma.tipo_capacidade.deleteMany({});
         console.log("🗑️ Registros existentes de tipos de capacidade removidos");
 
         // Define tipos based on capacidades.md categories
@@ -65,7 +65,7 @@ export default async function tipoCapacidadeSeed() {
             // Legacy types removed - no capacities were assigned to them
         ];
 
-        const createdTipos = await prisma.Tipo_Capacidade.createMany({
+        const createdTipos = await prisma.tipo_capacidade.createMany({
             data: tiposData
         });
         

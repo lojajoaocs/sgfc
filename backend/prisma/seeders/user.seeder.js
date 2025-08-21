@@ -6,10 +6,10 @@ export default async function userSeed() {
 
   try {
     // Delete existing records first
-    await prisma.User.deleteMany({});
+    await prisma.user.deleteMany({});
     console.log("🗑️ Registros existentes de users removidos");
 
-    const funcaoAdmin = await prisma.Funcao.findUnique({
+    const funcaoAdmin = await prisma.funcao.findUnique({
       where: {
         codigo: "ADMIN",
       },
@@ -18,7 +18,7 @@ export default async function userSeed() {
       }
     });
 
-    const funcaoConsultor = await prisma.Funcao.findUnique({
+    const funcaoConsultor = await prisma.funcao.findUnique({
       where: {
         codigo: "CONSULTOR1",
       },
@@ -36,7 +36,7 @@ export default async function userSeed() {
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(password, salt);
 
-    const createdUsers = await prisma.User.createMany({
+    const createdUsers = await prisma.user.createMany({
       data: [
         {
           email: "admin@admin.com",

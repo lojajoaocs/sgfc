@@ -1,4 +1,4 @@
-enum NivelAcesso {
+enum nivel_acesso {
     ADMIN
     GERENTE
     SUPERVISOR

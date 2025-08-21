@@ -1,11 +1,11 @@
 -- CreateEnum
-CREATE TYPE "public"."Regiao" AS ENUM ('Norte', 'Nordeste', 'Centro_Oeste', 'Sudeste', 'Sul');
+CREATE TYPE "public"."regiao" AS ENUM ('Norte', 'Nordeste', 'Centro_Oeste', 'Sudeste', 'Sul');
 
 -- CreateEnum
-CREATE TYPE "public"."NivelAcesso" AS ENUM ('ADMIN', 'GERENTE', 'SUPERVISOR', 'LIDER', 'CONSULTOR_RESPONSAVEL', 'CONSULTOR_2', 'CONSULTOR_1', 'CONSULTOR');
+CREATE TYPE "public"."nivel_acesso" AS ENUM ('ADMIN', 'GERENTE', 'SUPERVISOR', 'LIDER', 'CONSULTOR_RESPONSAVEL', 'CONSULTOR_2', 'CONSULTOR_1', 'CONSULTOR');
 
 -- CreateEnum
-CREATE TYPE "public"."tipoPagamento" AS ENUM ('CARTAO_CREDITO', 'CARTAO_CREDITO_PARCELADO', 'CARTAO_DEBITO', 'DINHEIRO', 'CHEQUE', 'BOLETO', 'CARTAO_ALIMENTACAO', 'PIX');
+CREATE TYPE "public"."tipo_pagamento" AS ENUM ('CARTAO_CREDITO', 'CARTAO_CREDITO_PARCELADO', 'CARTAO_DEBITO', 'DINHEIRO', 'CHEQUE', 'BOLETO', 'CARTAO_ALIMENTACAO', 'PIX');
 
 -- CreateTable
 CREATE TABLE "public"."usuarios" (
@@ -100,7 +100,7 @@ CREATE TABLE "public"."lojas" (
     "endereco" TEXT DEFAULT '',
     "cidade" TEXT DEFAULT '',
     "estado" TEXT DEFAULT '',
-    "regiao" "public"."Regiao",
+    "regiao" "public"."regiao",
     "ativo" BOOLEAN NOT NULL DEFAULT true,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -324,7 +324,7 @@ CREATE TABLE "public"."tipos_despesas" (
 CREATE TABLE "public"."tipos_pagamentos" (
     "id" TEXT NOT NULL,
     "descricao" TEXT,
-    "tipo" "public"."tipoPagamento" NOT NULL,
+    "tipo" "public"."tipo_pagamento" NOT NULL,
     "ativo" BOOLEAN NOT NULL DEFAULT true,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMP(3) NOT NULL,

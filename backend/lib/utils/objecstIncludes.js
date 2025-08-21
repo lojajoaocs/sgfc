@@ -30,7 +30,7 @@ export const objectIncludesFuncao = {
     lojasColaboradores: {
         include: {
             loja: true,
-            user: {
+            usuario: {
                 omit: {
                     password: true,
                 }
@@ -41,7 +41,7 @@ export const objectIncludesFuncao = {
     vendasCorporativasColaboradores: {
         include: {
             vendaCorporativa: true,
-            user: {
+            usuario: {
                 omit: {
                     password: true,
                 }
@@ -53,7 +53,7 @@ export const objectIncludesFuncao = {
     pontosExtrasColaboradores: {
         include: {
             pontoExtra: true,
-            user: {
+            usuario: {
                 omit: {
                     password: true,
                 }
@@ -67,7 +67,7 @@ export const objectIncludesFuncao = {
 export const objectIncludesLojaFull = {
     colaboradores: {
         include: {
-            user: {
+            usuario: {
                 omit: {
                     password: true,
                 }
@@ -79,7 +79,7 @@ export const objectIncludesLojaFull = {
         include: {
             vendasCorporativasColaboradores: {
                 include: {
-                    user: {
+                    usuario: {
                         omit: {
                             password: true,
                         }
@@ -94,7 +94,7 @@ export const objectIncludesLojaFull = {
         include: {
             colaboradores: {
                 include: {
-                    user: {
+                    usuario: {
                         omit: {
                             password: true,
                         }
@@ -122,7 +122,7 @@ export const objectIncludesLojaFull = {
             }
         }
     },
-    lojaCampanhas: {
+    loja_campanha: {
         include: {
             campanha: true,
             metas: {
@@ -145,7 +145,7 @@ export const objectIncludesLojaFull = {
 export const objectIncludesLoja = {
     colaboradores: {
         include: {
-            user: {
+            usuario: {
                 omit: {
                     password: true,
                 }
@@ -157,7 +157,7 @@ export const objectIncludesLoja = {
         include: {
             vendasCorporativasColaboradores: {
                 include: {
-                    user: {
+                    usuario: {
                         omit: {
                             password: true,
                         },
@@ -171,7 +171,7 @@ export const objectIncludesLoja = {
         include: {
             colaboradores: {
                 include: {
-                    user: {
+                    usuario: {
                         omit: {
                             password: true,
                         }
@@ -199,7 +199,7 @@ export const objectIncludesLoja = {
             },
         }
     },
-    lojaCampanhas: {
+    loja_campanha: {
         include: {
             campanha: true,
             metas: {

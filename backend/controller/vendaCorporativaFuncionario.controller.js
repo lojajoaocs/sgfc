@@ -6,7 +6,7 @@ import prisma from "../db/db.js";
 export const getVendaCorporativaFuncionario = async (req, res, next) => {
     const { id } = req.body;
     try {
-        const vendaCorporativaFuncionario = await prisma.vendaCorporativaFuncionario.findUnique({
+        const vendaCorporativaFuncionario = await prisma.venda_corporativa_funcionario.findUnique({
             where: {
                 id: id
             },
@@ -47,7 +47,7 @@ export const createVendaCorporativaFuncionario = async (req, res, next) => {
         }
         
         // Check if relationship already exists
-        const existingRelation = await prisma.vendaCorporativaFuncionario.findFirst({
+        const existingRelation = await prisma.venda_corporativa_funcionario.findFirst({
             where: {
                 user_id: user_id,
                 venda_corporativa_id: venda_corporativa_id
@@ -61,7 +61,7 @@ export const createVendaCorporativaFuncionario = async (req, res, next) => {
         }
         
         // Create the new relationship
-        const vendaCorporativaFuncionario = await prisma.vendaCorporativaFuncionario.create({
+        const vendaCorporativaFuncionario = await prisma.venda_corporativa_funcionario.create({
             data: {
                 user_id: user_id,
 
@@ -94,7 +94,7 @@ export const deleteVendaCorporativaFuncionario = async (req, res, next) => {
     try {
         const { id } = req.body;
         
-        const vendaCorporativaFuncionario = await prisma.vendaCorporativaFuncionario.delete({
+        const vendaCorporativaFuncionario = await prisma.venda_corporativa_funcionario.delete({
             where: {
                 id: id
             }
@@ -118,7 +118,7 @@ export const updateVendaCorporativaFuncionario = async (req, res, next) => {
         const { id, funcao_id } = req.body;
         
         // Find the VendaCorporativaFuncionario to ensure it exists
-        const existingVendaCorporativaFuncionario = await prisma.vendaCorporativaFuncionario.findUnique({
+        const existingVendaCorporativaFuncionario = await prisma.venda_corporativa_funcionario.findUnique({
             where: {
                 id: id
             }
@@ -129,7 +129,7 @@ export const updateVendaCorporativaFuncionario = async (req, res, next) => {
         }
         
         // Update the VendaCorporativaFuncionario
-        const updatedVendaCorporativaFuncionario = await prisma.vendaCorporativaFuncionario.update({
+        const updatedVendaCorporativaFuncionario = await prisma.venda_corporativa_funcionario.update({
             where: {
                 id: id
             },
@@ -158,7 +158,7 @@ export const updateVendaCorporativaFuncionario = async (req, res, next) => {
  */
 export const getAllVendaCorporativaFuncionario = async (req, res, next) => {
     try {
-        const vendaCorporativaFuncionarios = await prisma.vendaCorporativaFuncionario.findMany({
+        const vendaCorporativaFuncionarios = await prisma.venda_corporativa_funcionario.findMany({
             include: {
                 user: {
                     omit: {
@@ -187,7 +187,7 @@ export const getVendaCorporativaFuncionariosByUser = async (req, res, next) => {
     try {
         const { user_id } = req.body;
         
-        const vendaCorporativaFuncionarios = await prisma.vendaCorporativaFuncionario.findMany({
+        const vendaCorporativaFuncionarios = await prisma.venda_corporativa_funcionario.findMany({
             where: {
                 user_id: user_id
             },
@@ -210,7 +210,7 @@ export const getVendaCorporativaFuncionariosByVendaCorporativa = async (req, res
     try {
         const { venda_direta_id } = req.body;
         
-        const vendaCorporativaFuncionarios = await prisma.vendaCorporativaFuncionario.findMany({
+        const vendaCorporativaFuncionarios = await prisma.venda_corporativa_funcionario.findMany({
             where: {
                 venda_direta_id: venda_direta_id
             },
@@ -237,7 +237,7 @@ export const deleteAllVendaCorporativaFuncionariosByVendaCorporativa = async (re
     try {
         const { venda_direta_id } = req.body;
         
-        const deletedCount = await prisma.vendaCorporativaFuncionario.deleteMany({
+        const deletedCount = await prisma.venda_corporativa_funcionario.deleteMany({
             where: {
                 venda_direta_id: venda_direta_id
             }
@@ -258,7 +258,7 @@ export const deleteVendaCorporativaFuncionarioByIds = async (req, res, next) => 
     try {
         const { user_id, venda_direta_id } = req.body;
         
-        const vendaCorporativaFuncionario = await prisma.vendaCorporativaFuncionario.findFirst({
+        const vendaCorporativaFuncionario = await prisma.venda_corporativa_funcionario.findFirst({
             where: {
                 user_id: user_id,
                 venda_direta_id: venda_direta_id
@@ -269,7 +269,7 @@ export const deleteVendaCorporativaFuncionarioByIds = async (req, res, next) => 
             return res.status(404).json({ error: "Association not found" });
         }
         
-        await prisma.vendaCorporativaFuncionario.delete({
+        await prisma.venda_corporativa_funcionario.delete({
             where: {
                 id: vendaCorporativaFuncionario.id
             }

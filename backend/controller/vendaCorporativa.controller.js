@@ -3,7 +3,7 @@ import prisma from "../db/db.js";
 export const getVendaCorporativa = async (req, res, next) => {
      const { id } = req.body;
         try {
-            const vendaCorporativa = await prisma.venda_Corporativa.findUnique({
+            const vendaCorporativa = await prisma.venda_corporativa.findUnique({
                 where: {
                     id: id,
                 },
@@ -39,7 +39,7 @@ export const createVendaCorporativa = async (req, res, next) => {
             return res.status(400).json({error: "Nome e loja são obrigatórios"});
          }
   
-       const newRegister = await prisma.venda_Corporativa.create({
+       const newRegister = await prisma.venda_corporativa.create({
           data: {
               nome: nome,
               loja: {connect: {id: loja_id}},
@@ -58,7 +58,7 @@ export const deleteVendaCorporativa = async (req, res, next) => {
       try {
            const {id} = req.body;
           
-           await prisma.venda_Corporativa.delete({
+           await prisma.venda_corporativa.delete({
                where: {
                    id: id,
                },
@@ -83,7 +83,7 @@ export const updateVendaCorporativa = async (req, res, next) => {
       }
   
       try {
-          let vendaCorporativa = await prisma.venda_Corporativa.findUnique({
+          let vendaCorporativa = await prisma.venda_corporativa.findUnique({
               where: {
                   id: id,
               },
@@ -93,7 +93,7 @@ export const updateVendaCorporativa = async (req, res, next) => {
               return res.status(404).json({ error: "Ponto Extra not found" });
           }
   
-          vendaCorporativa = await prisma.venda_Corporativa.update({
+          vendaCorporativa = await prisma.venda_corporativa.update({
               where: {
                   id: id,
               },
@@ -115,7 +115,7 @@ export const updateVendaCorporativa = async (req, res, next) => {
 
 export const getAllVendaCorporativa = async (req, res, next) => {
     try {
-           const vendaCorporativa = await prisma.venda_Corporativa.findMany({
+           const vendaCorporativa = await prisma.venda_corporativa.findMany({
                orderBy: {
                    nome: 'asc',
                },

@@ -16,7 +16,7 @@ model Registro_Despesa_Venda_Corporativa {
 
     usuario          User              @relation(fields: [user_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
     tipoDespesa      Tipo_Despesa      @relation(fields: [tipo_despesa_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
-    categoriaDespesa Categoria_Despesa @relation(fields: [categoria_despesa_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    categoriaDespesa categoria_despesa @relation(fields: [categoria_despesa_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
     loja             Loja              @relation(fields: [loja_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
     vendaCorporativa Venda_Corporativa @relation(fields: [venda_corporativa_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
 

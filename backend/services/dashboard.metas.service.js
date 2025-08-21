@@ -179,7 +179,7 @@ export class DashboardMetasService {
      */
     static async getUserMetaProgress(userId, currentMonth, currentYear) {
         try {
-            const metaIndividual = await prisma.meta_Individual.findFirst({
+            const metaIndividual = await prisma.meta_individual.findFirst({
                 where: {
                     colaborador_id: userId,
                     meta: {

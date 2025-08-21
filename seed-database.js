@@ -32,9 +32,9 @@ async function seedDatabase() {
     
     // 1. Campanhas (sem dependÃªncias)
     console.log("ðŸ“‹ 1/10 - Seeding campanhas...");
-    console.log("About to call prisma.Campanha.deleteMany...");
-    await prisma.Campanha.deleteMany({});
-    const campanha = await prisma.Campanha.create({
+    console.log("About to call prisma.campanha.deleteMany...");
+    await prisma.campanha.deleteMany({});
+    const campanha = await prisma.campanha.create({
       data: {
         nome: "Campanha inicial do sistema",
         descricao: "CAMP_INICIAL"
@@ -54,8 +54,8 @@ async function seedDatabase() {
 
     // 4. FunÃ§Ãµes
     console.log("ðŸ“‹ 4/10 - Seeding funÃ§Ãµes...");
-    await prisma.Funcao.deleteMany({});
-    await prisma.Funcao.createMany({
+    await prisma.funcao.deleteMany({});
+    await prisma.funcao.createMany({
       data: [
         { nome: "Administrador", codigo: "ADMIN", nivel_acesso: "ADMIN" },
         { nome: "Consultor 1", codigo: "CONSULTOR1", nivel_acesso: "CONSULTOR1" },
@@ -86,7 +86,7 @@ async function seedDatabase() {
     
     for (const defaultUser of defaultUsers) {
       // Check if user already exists
-      const existingUser = await prisma.User.findFirst({
+      const existingUser = await prisma.user.findFirst({
         where: {
           OR: [
             { email: defaultUser.email },
@@ -96,7 +96,7 @@ async function seedDatabase() {
       });
       
       if (!existingUser) {
-        await prisma.User.create({
+        await prisma.user.create({
           data: {
             email: defaultUser.email,
             username: defaultUser.username,
@@ -118,15 +118,15 @@ async function seedDatabase() {
 
     // 5.1. Connect users with ADMIN capacity
     console.log("ðŸ“‹ 5.1/10 - Connecting users with ADMIN capacity...");
-    const adminCapacity = await prisma.Capacidade.findFirst({
+    const adminCapacity = await prisma.capacidade.findFirst({
       where: { codigo: "ADMIN" }
     });
     
-    const users = await prisma.User.findMany();
+    const users = await prisma.user.findMany();
     
     // Connect all users to ADMIN capacity (for testing purposes)
     for (const user of users) {
-      await prisma.User.update({
+      await prisma.user.update({
         where: { id: user.id },
         data: {
           capacidades: {
@@ -151,8 +151,8 @@ async function seedDatabase() {
 
     // 6.1. LojaCampanha relationships
     console.log("ðŸ“‹ 6.1/10 - Creating loja-campanha relationships...");
-    await prisma.LojaCampanha.deleteMany({});
-    await prisma.LojaCampanha.createMany({
+    await prisma.loja_campanha.deleteMany({});
+    await prisma.loja_campanha.createMany({
       data: lojas.map(loja => ({
         loja_id: loja.id,
         campanha_id: campanha.id
@@ -162,13 +162,13 @@ async function seedDatabase() {
 
     // 6.2. Create LojaFuncionario relationships (all users working in the same loja)
     console.log("ðŸ“‹ 6.2/10 - Creating user-loja-function relationships...");
-    await prisma.LojaFuncionario.deleteMany({});
+    await prisma.loja_funcionario.deleteMany({});
     
-    const adminFunction = await prisma.Funcao.findFirst({
+    const adminFunction = await prisma.funcao.findFirst({
       where: { codigo: "ADMIN" }
     });
     
-    const usersForRelation = await prisma.User.findMany();
+    const usersForRelation = await prisma.user.findMany();
     const lojasForRelation = await prisma.Loja.findMany();
     
     // Connect all users to the first loja (Loja Principal) with ADMIN function
@@ -179,15 +179,15 @@ async function seedDatabase() {
       funcao_id: adminFunction.id
     }));
     
-    await prisma.LojaFuncionario.createMany({
+    await prisma.loja_funcionario.createMany({
       data: lojaFuncionarioData
     });
     console.log("âœ… User-loja-function relationships created (all users in Loja Principal)");
 
     // 7. Tipos de Pagamento
     console.log("ðŸ“‹ 7/10 - Seeding tipos de pagamento...");
-    await prisma.Tipo_Pagamento.deleteMany({});
-    await prisma.Tipo_Pagamento.createMany({
+    await prisma.tipo_pagamento.deleteMany({});
+    await prisma.tipo_pagamento.createMany({
       data: [
         { descricao: "CartÃ£o de CrÃ©dito", tipo: "CARTAO_CREDITO", ativo: true },
         { descricao: "CartÃ£o de CrÃ©dito Parcelado", tipo: "CARTAO_CREDITO_PARCELADO", ativo: true },
@@ -204,8 +204,8 @@ async function seedDatabase() {
 
     // 8. Categorias de Pagamento
     console.log("ðŸ“‹ 8/10 - Seeding categorias de pagamento...");
-    await prisma.Categoria_Pagamento.deleteMany({});
-    const tiposPagamento = await prisma.Tipo_Pagamento.findMany();
+    await prisma.categoria_pagamento.deleteMany({});
+    const tiposPagamento = await prisma.tipo_pagamento.findMany();
     const cartaoCredito = tiposPagamento.find(t => t.tipo === 'CARTAO_CREDITO');
     const cartaoCreditoParcelado = tiposPagamento.find(t => t.tipo === 'CARTAO_CREDITO_PARCELADO');
     const pixTipo = tiposPagamento.find(t => t.tipo === 'PIX');
@@ -213,7 +213,7 @@ async function seedDatabase() {
     const boletoTipo = tiposPagamento.find(t => t.tipo === 'BOLETO');
     const valePresenteTipo = tiposPagamento.find(t => t.tipo === 'VALE_PRESENTE');
     
-    await prisma.Categoria_Pagamento.createMany({
+    await prisma.categoria_pagamento.createMany({
       data: [
         // CartÃ£o de CrÃ©dito - Bandeiras
         { nome: "Cielo", tipo_pagamento_id: cartaoCredito.id, ativo: true },
@@ -238,8 +238,8 @@ async function seedDatabase() {
 
     // 9. Tipos de Despesa
     console.log("ðŸ“‹ 9/10 - Seeding tipos de despesa...");
-    await prisma.Tipo_Despesa.deleteMany({});
-    await prisma.Tipo_Despesa.createMany({
+    await prisma.tipo_despesa.deleteMany({});
+    await prisma.tipo_despesa.createMany({
       data: [
         { nome: "Despesas Operacionais", ativo: true },
         { nome: "Despesas Administrativas", ativo: true },
@@ -254,14 +254,14 @@ async function seedDatabase() {
 
     // 10. Categorias de Despesa
     console.log("ðŸ“‹ 10/10 - Seeding categorias de despesa...");
-    await prisma.Categoria_Despesa.deleteMany({});
-    const tiposDespesa = await prisma.Tipo_Despesa.findMany();
+    await prisma.categoria_despesa.deleteMany({});
+    const tiposDespesa = await prisma.tipo_despesa.findMany();
     const operacional = tiposDespesa.find(t => t.nome.includes('Operacionais'));
     const administrativo = tiposDespesa.find(t => t.nome.includes('Administrativas'));
     const vendas = tiposDespesa.find(t => t.nome.includes('Vendas'));
     const pessoal = tiposDespesa.find(t => t.nome.includes('Pessoal'));
     
-    await prisma.Categoria_Despesa.createMany({
+    await prisma.categoria_despesa.createMany({
       data: [
         // Despesas Operacionais
         { nome: "Energia ElÃ©trica", tipo_despesa_id: operacional.id, ativo: true },

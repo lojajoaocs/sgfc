@@ -5,10 +5,10 @@ export default async function funcaoSeed() {
     
     try {
         // Delete existing records first
-        await prisma.Funcao.deleteMany({});
+        await prisma.funcao.deleteMany({});
         console.log("🗑️ Registros existentes de funções removidos");
 
-        const createdFuncoes = await prisma.Funcao.createMany({
+        const createdFuncoes = await prisma.funcao.createMany({
             data: [
             {
                 nome: "Administrador",

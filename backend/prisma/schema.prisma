@@ -1,17 +1,17 @@
 // Consolidated Prisma schema file
 
 generator client {
-  provider        = "prisma-client-js"
-  previewFeatures = ["relationJoins"]
+    provider        = "prisma-client-js"
+    previewFeatures = ["relationJoins"]
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+    provider = "postgresql"
+    url      = env("DATABASE_URL")
 }
 
 // Enums
-enum Regiao {
+enum regiao {
     Norte
     Nordeste
     Centro_Oeste
@@ -19,7 +19,7 @@ enum Regiao {
     Sul
 }
 
-enum NivelAcesso {
+enum nivel_acesso {
     ADMIN
     GERENTE
     SUPERVISOR
@@ -30,7 +30,7 @@ enum NivelAcesso {
     CONSULTOR
 }
 
-enum tipoPagamento {
+enum tipo_pagamento_enum {
     CARTAO_CREDITO
     CARTAO_CREDITO_PARCELADO
     CARTAO_DEBITO
@@ -43,7 +43,7 @@ enum tipoPagamento {
 }
 
 // Core Models
-model User {
+model user {
     id             String   @id @default(uuid())
     username       String   @unique
     fullName       String?
@@ -60,22 +60,20 @@ model User {
     updated_at     DateTime @default(now()) @updatedAt
     loja_padrao_id String?
 
-    colaboradores                       LojaFuncionario[]
-    pontosExtrasColaboradores           PontoExtraFuncionario[]
-    capacidades                         Capacidade[]
-    vendasCorporativasColaboradores     VendaCorporativaFuncionario[]
-    metaIndividual                      Meta_Individual[]
-    registrosCaixas                     Registro_Caixa[]
-    registrosDespesas                   Registro_Despesa[]
-    registrosCaixasVendasCorporativas   Registro_Caixa_Venda_Corporativa[]
-    registrosCaixasPontosExtras         Registro_Caixa_Ponto_Extra[]
-    registrosDespesasVendasCorporativas Registro_Despesa_Venda_Corporativa[]
-    registrosDespesasPontosExtras       Registro_Despesa_Ponto_Extra[]
-
-    @@map("usuarios")
+    colaboradores                       loja_funcionario[]
+    pontosExtrasColaboradores           ponto_extra_funcionario[]
+    capacidades                         capacidade[]
+    vendasCorporativasColaboradores     venda_corporativa_funcionario[]
+    metaIndividual                      meta_individual[]
+    registrosCaixas                     registro_caixa[]
+    registrosDespesas                   registro_despesa[]
+    registrosCaixasVendasCorporativas   registro_caixa_venda_corporativa[]
+    registrosCaixasPontosExtras         registro_caixa_ponto_extra[]
+    registrosDespesasVendasCorporativas registro_despesa_venda_corporativa[]
+    registrosDespesasPontosExtras       registro_despesa_ponto_extra[]
 }
 
-model Campanha {
+model campanha {
     id           String   @id @default(uuid())
     nome         String   @unique
     descricao    String
@@ -85,13 +83,11 @@ model Campanha {
     created_at   DateTime @default(now())
     updated_at   DateTime @updatedAt
 
-    lojaCampanhas    LojaCampanha[]
-    metasIndividuais Meta_Individual[]
-
-    @@map("campanhas")
+    loja_campanha    loja_campanha[]
+    metasIndividuais meta_individual[]
 }
 
-model Capacidade {
+model capacidade {
     id                 String   @id @default(uuid())
     descricao          String
     codigo             String   @unique
@@ -100,13 +96,11 @@ model Capacidade {
     updated_at         DateTime @updatedAt
     tipo_capacidade_id String
 
-    user             User[]
-    tiposCapacidades Tipo_Capacidade? @relation(fields: [tipo_capacidade_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
-
-    @@map("capacidades")
+    usuario          user[]
+    tiposCapacidades tipo_capacidade? @relation(fields: [tipo_capacidade_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
 }
 
-model Categoria_Despesa {
+model categoria_despesa {
     id              String   @id @default(uuid())
     nome            String   @unique
     ativo           Boolean  @default(true)
@@ -114,15 +108,13 @@ model Categoria_Despesa {
     updated_at      DateTime @updatedAt
     tipo_despesa_id String
 
-    tipoDespesa                         Tipo_Despesa?                        @relation(fields: [tipo_despesa_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
-    registrosDespesas                   Registro_Despesa[]
-    registrosDespesasPontosExtras       Registro_Despesa_Ponto_Extra[]
-    registrosDespesasVendasCorporativas Registro_Despesa_Venda_Corporativa[]
-
-    @@map("categorias_despesas")
+    tipoDespesa                         tipo_despesa?                        @relation(fields: [tipo_despesa_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    registrosDespesas                   registro_despesa[]
+    registrosDespesasPontosExtras       registro_despesa_ponto_extra[]
+    registrosDespesasVendasCorporativas registro_despesa_venda_corporativa[]
 }
 
-model Categoria_Pagamento {
+model categoria_pagamento {
     id                String   @id @default(uuid())
     nome              String   @unique
     ativo             Boolean  @default(true)
@@ -130,15 +122,13 @@ model Categoria_Pagamento {
     updated_at        DateTime @updatedAt
     tipo_pagamento_id String
 
-    tipoPagamento                     Tipo_Pagamento?                    @relation(fields: [tipo_pagamento_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
-    registrosCaixas                   Registro_Caixa[]
-    registrosCaixasVendasCorporativas Registro_Caixa_Venda_Corporativa[]
-    registrosCaixasPontosExtras       Registro_Caixa_Ponto_Extra[]
-
-    @@map("categorias_pagamentos")
+    tipoPagamento                     tipo_pagamento?                    @relation(fields: [tipo_pagamento_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    registrosCaixas                   registro_caixa[]
+    registrosCaixasVendasCorporativas registro_caixa_venda_corporativa[]
+    registrosCaixasPontosExtras       registro_caixa_ponto_extra[]
 }
 
-model Funcao {
+model funcao {
     id           String   @id @default(uuid())
     nome         String   @unique
     codigo       String?  @unique
@@ -147,69 +137,62 @@ model Funcao {
     created_at   DateTime @default(now())
     updated_at   DateTime @updatedAt
 
-    lojasColaboradores              LojaFuncionario[]
-    pontosExtrasColaboradores       PontoExtraFuncionario[]
-    vendasCorporativasColaboradores VendaCorporativaFuncionario[]
-
-    @@map("funcoes")
+    lojasColaboradores              loja_funcionario[]
+    pontosExtrasColaboradores       ponto_extra_funcionario[]
+    vendasCorporativasColaboradores venda_corporativa_funcionario[]
 }
 
-model Loja {
+model loja {
     id         String   @id @default(uuid())
     codigo     String   @unique
     nome       String?  @default("")
     endereco   String?  @default("")
     cidade     String?  @default("")
     estado     String?  @default("")
-    regiao     Regiao?
+    regiao     regiao?
     ativo      Boolean  @default(true)
     created_at DateTime @default(now())
     updated_at DateTime @default(now()) @updatedAt
 
-    lojaCampanhas LojaCampanha[]
-
-    colaboradores                       LojaFuncionario[]
-    pontosExtras                        Ponto_Extra[]
-    vendasCorporativas                  Venda_Corporativa[]
-    registrosCaixas                     Registro_Caixa[]
-    registrosDespesas                   Registro_Despesa[]
-    registrosCaixasPontosExtras         Registro_Caixa_Ponto_Extra[]
-    registrosCaixasVendasCorporativas   Registro_Caixa_Venda_Corporativa[]
-    registrosDespesasPontosExtras       Registro_Despesa_Ponto_Extra[]
-    registrosDespesasVendasCorporativas Registro_Despesa_Venda_Corporativa[]
-
-    @@map(name: "lojas")
+    loja_campanha                       loja_campanha[]
+    colaboradores                       loja_funcionario[]
+    pontosExtras                        ponto_extra[]
+    vendasCorporativas                  venda_corporativa[]
+    registrosCaixas                     registro_caixa[]
+    registrosDespesas                   registro_despesa[]
+    registrosCaixasPontosExtras         registro_caixa_ponto_extra[]
+    registrosCaixasVendasCorporativas   registro_caixa_venda_corporativa[]
+    registrosDespesasPontosExtras       registro_despesa_ponto_extra[]
+    registrosDespesasVendasCorporativas registro_despesa_venda_corporativa[]
 }
 
-model LojaCampanha {
+model loja_campanha {
     id          String   @id @default(uuid())
     loja_id     String
     campanha_id String
     created_at  DateTime @default(now())
 
-    loja     Loja     @relation(fields: [loja_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
-    campanha Campanha @relation(fields: [campanha_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
-
-    metas Meta[]
+    loja     loja     @relation(fields: [loja_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    campanha campanha @relation(fields: [campanha_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    metas    meta[]
 
     @@unique([loja_id, campanha_id])
-    @@map("loja_campanhas")
 }
 
-model LojaFuncionario {
+model loja_funcionario {
     id        String @id @default(uuid())
-    user      User   @relation(fields: [user_id], references: [id], onDelete: Cascade)
+    user      user   @relation(fields: [user_id], references: [id], onDelete: Cascade)
     user_id   String
-    loja      Loja   @relation(fields: [loja_id], references: [id], onDelete: Cascade)
+    loja      loja   @relation(fields: [loja_id], references: [id], onDelete: Cascade)
     loja_id   String
-    funcao    Funcao @relation(fields: [funcao_id], references: [id], onDelete: Cascade)
+    funcao    funcao @relation(fields: [funcao_id], references: [id], onDelete: Cascade)
     funcao_id String
 
     @@unique([user_id, loja_id])
     @@index([user_id], name: "loja_funcionario_user_idx")
 }
 
-model Meta {
+model meta {
     id                    String   @id @default(uuid())
     nome                  String   @unique
     ativo                 Boolean  @default(true)
@@ -228,15 +211,14 @@ model Meta {
     updated_at            DateTime @updatedAt
     loja_campanha_id      String
 
-    lojaCampanha LojaCampanha @relation(fields: [loja_campanha_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    lojaCampanha loja_campanha @relation(fields: [loja_campanha_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
 
-    metasIndividuais Meta_Individual[]
+    metasIndividuais meta_individual[]
 
     @@index([mes_inicial, mes_final, ano_inicial, ano_final], name: "metas_period_idx")
-    @@map("metas")
 }
 
-model Meta_Individual {
+model meta_individual {
     id                    String   @id @default(uuid())
     valor_meta            Decimal  @default(0)
     valor_realizado       Int      @default(0)
@@ -250,43 +232,41 @@ model Meta_Individual {
     colaborador_id        String
     ativo                 Boolean  @default(true)
 
-    colaborador User       @relation(fields: [colaborador_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
-    meta        Meta       @relation(fields: [meta_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
-    campanhas   Campanha[]
+    colaborador user       @relation(fields: [colaborador_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    meta        meta       @relation(fields: [meta_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    campanhas   campanha[]
 
     @@unique([meta_id, colaborador_id])
     @@index([colaborador_id, ativo], name: "metas_individuais_colaborador_ativo_idx")
-    @@map("metas_individuais")
 }
 
-model Ponto_Extra {
+model ponto_extra {
     id         String   @id @default(uuid())
     nome       String   @default("")
     ativo      Boolean  @default(true)
     created_at DateTime @default(now())
     updated_at DateTime @updatedAt
+    loja_id    String
 
-    loja    Loja   @relation(fields: [loja_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
-    loja_id String
+    loja loja @relation(fields: [loja_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
 
-    colaboradores                 PontoExtraFuncionario[]
-    registrosCaixasPontosExtras   Registro_Caixa_Ponto_Extra[]
-    registrosDespesasPontosExtras Registro_Despesa_Ponto_Extra[]
-
-    @@map("pontos_extras")
+    colaboradores                 ponto_extra_funcionario[]
+    registrosCaixasPontosExtras   registro_caixa_ponto_extra[]
+    registrosDespesasPontosExtras registro_despesa_ponto_extra[]
 }
 
-model PontoExtraFuncionario {
-    id             String      @id @default(uuid())
-    user           User        @relation(fields: [user_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+model ponto_extra_funcionario {
+    id             String @id @default(uuid())
     user_id        String
-    pontoExtra     Ponto_Extra @relation(fields: [ponto_extra_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
     ponto_extra_id String
-    funcao         Funcao      @relation(fields: [funcao_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
     funcao_id      String
+
+    user       user        @relation(fields: [user_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    pontoExtra ponto_extra @relation(fields: [ponto_extra_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    funcao     funcao      @relation(fields: [funcao_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
 }
 
-model Registro_Caixa {
+model registro_caixa {
     id         String   @id @default(uuid())
     valor      Int      @default(0)
     data       DateTime @default(now())
@@ -300,19 +280,18 @@ model Registro_Caixa {
     user_id                String
     loja_id                String
 
-    loja               Loja                @relation(fields: [loja_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
-    categoriaPagamento Categoria_Pagamento @relation(fields: [categoria_pagamento_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
-    tipoPagamento      Tipo_Pagamento      @relation(fields: [tipo_pagamento_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
-    usuario            User                @relation(fields: [user_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    loja               loja                @relation(fields: [loja_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    categoriaPagamento categoria_pagamento @relation(fields: [categoria_pagamento_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    tipoPagamento      tipo_pagamento      @relation(fields: [tipo_pagamento_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    usuario            user                @relation(fields: [user_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
 
     @@index([loja_id, data(sort: Desc)], name: "registros_caixas_loja_data_idx")
     @@index([user_id, data(sort: Desc)], name: "registros_caixas_user_data_idx")
     @@index([data(sort: Desc)], name: "registros_caixas_data_idx")
     @@index([loja_id, data(sort: Desc), valor], name: "registros_caixas_loja_data_valor_idx")
-    @@map("registros_caixas")
 }
 
-model Registro_Caixa_Ponto_Extra {
+model registro_caixa_ponto_extra {
     id         String   @id @default(uuid())
     valor      Int      @default(0)
     data       DateTime @default(now())
@@ -327,17 +306,16 @@ model Registro_Caixa_Ponto_Extra {
     loja_id                String
     ponto_extra_id         String
 
-    loja               Loja                @relation(fields: [loja_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
-    categoriaPagamento Categoria_Pagamento @relation(fields: [categoria_pagamento_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
-    tipoPagamento      Tipo_Pagamento      @relation(fields: [tipo_pagamento_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
-    usuario            User                @relation(fields: [user_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
-    pontoExtra         Ponto_Extra         @relation(fields: [ponto_extra_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    loja               loja                @relation(fields: [loja_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    categoriaPagamento categoria_pagamento @relation(fields: [categoria_pagamento_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    tipoPagamento      tipo_pagamento      @relation(fields: [tipo_pagamento_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    usuario            user                @relation(fields: [user_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    pontoExtra         ponto_extra         @relation(fields: [ponto_extra_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
 
     @@index([loja_id, data(sort: Desc)], name: "registros_caixas_pontos_extras_loja_data_idx")
-    @@map("registros_caixas_pontos_extras")
 }
 
-model Registro_Caixa_Venda_Corporativa {
+model registro_caixa_venda_corporativa {
     id         String   @id @default(uuid())
     valor      Int      @default(0)
     data       DateTime @default(now())
@@ -352,17 +330,16 @@ model Registro_Caixa_Venda_Corporativa {
     loja_id                String
     venda_corporativa_id   String
 
-    loja               Loja                @relation(fields: [loja_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
-    categoriaPagamento Categoria_Pagamento @relation(fields: [categoria_pagamento_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
-    tipoPagamento      Tipo_Pagamento      @relation(fields: [tipo_pagamento_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
-    usuario            User                @relation(fields: [user_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
-    vendasCorporativas Venda_Corporativa   @relation(fields: [venda_corporativa_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    loja               loja                @relation(fields: [loja_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    categoriaPagamento categoria_pagamento @relation(fields: [categoria_pagamento_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    tipoPagamento      tipo_pagamento      @relation(fields: [tipo_pagamento_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    usuario            user                @relation(fields: [user_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    vendasCorporativas venda_corporativa   @relation(fields: [venda_corporativa_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
 
     @@index([loja_id, data(sort: Desc)], name: "registros_caixas_vendas_corporativas_loja_data_idx")
-    @@map("registros_caixas_vendas_corporativas")
 }
 
-model Registro_Despesa {
+model registro_despesa {
     id          String   @id @default(uuid())
     valor       Int      @default(0)
     data        DateTime @default(now())
@@ -372,24 +349,23 @@ model Registro_Despesa {
     created_at DateTime @default(now())
     updated_at DateTime @updatedAt
 
-    userId               String
-    lojaId               String
+    user_id              String
+    loja_id              String
     categoria_despesa_id String
     tipo_despesa_id      String
 
-    usuario          User              @relation(fields: [userId], references: [id], onUpdate: Cascade, onDelete: Cascade)
-    tipoDespesa      Tipo_Despesa      @relation(fields: [tipo_despesa_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
-    categoriaDespesa Categoria_Despesa @relation(fields: [categoria_despesa_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
-    loja             Loja              @relation(fields: [lojaId], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    usuario          user              @relation(fields: [user_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    tipoDespesa      tipo_despesa      @relation(fields: [tipo_despesa_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    categoriaDespesa categoria_despesa @relation(fields: [categoria_despesa_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    loja             loja              @relation(fields: [loja_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
 
-    @@index([lojaId, data(sort: Desc)], name: "registros_despesas_loja_data_idx")
-    @@index([userId, data(sort: Desc)], name: "registros_despesas_user_data_idx")
+    @@index([loja_id, data(sort: Desc)], name: "registros_despesas_loja_data_idx")
+    @@index([user_id, data(sort: Desc)], name: "registros_despesas_user_data_idx")
     @@index([data(sort: Desc)], name: "registros_despesas_data_idx")
-    @@index([lojaId, data(sort: Desc), valor], name: "registros_despesas_loja_data_valor_idx")
-    @@map("registros_despesas")
+    @@index([loja_id, data(sort: Desc), valor], name: "registros_despesas_loja_data_valor_idx")
 }
 
-model Registro_Despesa_Ponto_Extra {
+model registro_despesa_ponto_extra {
     id          String   @id @default(uuid())
     valor       Int      @default(0)
     data        DateTime @default(now())
@@ -405,17 +381,16 @@ model Registro_Despesa_Ponto_Extra {
     tipo_despesa_id      String
     ponto_extra_id       String
 
-    usuario          User              @relation(fields: [user_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
-    tipoDespesa      Tipo_Despesa      @relation(fields: [tipo_despesa_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
-    categoriaDespesa Categoria_Despesa @relation(fields: [categoria_despesa_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
-    loja             Loja              @relation(fields: [loja_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
-    pontosExtras     Ponto_Extra       @relation(fields: [ponto_extra_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    usuario          user              @relation(fields: [user_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    tipoDespesa      tipo_despesa      @relation(fields: [tipo_despesa_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    categoriaDespesa categoria_despesa @relation(fields: [categoria_despesa_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    loja             loja              @relation(fields: [loja_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    pontosExtras     ponto_extra       @relation(fields: [ponto_extra_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
 
     @@index([loja_id, data(sort: Desc)], name: "registros_despesas_pontos_extras_loja_data_idx")
-    @@map("registros_despesas_pontos_extras")
 }
 
-model Registro_Despesa_Venda_Corporativa {
+model registro_despesa_venda_corporativa {
     id          String   @id @default(uuid())
     valor       Int      @default(0)
     data        DateTime @default(now())
@@ -431,17 +406,16 @@ model Registro_Despesa_Venda_Corporativa {
     tipo_despesa_id      String
     venda_corporativa_id String
 
-    usuario          User              @relation(fields: [user_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
-    tipoDespesa      Tipo_Despesa      @relation(fields: [tipo_despesa_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
-    categoriaDespesa Categoria_Despesa @relation(fields: [categoria_despesa_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
-    loja             Loja              @relation(fields: [loja_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
-    vendaCorporativa Venda_Corporativa @relation(fields: [venda_corporativa_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    usuario          user              @relation(fields: [user_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    tipoDespesa      tipo_despesa      @relation(fields: [tipo_despesa_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    categoriaDespesa categoria_despesa @relation(fields: [categoria_despesa_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    loja             loja              @relation(fields: [loja_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    vendaCorporativa venda_corporativa @relation(fields: [venda_corporativa_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
 
     @@index([loja_id, data(sort: Desc)], name: "registros_despesas_vendas_corporativas_loja_data_idx")
-    @@map("registros_despesas_vendas_corporativas")
 }
 
-model Tipo_Capacidade {
+model tipo_capacidade {
     id         String   @id @default(uuid())
     descricao  String
     codigo     String   @unique
@@ -449,43 +423,37 @@ model Tipo_Capacidade {
     created_at DateTime @default(now())
     updated_at DateTime @updatedAt
 
-    capacidades Capacidade[]
-
-    @@map("tipos_capacidades")
+    capacidades capacidade[]
 }
 
-model Tipo_Despesa {
+model tipo_despesa {
     id         String   @id @default(uuid())
     nome       String   @unique
     ativo      Boolean  @default(true)
     created_at DateTime @default(now())
     updated_at DateTime @updatedAt
 
-    categorias                          Categoria_Despesa[]
-    registrosDespesas                   Registro_Despesa[]
-    registrosDespesasPontosExtras       Registro_Despesa_Ponto_Extra[]
-    registrosDespesasVendasCorporativas Registro_Despesa_Venda_Corporativa[]
-
-    @@map("tipos_despesas")
+    categorias                          categoria_despesa[]
+    registrosDespesas                   registro_despesa[]
+    registrosDespesasPontosExtras       registro_despesa_ponto_extra[]
+    registrosDespesasVendasCorporativas registro_despesa_venda_corporativa[]
 }
 
-model Tipo_Pagamento {
-    id         String        @id @default(uuid())
+model tipo_pagamento {
+    id         String              @id @default(uuid())
     descricao  String?
-    tipo       tipoPagamento
-    ativo      Boolean       @default(true)
-    created_at DateTime      @default(now())
-    updated_at DateTime      @updatedAt
+    tipo       tipo_pagamento_enum
+    ativo      Boolean             @default(true)
+    created_at DateTime            @default(now())
+    updated_at DateTime            @updatedAt
 
-    categoriasPagamentos              Categoria_Pagamento[]
-    registrosCaixas                   Registro_Caixa[]
-    registrosCaixasVendasCorporativas Registro_Caixa_Venda_Corporativa[]
-    registrosCaixasPontosExtras       Registro_Caixa_Ponto_Extra[]
-
-    @@map("tipos_pagamentos")
+    categoriasPagamentos              categoria_pagamento[]
+    registrosCaixas                   registro_caixa[]
+    registrosCaixasVendasCorporativas registro_caixa_venda_corporativa[]
+    registrosCaixasPontosExtras       registro_caixa_ponto_extra[]
 }
 
-model Venda_Corporativa {
+model venda_corporativa {
     id         String   @id @default(uuid())
     nome       String   @default("")
     ativo      Boolean  @default(true)
@@ -493,22 +461,21 @@ model Venda_Corporativa {
     updated_at DateTime @updatedAt
     loja_id    String
 
-    vendasCorporativasColaboradores     VendaCorporativaFuncionario[]
-    loja                                Loja                                 @relation(fields: [loja_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
-    registrosDespesasVendasCorporativas Registro_Despesa_Venda_Corporativa[]
-    registrosCaixasVendasCorporativas   Registro_Caixa_Venda_Corporativa[]
-
-    @@map("vendas_diretas")
+    vendasCorporativasColaboradores     venda_corporativa_funcionario[]
+    loja                                loja                                 @relation(fields: [loja_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    registrosDespesasVendasCorporativas registro_despesa_venda_corporativa[]
+    registrosCaixasVendasCorporativas   registro_caixa_venda_corporativa[]
 }
 
-model VendaCorporativaFuncionario {
-    id                   String            @id @default(uuid())
-    user                 User              @relation(fields: [user_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+model venda_corporativa_funcionario {
+    id                   String @id @default(uuid())
     user_id              String
-    vendaCorporativa     Venda_Corporativa @relation(fields: [venda_corporativa_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
     venda_corporativa_id String
-    funcao               Funcao            @relation(fields: [funcao_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
     funcao_id            String
+
+    vendaCorporativa venda_corporativa @relation(fields: [venda_corporativa_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    user             user              @relation(fields: [user_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    funcao           funcao            @relation(fields: [funcao_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
 
     @@unique([user_id, venda_corporativa_id])
 }

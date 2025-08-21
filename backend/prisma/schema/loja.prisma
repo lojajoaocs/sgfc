@@ -1,4 +1,4 @@
-enum Regiao {
+enum regiao {
     Norte
     Nordeste
     Centro_Oeste
@@ -6,19 +6,19 @@ enum Regiao {
     Sul
 }
 
-model Loja {
+model loja {
     id         String   @id @default(uuid())
     codigo     String   @unique
     nome       String?  @default("")
     endereco   String?  @default("")
     cidade     String?  @default("")
     estado     String?  @default("")
-    regiao     Regiao?
+    regiao     regiao?
     ativo      Boolean  @default(true)
     created_at DateTime @default(now())
     updated_at DateTime @default(now()) @updatedAt
 
-    lojaCampanhas LojaCampanha[]
+    loja_campanha loja_campanha[]
 
     colaboradores                       LojaFuncionario[]
     pontosExtras                        Ponto_Extra[]

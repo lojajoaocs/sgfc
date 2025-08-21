@@ -44,7 +44,7 @@ export const getCorporateSalesPerformance = async (filters = {}) => {
         }
 
         // Get all corporate sales with their associated store data
-        const corporateSalesData = await prisma.venda_Corporativa.findMany({
+        const corporateSalesData = await prisma.venda_corporativa.findMany({
             where: {
                 ativo: true,
                 ...storeFilter
@@ -235,7 +235,7 @@ export const getCorporateSaleDetails = async (corporateSaleId, filters = {}) => 
         }
 
         // Get detailed data for specific corporate sale
-        const corporateSaleDetails = await prisma.venda_Corporativa.findUnique({
+        const corporateSaleDetails = await prisma.venda_corporativa.findUnique({
             where: {
                 id: corporateSaleId
             },

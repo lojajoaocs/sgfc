@@ -15,7 +15,7 @@ model Registro_Despesa {
 
     usuario          User              @relation(fields: [userId], references: [id], onUpdate: Cascade, onDelete: Cascade)
     tipoDespesa      Tipo_Despesa      @relation(fields: [tipo_despesa_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
-    categoriaDespesa Categoria_Despesa @relation(fields: [categoria_despesa_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    categoriaDespesa categoria_despesa @relation(fields: [categoria_despesa_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
     loja             Loja              @relation(fields: [lojaId], references: [id], onUpdate: Cascade, onDelete: Cascade)
 
     @@index([lojaId, data(sort: Desc)], name: "registros_despesas_loja_data_idx")

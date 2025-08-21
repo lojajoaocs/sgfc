@@ -3,7 +3,7 @@ import prisma from '../db/db.js';
 export const getCategoriaPagamento = async (req, res, next) => {
     const { id } = req.body;
     try {
-        const categoriaPagamento = await prisma.categoria_Pagamento.findUnique({
+        const categoriaPagamento = await prisma.categoria_pagamento.findUnique({
             where: {
                 id: id
             },
@@ -31,7 +31,7 @@ export const createCategoriaPagamento = async (req,res,next) => {
         categoriaUpdate.connect = {id: tipo_pagamento_id}
     }
 
-    const newRegister = await prisma.categoria_Pagamento.create({
+    const newRegister = await prisma.categoria_pagamento.create({
         data: {
             nome: nome,
             tipoPagamento: categoriaUpdate,
@@ -51,7 +51,7 @@ export const deleteCategoriaPagamento = async (req, res, next) => {
     try {
         const {id} = req.body;
        
-        await prisma.categoria_Pagamento.delete({
+        await prisma.categoria_pagamento.delete({
             where: {
                 id: id
             }
@@ -73,7 +73,7 @@ export const updateCategoriaPagamento = async (req, res, next) => {
             categoriaUpdate.connect = {id: tipo_pagamento_id}
         }
 
-        let categoriaPagamento = await prisma.categoria_Pagamento.findUnique({
+        let categoriaPagamento = await prisma.categoria_pagamento.findUnique({
             where: {
                 id: id
             }
@@ -83,7 +83,7 @@ export const updateCategoriaPagamento = async (req, res, next) => {
             return res.status(404).json({ error: "CategoriaPagamento not found" });
         }
 
-        categoriaPagamento = await prisma.categoria_Pagamento.update({
+        categoriaPagamento = await prisma.categoria_pagamento.update({
             where: {
                 id: id
             },
@@ -107,7 +107,7 @@ export const updateCategoriaPagamento = async (req, res, next) => {
 
 export const getAllCategoriaPagamento = async (req, res, next) => {
     try {
-        const categoriasPagamento = await prisma.categoria_Pagamento.findMany({
+        const categoriasPagamento = await prisma.categoria_pagamento.findMany({
             orderBy: {
                 nome: 'asc'
             },

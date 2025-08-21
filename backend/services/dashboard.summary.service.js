@@ -31,12 +31,12 @@ export class DashboardSummaryService {
 
         // Execute queries in parallel
         const [caixaData, despesaData] = await Promise.all([
-            prisma.registro_Caixa.aggregate({
+            prisma.registro_caixa.aggregate({
                 where: caixaWhere,
                 _sum: { valor: true },
                 _count: true
             }),
-            prisma.registro_Despesa.aggregate({
+            prisma.registro_despesa.aggregate({
                 where: despesaWhere,
                 _sum: { valor: true },
                 _count: true

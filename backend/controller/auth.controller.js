@@ -11,7 +11,7 @@ export const signup = async (req, res, next) => {
          return res.status(400).json({ error: "Invalid email format" });
       }
 
-      const existingUser = await prisma.User.findUnique({
+      const existingUser = await prisma.user.findUnique({
          where: {
             username: username,
          }
@@ -21,7 +21,7 @@ export const signup = async (req, res, next) => {
          next(error);
       }
 
-      const existingMail = await prisma.User.findUnique({
+      const existingMail = await prisma.user.findUnique({
          where: {
             email: email,
          }
@@ -39,7 +39,7 @@ export const signup = async (req, res, next) => {
       const salt = await bcrypt.genSalt(10);
       const hashedPassword = await bcrypt.hash(password, salt);
 
-      const newUser = await prisma.User.create({
+      const newUser = await prisma.user.create({
          data: {
             fullName: 'fullName',
             username: username,

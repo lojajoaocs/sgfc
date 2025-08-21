@@ -23,17 +23,17 @@ async function checkTables() {
 
     // Test if models work
     console.log('\n🧪 Testing Prisma models:');
-    console.log('Has Campanha:', !!prisma.Campanha);
-    console.log('Has User:', !!prisma.User);
+    console.log('Has Campanha:', !!prisma.campanha);
+    console.log('Has User:', !!prisma.user);
     console.log('Has Loja:', !!prisma.Loja);
-    console.log('Has Tipo_Pagamento:', !!prisma.Tipo_Pagamento);
+    console.log('Has Tipo_Pagamento:', !!prisma.tipo_pagamento);
 
-    if (prisma.Campanha) {
-      const campanhasCount = await prisma.Campanha.count();
+    if (prisma.campanha) {
+      const campanhasCount = await prisma.campanha.count();
       console.log('\n📊 Current data:');
       console.log(`  - Campanhas: ${campanhasCount}`);
       
-      const usersCount = await prisma.User.count();
+      const usersCount = await prisma.user.count();
       console.log(`  - Users: ${usersCount}`);
       
       const lojasCount = await prisma.Loja.count();

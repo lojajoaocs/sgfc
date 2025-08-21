@@ -24,10 +24,10 @@ async function seedProductionSafe() {
 
     // 1. Check and seed Campanhas (safe)
     console.log('\n📋 1/10 - Verificando campanhas...');
-    const existingCampanhas = await prisma.Campanha.count();
+    const existingCampanhas = await prisma.campanha.count();
     
     if (existingCampanhas === 0) {
-      await prisma.Campanha.create({
+      await prisma.campanha.create({
         data: {
           nome: "Campanha Inicial",
           descricao: "Primeira campanha do sistema",
@@ -43,7 +43,7 @@ async function seedProductionSafe() {
 
     // 2. Check and seed Tipos de Capacidade (safe)
     console.log('\n📋 2/10 - Verificando tipos de capacidade...');
-    const existingTipos = await prisma.Tipo_Capacidade.count();
+    const existingTipos = await prisma.tipo_capacidade.count();
     
     if (existingTipos < 13) {
       console.log(`🔄 Encontrados ${existingTipos} tipos, atualizando para estrutura moderna...`);
@@ -65,7 +65,7 @@ async function seedProductionSafe() {
       const missingTypes = [];
       
       for (const typeCode of requiredTypes) {
-        const exists = await prisma.Tipo_Capacidade.findFirst({
+        const exists = await prisma.tipo_capacidade.findFirst({
           where: { codigo: typeCode }
         });
         if (!exists) {
@@ -87,7 +87,7 @@ async function seedProductionSafe() {
 
     // 3. Check and seed Capacidades (safe)
     console.log('\n📋 3/10 - Verificando capacidades...');
-    const existingCapacidades = await prisma.Capacidade.count();
+    const existingCapacidades = await prisma.capacidade.count();
     
     if (existingCapacidades < 50) { // Arbitrary threshold for "modern" capacity system
       console.log(`🔄 Encontradas ${existingCapacidades} capacidades, atualizando para estrutura moderna...`);
@@ -101,18 +101,18 @@ async function seedProductionSafe() {
       console.log(`ℹ️  ${existingCapacidades} capacidades já existem - verificando ADMIN`);
       
       // Ensure ADMIN capacity exists
-      const adminCapacity = await prisma.Capacidade.findFirst({
+      const adminCapacity = await prisma.capacidade.findFirst({
         where: { codigo: 'ADMIN' }
       });
       
       if (!adminCapacity) {
         console.log('⚠️  Capacidade ADMIN não encontrada - criando...');
-        const adminType = await prisma.Tipo_Capacidade.findFirst({
+        const adminType = await prisma.tipo_capacidade.findFirst({
           where: { codigo: 'ADMIN' }
         });
         
         if (adminType) {
-          await prisma.Capacidade.create({
+          await prisma.capacidade.create({
             data: {
               codigo: 'ADMIN',
               descricao: 'Administrador Total do Sistema',
@@ -129,7 +129,7 @@ async function seedProductionSafe() {
 
     // 4. Check and seed Funções (safe)
     console.log('\n📋 4/10 - Verificando funções...');
-    const existingFuncoes = await prisma.Funcao.count();
+    const existingFuncoes = await prisma.funcao.count();
     
     if (existingFuncoes === 0) {
       const funcoes = [
@@ -142,7 +142,7 @@ async function seedProductionSafe() {
         { nome: "Supervisor", codigo: "SUPERVISOR", nivel_acesso: "SUPERVISOR" },
       ];
       
-      await prisma.Funcao.createMany({ data: funcoes });
+      await prisma.funcao.createMany({ data: funcoes });
       console.log('✅ Funções criadas');
     } else {
       console.log(`ℹ️  ${existingFuncoes} função(ões) já existem - pulando`);
@@ -163,7 +163,7 @@ async function seedProductionSafe() {
     let usersCreated = 0;
     
     for (const defaultUser of defaultUsers) {
-      const existingUser = await prisma.User.findFirst({
+      const existingUser = await prisma.user.findFirst({
         where: {
           OR: [
             { email: defaultUser.email },
@@ -173,7 +173,7 @@ async function seedProductionSafe() {
       });
       
       if (!existingUser) {
-        await prisma.User.create({
+        await prisma.user.create({
           data: {
             email: defaultUser.email,
             username: defaultUser.username,
@@ -195,12 +195,12 @@ async function seedProductionSafe() {
 
     // 5.1. Ensure users have ADMIN capacity (safe)
     console.log('\n📋 5.1/10 - Verificando capacidades dos usuários...');
-    const adminCapacity = await prisma.Capacidade.findFirst({
+    const adminCapacity = await prisma.capacidade.findFirst({
       where: { codigo: "ADMIN" }
     });
     
     if (adminCapacity) {
-      const users = await prisma.User.findMany({
+      const users = await prisma.user.findMany({
         where: {
           email: { in: ["admin@admin.com", "consultor@admin.com", "user@admin.com"] }
         },
@@ -213,7 +213,7 @@ async function seedProductionSafe() {
         const hasAdminCapacity = user.capacidades.some(cap => cap.id === adminCapacity.id);
         
         if (!hasAdminCapacity) {
-          await prisma.User.update({
+          await prisma.user.update({
             where: { id: user.id },
             data: {
               capacidades: {
@@ -254,7 +254,7 @@ async function seedProductionSafe() {
 
     // 7. Check and seed Tipos de Pagamento (safe)
     console.log('\n📋 7/10 - Verificando tipos de pagamento...');
-    const existingTiposPagamento = await prisma.Tipo_Pagamento.count();
+    const existingTiposPagamento = await prisma.tipo_pagamento.count();
     
     if (existingTiposPagamento === 0) {
       const tiposPagamento = [
@@ -269,18 +269,18 @@ async function seedProductionSafe() {
         { descricao: "PIX", tipo: "PIX", ativo: true }
       ];
       
-      await prisma.Tipo_Pagamento.createMany({ data: tiposPagamento });
+      await prisma.tipo_pagamento.createMany({ data: tiposPagamento });
       console.log('✅ Tipos de pagamento criados');
     } else {
       console.log(`ℹ️  ${existingTiposPagamento} tipo(s) de pagamento já existem - verificando Vale Presente`);
       
       // Check for VALE_PRESENTE specifically
-      const valePresente = await prisma.Tipo_Pagamento.findFirst({
+      const valePresente = await prisma.tipo_pagamento.findFirst({
         where: { tipo: 'VALE_PRESENTE' }
       });
       
       if (!valePresente) {
-        await prisma.Tipo_Pagamento.create({
+        await prisma.tipo_pagamento.create({
           data: { descricao: "Vale Presente", tipo: "VALE_PRESENTE", ativo: true }
         });
         console.log('✅ Tipo Vale Presente adicionado');
@@ -291,12 +291,12 @@ async function seedProductionSafe() {
 
     // 8. Check and seed Categorias de Pagamento (safe)
     console.log('\n📋 8/10 - Verificando categorias de pagamento...');
-    const existingCategoriasPagamento = await prisma.Categoria_Pagamento.count();
+    const existingCategoriasPagamento = await prisma.categoria_pagamento.count();
     
     if (existingCategoriasPagamento === 0) {
       console.log('🔄 Criando categorias de pagamento...');
       
-      const tiposPagamento = await prisma.Tipo_Pagamento.findMany();
+      const tiposPagamento = await prisma.tipo_pagamento.findMany();
       const cartaoCredito = tiposPagamento.find(t => t.tipo === 'CARTAO_CREDITO');
       const cartaoCreditoParcelado = tiposPagamento.find(t => t.tipo === 'CARTAO_CREDITO_PARCELADO');
       const pixTipo = tiposPagamento.find(t => t.tipo === 'PIX');
@@ -324,7 +324,7 @@ async function seedProductionSafe() {
         { nome: "Vale Presente", tipo_pagamento_id: valePresenteTipo?.id, ativo: true },
       ].filter(cat => cat.tipo_pagamento_id); // Only create categories with valid tipo_pagamento_id
       
-      await prisma.Categoria_Pagamento.createMany({ data: categorias });
+      await prisma.categoria_pagamento.createMany({ data: categorias });
       console.log('✅ Categorias de pagamento criadas');
     } else {
       console.log(`ℹ️  ${existingCategoriasPagamento} categoria(s) de pagamento já existem - verificando essenciais`);
@@ -333,10 +333,10 @@ async function seedProductionSafe() {
       const essentialCategories = ['Dinheiro', 'PIX', 'Boleto'];
       let addedCategories = 0;
       
-      const tiposPagamento = await prisma.Tipo_Pagamento.findMany();
+      const tiposPagamento = await prisma.tipo_pagamento.findMany();
       
       for (const catName of essentialCategories) {
-        const exists = await prisma.Categoria_Pagamento.findFirst({
+        const exists = await prisma.categoria_pagamento.findFirst({
           where: { nome: catName }
         });
         
@@ -356,7 +356,7 @@ async function seedProductionSafe() {
           }
           
           if (tipoId) {
-            await prisma.Categoria_Pagamento.create({
+            await prisma.categoria_pagamento.create({
               data: { nome: catName, tipo_pagamento_id: tipoId, ativo: true }
             });
             addedCategories++;
@@ -374,7 +374,7 @@ async function seedProductionSafe() {
 
     // 9. Check and seed Tipos de Despesa (safe)
     console.log('\n📋 9/10 - Verificando tipos de despesa...');
-    const existingTiposDespesa = await prisma.Tipo_Despesa.count();
+    const existingTiposDespesa = await prisma.tipo_despesa.count();
     
     if (existingTiposDespesa === 0) {
       const tiposDespesa = [
@@ -387,7 +387,7 @@ async function seedProductionSafe() {
         { descricao: "Outras Despesas", codigo: "OUTRAS" },
       ];
       
-      await prisma.Tipo_Despesa.createMany({ data: tiposDespesa });
+      await prisma.tipo_despesa.createMany({ data: tiposDespesa });
       console.log('✅ Tipos de despesa criados');
     } else {
       console.log(`ℹ️  ${existingTiposDespesa} tipo(s) de despesa já existem - pulando`);
@@ -395,12 +395,12 @@ async function seedProductionSafe() {
 
     // 10. Check and seed Categorias de Despesa (safe)
     console.log('\n📋 10/10 - Verificando categorias de despesa...');
-    const existingCategoriasDespesa = await prisma.Categoria_Despesa.count();
+    const existingCategoriasDespesa = await prisma.categoria_despesa.count();
     
     if (existingCategoriasDespesa === 0) {
       console.log('🔄 Criando categorias de despesa...');
       
-      const tiposDespesa = await prisma.Tipo_Despesa.findMany();
+      const tiposDespesa = await prisma.tipo_despesa.findMany();
       const operacional = tiposDespesa.find(t => t.codigo === 'OPERACIONAIS');
       const administrativo = tiposDespesa.find(t => t.codigo === 'ADMINISTRATIVAS');
       const pessoal = tiposDespesa.find(t => t.codigo === 'PESSOAL');
@@ -428,7 +428,7 @@ async function seedProductionSafe() {
         { nome: "Frete e Entregas", tipo_despesa_id: vendas?.id, ativo: true },
       ].filter(cat => cat.tipo_despesa_id);
       
-      await prisma.Categoria_Despesa.createMany({ data: categorias });
+      await prisma.categoria_despesa.createMany({ data: categorias });
       console.log('✅ Categorias de despesa criadas');
     } else {
       console.log(`ℹ️  ${existingCategoriasDespesa} categoria(s) de despesa já existem - pulando`);
@@ -441,16 +441,16 @@ async function seedProductionSafe() {
     console.log('\n📊 Estado atual do banco:');
     
     const finalCounts = {
-      campanhas: await prisma.Campanha.count(),
-      tiposCapacidade: await prisma.Tipo_Capacidade.count(),
-      capacidades: await prisma.Capacidade.count(),
-      funcoes: await prisma.Funcao.count(),
-      users: await prisma.User.count(),
+      campanhas: await prisma.campanha.count(),
+      tiposCapacidade: await prisma.tipo_capacidade.count(),
+      capacidades: await prisma.capacidade.count(),
+      funcoes: await prisma.funcao.count(),
+      users: await prisma.user.count(),
       lojas: await prisma.Loja.count(),
-      tiposPagamento: await prisma.Tipo_Pagamento.count(),
-      categoriasPagamento: await prisma.Categoria_Pagamento.count(),
-      tiposDespesa: await prisma.Tipo_Despesa.count(),
-      categoriasDespesa: await prisma.Categoria_Despesa.count(),
+      tiposPagamento: await prisma.tipo_pagamento.count(),
+      categoriasPagamento: await prisma.categoria_pagamento.count(),
+      tiposDespesa: await prisma.tipo_despesa.count(),
+      categoriasDespesa: await prisma.categoria_despesa.count(),
     };
     
     console.log(`  - ${finalCounts.campanhas} Campanha(s)`);

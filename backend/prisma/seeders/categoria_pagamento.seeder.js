@@ -5,11 +5,11 @@ export default async function categoriaPagamentoSeed() {
 
   try {
     // Delete existing records first
-    await prisma.categoria_Pagamento.deleteMany({});
+    await prisma.categoria_pagamento.deleteMany({});
     console.log("🗑️ Registros existentes de categorias de pagamento removidos");
 
     // Get tipos de pagamento to create categories
-    const tiposPagamento = await prisma.tipo_Pagamento.findMany();
+    const tiposPagamento = await prisma.tipo_pagamento.findMany();
     
     if (tiposPagamento.length === 0) {
       console.log("⚠️ Nenhum tipo de pagamento encontrado. Execute o seed de tipos primeiro.");
@@ -112,7 +112,7 @@ export default async function categoriaPagamentoSeed() {
     ];
 
     // Create categorias de pagamento
-    const createdCategorias = await prisma.categoria_Pagamento.createMany({
+    const createdCategorias = await prisma.categoria_pagamento.createMany({
       data: categoriasPagamento
     });
 

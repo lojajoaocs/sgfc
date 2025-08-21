@@ -303,7 +303,7 @@ export const getPontoExtraPerformanceAdmin = async (req, res, next) => {
             calculateDateRange(time_range, 'year', year, month, start_date, end_date);
 
         // Fetch ponto extra details
-        const pontoExtra = await prisma.ponto_Extra.findUnique({
+        const pontoExtra = await prisma.ponto_extra.findUnique({
             where: { id: ponto_extra_id },
             include: {
                 lojas: true
@@ -396,7 +396,7 @@ export const getVendaCorporativaPerformanceAdmin = async (req, res, next) => {
             calculateDateRange(time_range, 'year', year, month, start_date, end_date);
 
         // Fetch venda corporativa details
-        const vendaCorporativa = await prisma.venda_Corporativa.findUnique({
+        const vendaCorporativa = await prisma.venda_corporativa.findUnique({
             where: { id: venda_corporativa_id },
             include: {
                 lojas: true
@@ -971,7 +971,7 @@ const calculateTrend = (current, previous) => {
  * Fetch revenue data
  */
 const fetchRevenue = async (whereClause) => {
-    const registrosCaixa = await prisma.registro_Caixa.findMany({
+    const registrosCaixa = await prisma.registro_caixa.findMany({
         where: whereClause,
         include: {
             loja: true,
@@ -1002,7 +1002,7 @@ const fetchExpenses = async (whereClause) => {
         delete registroDespesaWhereClause.loja_id;
     }
 
-    const registrosDespesa = await prisma.registro_Despesa.findMany({
+    const registrosDespesa = await prisma.registro_despesa.findMany({
         where: registroDespesaWhereClause,
         include: {
             loja: true,
@@ -1215,8 +1215,8 @@ const fetchRecentActivity = async (loja_id, limit = 10) => {
     }
 
     const [recentCaixa, recentDespesa] = await Promise.all([
-        prisma.registro_Caixa.findMany(recentCaixaQuery),
-        prisma.registro_Despesa.findMany(recentDespesaQuery)
+        prisma.registro_caixa.findMany(recentCaixaQuery),
+        prisma.registro_despesa.findMany(recentDespesaQuery)
     ]);
 
     // Combine and format activity data
@@ -1271,7 +1271,7 @@ const formatRelativeTime = (date) => {
  * Fetch expense categories data
  */
 const fetchExpenseCategories = async (whereClause) => {
-    const registrosDespesa = await prisma.registro_Despesa.findMany({
+    const registrosDespesa = await prisma.registro_despesa.findMany({
         where: whereClause,
         include: {
             categoriaDespesa: true
@@ -1723,7 +1723,7 @@ const fetchMonthlyPerformanceByStore = async (loja_id, year, monthCount = 6) => 
  * Fetch user revenue
  */
 const fetchUserRevenue = async (whereClause) => {
-    const registrosCaixa = await prisma.registro_Caixa.findMany({
+    const registrosCaixa = await prisma.registro_caixa.findMany({
         where: whereClause,
         include: {
             loja: true,
@@ -1746,7 +1746,7 @@ const fetchUserRevenue = async (whereClause) => {
  * Fetch user expenses
  */
 const fetchUserExpenses = async (whereClause) => {
-    const registrosDespesa = await prisma.registro_Despesa.findMany({
+    const registrosDespesa = await prisma.registro_despesa.findMany({
         where: whereClause,
         include: {
             loja: true,
@@ -1769,7 +1769,7 @@ const fetchUserExpenses = async (whereClause) => {
  * Fetch user meta achievement
  */
 const fetchUserMetaAchievement = async (user_id, startDate, endDate) => {
-    const metasIndividuais = await prisma.meta_Individual.findMany({
+    const metasIndividuais = await prisma.meta_individual.findMany({
         where: {
             colaborador_id: user_id,
             ativo: true,
@@ -1876,7 +1876,7 @@ const fetchMonthlyPerformanceByUser = async (user_id, loja_id, year, monthCount 
  */
 const fetchStoreBreakdownByUser = async (user_id, startDate, endDate) => {
     // Get all stores where user works
-    const userStores = await prisma.loja_Funcionario.findMany({
+    const userStores = await prisma.loja_funcionario.findMany({
         where: {
             user_id
         },
@@ -1929,7 +1929,7 @@ const fetchStoreBreakdownByUser = async (user_id, startDate, endDate) => {
  */
 const fetchUserPontoExtraPerformance = async (user_id, startDate, endDate) => {
     // Get all pontos extras where user works
-    const userPontosExtras = await prisma.ponto_Extra_Funcionario.findMany({
+    const userPontosExtras = await prisma.ponto_extra_Funcionario.findMany({
         where: {
             user_id
         },
@@ -1982,7 +1982,7 @@ const fetchUserPontoExtraPerformance = async (user_id, startDate, endDate) => {
  */
 const fetchUserVendaCorporativaPerformance = async (user_id, startDate, endDate) => {
     // Get all vendas corporativas where user works
-    const userVendasCorporativas = await prisma.venda_Corporativa_Funcionario.findMany({
+    const userVendasCorporativas = await prisma.venda_corporativa_Funcionario.findMany({
         where: {
             user_id
         },
@@ -2034,7 +2034,7 @@ const fetchUserVendaCorporativaPerformance = async (user_id, startDate, endDate)
  * Fetch ponto extra revenue
  */
 const fetchPontoExtraRevenue = async (whereClause) => {
-    const registrosCaixa = await prisma.registro_Caixa_PE.findMany({
+    const registrosCaixa = await prisma.registro_caixa_PE.findMany({
         where: whereClause,
         include: {
             pontoExtra: true,
@@ -2058,7 +2058,7 @@ const fetchPontoExtraRevenue = async (whereClause) => {
  * Fetch ponto extra expenses
  */
 const fetchPontoExtraExpenses = async (whereClause) => {
-    const registrosDespesa = await prisma.registro_Despesa_PE.findMany({
+    const registrosDespesa = await prisma.registro_despesa_PE.findMany({
         where: whereClause,
         include: {
             pontoExtra: true,
@@ -2082,7 +2082,7 @@ const fetchPontoExtraExpenses = async (whereClause) => {
  * Fetch venda corporativa revenue
  */
 const fetchVendaCorporativaRevenue = async (whereClause) => {
-    const registrosCaixa = await prisma.registro_Caixa_VCG.findMany({
+    const registrosCaixa = await prisma.registro_caixa_VCG.findMany({
         where: whereClause,
         include: {
             vendaCorporativa: true,
@@ -2106,7 +2106,7 @@ const fetchVendaCorporativaRevenue = async (whereClause) => {
  * Fetch venda corporativa expenses
  */
 const fetchVendaCorporativaExpenses = async (whereClause) => {
-    const registrosDespesa = await prisma.registro_Despesa_VCG.findMany({
+    const registrosDespesa = await prisma.registro_despesa_VCG.findMany({
         where: whereClause,
         include: {
             vendaCorporativa: true,
@@ -2183,7 +2183,7 @@ const fetchMonthlyPerformanceByPontoExtra = async (ponto_extra_id, loja_id, year
  */
 const fetchStoreBreakdownByPontoExtra = async (ponto_extra_id, startDate, endDate) => {
     // Get all stores associated with this ponto extra
-    const pontoExtra = await prisma.ponto_Extra.findUnique({
+    const pontoExtra = await prisma.ponto_extra.findUnique({
         where: {
             id: ponto_extra_id
         },
@@ -2363,7 +2363,7 @@ const fetchMonthlyPerformanceByVendaCorporativa = async (venda_corporativa_id, l
  */
 const fetchStoreBreakdownByVendaCorporativa = async (venda_corporativa_id, startDate, endDate) => {
     // Get all stores associated with this venda corporativa
-    const vendaCorporativa = await prisma.venda_Corporativa.findUnique({
+    const vendaCorporativa = await prisma.venda_corporativa.findUnique({
         where: {
             id: venda_corporativa_id
         },
@@ -2668,7 +2668,7 @@ const fetchIndividualMetasWithAchievement = async (loja_id, startDate, endDate) 
         };
     }
 
-    const metasIndividuais = await prisma.meta_Individual.findMany(metaIndividualQuery);
+    const metasIndividuais = await prisma.meta_individual.findMany(metaIndividualQuery);
 
     return metasIndividuais.map(metaIndividual => {
         const achievementPercentage = metaIndividual.valor_meta > 0
@@ -2708,7 +2708,7 @@ const fetchIndividualMetasWithAchievement = async (loja_id, startDate, endDate) 
  * Fetch revenue by category
  */
 const fetchRevenueByCategory = async (whereClause) => {
-    const registrosCaixa = await prisma.registro_Caixa.findMany({
+    const registrosCaixa = await prisma.registro_caixa.findMany({
         where: whereClause,
         include: {
             categoriaPagamento: true
@@ -2743,7 +2743,7 @@ const fetchRevenueByCategory = async (whereClause) => {
  * Fetch revenue by store
  */
 const fetchRevenueByStore = async (whereClause) => {
-    const registrosCaixa = await prisma.registro_Caixa.findMany({
+    const registrosCaixa = await prisma.registro_caixa.findMany({
         where: whereClause,
         include: {
             loja: true
@@ -2808,7 +2808,7 @@ const fetchRevenueByMonth = async (year, loja_id, include_ponto_extra, include_v
  * Fetch top revenues
  */
 const fetchTopRevenues = async (whereClause, limit = 10) => {
-    const registrosCaixa = await prisma.registro_Caixa.findMany({
+    const registrosCaixa = await prisma.registro_caixa.findMany({
         where: whereClause,
         include: {
             loja: true,
@@ -2838,7 +2838,7 @@ const fetchTopRevenues = async (whereClause, limit = 10) => {
  * Fetch expenses by category
  */
 const fetchExpensesByCategory = async (whereClause) => {
-    const registrosDespesa = await prisma.registro_Despesa.findMany({
+    const registrosDespesa = await prisma.registro_despesa.findMany({
         where: whereClause,
         include: {
             categoriaDespesa: true
@@ -2873,7 +2873,7 @@ const fetchExpensesByCategory = async (whereClause) => {
  * Fetch expenses by store
  */
 const fetchExpensesByStore = async (whereClause) => {
-    const registrosDespesa = await prisma.registro_Despesa.findMany({
+    const registrosDespesa = await prisma.registro_despesa.findMany({
         where: whereClause,
         include: {
             loja: true
@@ -2938,7 +2938,7 @@ const fetchExpensesByMonth = async (year, loja_id, include_ponto_extra, include_
  * Fetch top expenses
  */
 const fetchTopExpenses = async (whereClause, limit = 10) => {
-    const registrosDespesa = await prisma.registro_Despesa.findMany({
+    const registrosDespesa = await prisma.registro_despesa.findMany({
         where: whereClause,
         include: {
             loja: true,

@@ -6,7 +6,7 @@ import prisma from "../db/db.js";
 export const getPontoExtraFuncionario = async (req, res, next) => {
     const { id } = req.body;
     try {
-        const pontoExtraFuncionario = await prisma.pontoExtraFuncionario.findUnique({
+        const pontoExtraFuncionario = await prisma.ponto_extra_funcionario.findUnique({
             where: {
                 id: id
             },
@@ -39,7 +39,7 @@ export const createPontoExtraFuncionario = async (req, res, next) => {
         const { user_id, ponto_extra_id, funcao_id } = req.body;
         
         // Create the new association
-        const newPontoExtraFuncionario = await prisma.pontoExtraFuncionario.create({
+        const newPontoExtraFuncionario = await prisma.ponto_extra_funcionario.create({
             data: {
                 user_id: user_id,
                 ponto_extra_id: ponto_extra_id,
@@ -69,7 +69,7 @@ export const deletePontoExtraFuncionario = async (req, res, next) => {
     try {
         const { id } = req.body;
         
-        const pontoExtraFuncionario = await prisma.pontoExtraFuncionario.delete({
+        const pontoExtraFuncionario = await prisma.ponto_extra_funcionario.delete({
             where: {
                 id: id
             }
@@ -93,7 +93,7 @@ export const updatePontoExtraFuncionario = async (req, res, next) => {
         const { id, funcao_id } = req.body;
         
         // Find the PontoExtraFuncionario to ensure it exists
-        const existingPontoExtraFuncionario = await prisma.pontoExtraFuncionario.findUnique({
+        const existingPontoExtraFuncionario = await prisma.ponto_extra_funcionario.findUnique({
             where: {
                 id: id
             }
@@ -104,7 +104,7 @@ export const updatePontoExtraFuncionario = async (req, res, next) => {
         }
         
         // Update the PontoExtraFuncionario
-        const updatedPontoExtraFuncionario = await prisma.pontoExtraFuncionario.update({
+        const updatedPontoExtraFuncionario = await prisma.ponto_extra_funcionario.update({
             where: {
                 id: id
             },
@@ -133,7 +133,7 @@ export const updatePontoExtraFuncionario = async (req, res, next) => {
  */
 export const getAllPontoExtraFuncionario = async (req, res, next) => {
     try {
-        const pontoExtraFuncionarios = await prisma.pontoExtraFuncionario.findMany({
+        const pontoExtraFuncionarios = await prisma.ponto_extra_funcionario.findMany({
             include: {
                 user: {
                     omit:{
@@ -162,7 +162,7 @@ export const getPontoExtraFuncionariosByUser = async (req, res, next) => {
     try {
         const { user_id } = req.body;
         
-        const pontoExtraFuncionarios = await prisma.pontoExtraFuncionario.findMany({
+        const pontoExtraFuncionarios = await prisma.ponto_extra_funcionario.findMany({
             where: {
                 user_id: user_id
             },
@@ -185,7 +185,7 @@ export const getPontoExtraFuncionariosByPontoExtra = async (req, res, next) => {
     try {
         const { ponto_extra_id } = req.body;
         
-        const pontoExtraFuncionarios = await prisma.pontoExtraFuncionario.findMany({
+        const pontoExtraFuncionarios = await prisma.ponto_extra_funcionario.findMany({
             where: {
                 ponto_extra_id: ponto_extra_id
             },
@@ -212,7 +212,7 @@ export const deleteAllPontoExtraFuncionariosByPontoExtra = async (req, res, next
     try {
         const { ponto_extra_id } = req.body;
         
-        const deletedCount = await prisma.pontoExtraFuncionario.deleteMany({
+        const deletedCount = await prisma.ponto_extra_funcionario.deleteMany({
             where: {
                 ponto_extra_id: ponto_extra_id
             }
@@ -233,7 +233,7 @@ export const deletePontoExtraFuncionarioByIds = async (req, res, next) => {
     try {
         const { user_id, ponto_extra_id } = req.body;
         
-        const pontoExtraFuncionario = await prisma.pontoExtraFuncionario.findFirst({
+        const pontoExtraFuncionario = await prisma.ponto_extra_funcionario.findFirst({
             where: {
                 user_id: user_id,
                 ponto_extra_id: ponto_extra_id
@@ -244,7 +244,7 @@ export const deletePontoExtraFuncionarioByIds = async (req, res, next) => {
             return res.status(404).json({ error: "Association not found" });
         }
         
-        await prisma.pontoExtraFuncionario.delete({
+        await prisma.ponto_extra_funcionario.delete({
             where: {
                 id: pontoExtraFuncionario.id
             }
