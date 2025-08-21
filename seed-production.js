@@ -12,6 +12,8 @@ const prisma = new PrismaClient();
 // Safe seeder functions
 import tipoCapacidadeSeed from "./backend/prisma/seeders/tipo_capacidade.seeder.js";
 import capacidadeSeed from "./backend/prisma/seeders/capacidade.seeder.js";
+import tipoPagamentoSeed from "./backend/prisma/seeders/tipo_pagamento.seeder.js";
+import categoriaPagamentoSeed from "./backend/prisma/seeders/categoria_pagamento.seeder.js";
 
 async function seedProductionSafe() {
   try {
@@ -254,77 +256,41 @@ async function seedProductionSafe() {
 
     // 7. Check and seed Tipos de Pagamento (safe)
     console.log('\n📋 7/10 - Verificando tipos de pagamento...');
-    const existingTiposPagamento = await prisma.Tipo_Pagamento.count();
+    const existingTiposPagamento = await prisma.tipo_pagamento.count();
     
     if (existingTiposPagamento === 0) {
-      const tiposPagamento = [
-        { descricao: "Cartão de Crédito", tipo: "CARTAO_CREDITO", ativo: true },
-        { descricao: "Cartão de Crédito Parcelado", tipo: "CARTAO_CREDITO_PARCELADO", ativo: true },
-        { descricao: "Cartão de Débito", tipo: "CARTAO_DEBITO", ativo: true },
-        { descricao: "Dinheiro", tipo: "DINHEIRO", ativo: true },
-        { descricao: "Cheque", tipo: "CHEQUE", ativo: false },
-        { descricao: "Boleto", tipo: "BOLETO", ativo: true },
-        { descricao: "Cartão Alimentação", tipo: "CARTAO_ALIMENTACAO", ativo: true },
-        { descricao: "Vale Presente", tipo: "VALE_PRESENTE", ativo: true },
-        { descricao: "PIX", tipo: "PIX", ativo: true }
-      ];
-      
-      await prisma.Tipo_Pagamento.createMany({ data: tiposPagamento });
+      await tipoPagamentoSeed();
       console.log('✅ Tipos de pagamento criados');
     } else {
-      console.log(`ℹ️  ${existingTiposPagamento} tipo(s) de pagamento já existem - verificando Vale Presente`);
+      console.log(`ℹ️  ${existingTiposPagamento} tipo(s) de pagamento já existem - verificando integridade`);
       
-      // Check for VALE_PRESENTE specifically
-      const valePresente = await prisma.Tipo_Pagamento.findFirst({
-        where: { tipo: 'VALE_PRESENTE' }
-      });
+      // Check for essential types
+      const essentialTypes = ['PIX', 'DINHEIRO', 'CARTAO_CREDITO'];
+      let missingTypes = 0;
       
-      if (!valePresente) {
-        await prisma.Tipo_Pagamento.create({
-          data: { descricao: "Vale Presente", tipo: "VALE_PRESENTE", ativo: true }
+      for (const tipo of essentialTypes) {
+        const exists = await prisma.tipo_pagamento.findFirst({
+          where: { tipo: tipo }
         });
-        console.log('✅ Tipo Vale Presente adicionado');
+        if (!exists) {
+          missingTypes++;
+        }
+      }
+      
+      if (missingTypes > 0) {
+        console.log(`⚠️  ${missingTypes} tipos essenciais faltando - executando seed...`);
+        await tipoPagamentoSeed();
       } else {
-        console.log('✅ Tipo Vale Presente já existe');
+        console.log('✅ Todos os tipos essenciais estão presentes');
       }
     }
 
     // 8. Check and seed Categorias de Pagamento (safe)
     console.log('\n📋 8/10 - Verificando categorias de pagamento...');
-    const existingCategoriasPagamento = await prisma.Categoria_Pagamento.count();
+    const existingCategoriasPagamento = await prisma.categoria_pagamento.count();
     
     if (existingCategoriasPagamento === 0) {
-      console.log('🔄 Criando categorias de pagamento...');
-      
-      const tiposPagamento = await prisma.Tipo_Pagamento.findMany();
-      const cartaoCredito = tiposPagamento.find(t => t.tipo === 'CARTAO_CREDITO');
-      const cartaoCreditoParcelado = tiposPagamento.find(t => t.tipo === 'CARTAO_CREDITO_PARCELADO');
-      const pixTipo = tiposPagamento.find(t => t.tipo === 'PIX');
-      const dinheiroTipo = tiposPagamento.find(t => t.tipo === 'DINHEIRO');
-      const boletoTipo = tiposPagamento.find(t => t.tipo === 'BOLETO');
-      const valePresenteTipo = tiposPagamento.find(t => t.tipo === 'VALE_PRESENTE');
-      
-      const categorias = [
-        // Cartão de Crédito - Bandeiras
-        { nome: "Cielo", tipo_pagamento_id: cartaoCredito?.id, ativo: true },
-        { nome: "Mastercard", tipo_pagamento_id: cartaoCredito?.id, ativo: true },
-        { nome: "Amex", tipo_pagamento_id: cartaoCredito?.id, ativo: true },
-        { nome: "Dinners", tipo_pagamento_id: cartaoCredito?.id, ativo: true },
-        { nome: "Elo", tipo_pagamento_id: cartaoCredito?.id, ativo: true },
-        // Cartão de Crédito Parcelado
-        { nome: "Cielo Parcelado", tipo_pagamento_id: cartaoCreditoParcelado?.id, ativo: true },
-        { nome: "Mastercard Parcelado", tipo_pagamento_id: cartaoCreditoParcelado?.id, ativo: true },
-        { nome: "Amex Parcelado", tipo_pagamento_id: cartaoCreditoParcelado?.id, ativo: true },
-        { nome: "Dinners Parcelado", tipo_pagamento_id: cartaoCreditoParcelado?.id, ativo: true },
-        { nome: "Elo Parcelado", tipo_pagamento_id: cartaoCreditoParcelado?.id, ativo: true },
-        // Outras categorias
-        { nome: "PIX", tipo_pagamento_id: pixTipo?.id, ativo: true },
-        { nome: "Dinheiro", tipo_pagamento_id: dinheiroTipo?.id, ativo: true },
-        { nome: "Boleto", tipo_pagamento_id: boletoTipo?.id, ativo: true },
-        { nome: "Vale Presente", tipo_pagamento_id: valePresenteTipo?.id, ativo: true },
-      ].filter(cat => cat.tipo_pagamento_id); // Only create categories with valid tipo_pagamento_id
-      
-      await prisma.Categoria_Pagamento.createMany({ data: categorias });
+      await categoriaPagamentoSeed();
       console.log('✅ Categorias de pagamento criadas');
     } else {
       console.log(`ℹ️  ${existingCategoriasPagamento} categoria(s) de pagamento já existem - verificando essenciais`);
@@ -333,10 +299,10 @@ async function seedProductionSafe() {
       const essentialCategories = ['Dinheiro', 'PIX', 'Boleto'];
       let addedCategories = 0;
       
-      const tiposPagamento = await prisma.Tipo_Pagamento.findMany();
+      const tiposPagamento = await prisma.tipo_pagamento.findMany();
       
       for (const catName of essentialCategories) {
-        const exists = await prisma.Categoria_Pagamento.findFirst({
+        const exists = await prisma.categoria_pagamento.findFirst({
           where: { nome: catName }
         });
         
@@ -356,7 +322,7 @@ async function seedProductionSafe() {
           }
           
           if (tipoId) {
-            await prisma.Categoria_Pagamento.create({
+            await prisma.categoria_pagamento.create({
               data: { nome: catName, tipo_pagamento_id: tipoId, ativo: true }
             });
             addedCategories++;
