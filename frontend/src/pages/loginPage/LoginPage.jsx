@@ -5,7 +5,7 @@ import { BsMicrosoft } from 'react-icons/bs';
 import logo from '../../assets/sgccs1.jpeg';
 import { instance } from '../../services/axios';
 
-import { isUserAdmin } from '../../utils/adminCheck';
+import { userService } from '../../services/userService';
 import Loading from '../../components/Loading';
 import { toast } from 'react-toastify';
 
@@ -49,7 +49,8 @@ export default function LoginPage () {
         if (token) {
             localStorage.setItem('token', token);
             try {
-                const userIsAdmin = await isUserAdmin();
+                const response = await userService.checkIsAdmin();
+                const userIsAdmin = response.data?.isAdmin || false;
                 setIsLoading(false);
                 if (userIsAdmin) {
                     navigate('/admin');
@@ -92,7 +93,8 @@ export default function LoginPage () {
             console.log('Success:', response.data);
             localStorage.setItem('token', response.data.token);
 
-            const userIsAdmin = await isUserAdmin();
+            const adminResponse = await userService.checkIsAdmin();
+            const userIsAdmin = adminResponse.data?.isAdmin || false;
 
             if (userIsAdmin) {
                 setIsLoading(false);
