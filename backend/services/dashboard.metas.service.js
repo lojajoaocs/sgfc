@@ -13,6 +13,9 @@ export class DashboardMetasService {
     static async getMetaAchievement(startDate, endDate, lojaId = null) {
         console.log('Getting metas for period:', { startDate, endDate, lojaId });
         
+        // Ensure connection
+        await prisma.$connect();
+        
         // First, let's get ALL active metas to see what we have
         const allActiveMetas = await prisma.meta.count({ where: { ativo: true } });
         console.log('Total active metas in database:', allActiveMetas);
@@ -75,6 +78,22 @@ export class DashboardMetasService {
         });
 
         console.log('Metas found:', metas.length);
+        
+        // Handle empty metas case
+        if (metas.length === 0) {
+            console.log(`No metas found for ${isYearFilter ? 'year' : 'month'} ${selectedYear}${!isYearFilter ? '/' + selectedMonth : ''}`);
+            return {
+                metas: [],
+                totalMetas: 0,
+                completedMetas: 0,
+                completionRate: 0,
+                chartData: {
+                    labels: [],
+                    datasets: []
+                }
+            };
+        }
+        
         if (metas.length > 0) {
             console.log('Metas details for filter:', metas.map(meta => ({
                 nome: meta.nome,
@@ -90,8 +109,6 @@ export class DashboardMetasService {
                     (meta.mes_inicial <= selectedMonth && meta.mes_final >= selectedMonth && 
                      meta.ano_inicial <= selectedYear && meta.ano_final >= selectedYear)
             })));
-        } else {
-            console.log(`No metas found for ${isYearFilter ? 'year' : 'month'} ${selectedYear}${!isYearFilter ? '/' + selectedMonth : ''}`);
         }
 
         const formattedMetas = metas.map(meta => {

@@ -13,6 +13,9 @@ export const getExtraPointsPerformance = async (filters = {}) => {
         } = filters;
 
         console.log('Getting extra points performance with filters:', filters);
+        
+        // Ensure connection
+        await prisma.$connect();
 
         // Build date filters
         let dateFilter = {};
@@ -90,6 +93,14 @@ export const getExtraPointsPerformance = async (filters = {}) => {
         });
 
         console.log(`Found ${extraPointsData.length} extra points`);
+
+        // Handle empty data case
+        if (extraPointsData.length === 0) {
+            return {
+                success: true,
+                data: []
+            };
+        }
 
         // Process each extra point's performance data
         const processedData = extraPointsData.map(extraPoint => {

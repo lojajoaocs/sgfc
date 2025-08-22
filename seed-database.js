@@ -23,17 +23,17 @@ const Regiao = {
 };
 
 async function seedDatabase() {
-  console.log("ðŸŒ± Iniciando seed do banco de dados...");
+  console.log("Iniciando seed do banco de dados...");
 
   try {
     console.log("Testing prisma connection...");
     await prisma.$connect();
-    console.log("Prisma connected successfully");
+    console.log("✅ Prisma connected successfully");
     
     console.log("Available models:", Object.keys(prisma).filter(key => typeof prisma[key] === 'object' && prisma[key].findMany).slice(0, 5));
     
     // 1. Campanhas (sem dependÃªncias)
-    console.log("ðŸ“‹ 1/10 - Seeding campanhas...");
+    console.log("1/10 - Seeding campanhas...");
     console.log("About to call prisma.campanha.deleteMany...");
     await prisma.campanha.deleteMany({});
     const campanha = await prisma.campanha.create({
@@ -42,20 +42,20 @@ async function seedDatabase() {
         descricao: "CAMP_INICIAL"
       }
     });
-    console.log("âœ… Campanha criada");
+    console.log("✅ Campanha criada");
 
     // 2. Tipos de Capacidade
-    console.log("ðŸ“‹ 2/10 - Seeding tipos de capacidade...");
+    console.log(" 2/10 - Seeding tipos de capacidade...");
     await tipoCapacidadeSeed();
-    console.log("âœ… Tipos de capacidade criados");
+    console.log("✅ Tipos de capacidade criados");
 
     // 3. Capacidades  
-    console.log("ðŸ“‹ 3/10 - Seeding capacidades...");
+    console.log(" 3/10 - Seeding capacidades...");
     await capacidadeSeed();
-    console.log("âœ… Capacidades criadas");
+    console.log("✅ Capacidades criadas");
 
     // 4. FunÃ§Ãµes
-    console.log("ðŸ“‹ 4/10 - Seeding funÃ§Ãµes...");
+    console.log(" 4/10 - Seeding funÃ§Ãµes...");
     await prisma.funcao.deleteMany({});
     await prisma.funcao.createMany({
       data: [
@@ -68,10 +68,10 @@ async function seedDatabase() {
         { nome: "Supervisor", codigo: "SUPERVISOR", nivel_acesso: "SUPERVISOR" },
       ]
     });
-    console.log("âœ… FunÃ§Ãµes criadas");
+    console.log(" ✅ Funções criadas");
 
     // 5. Users
-    console.log("ðŸ“‹ 5/10 - Seeding users...");
+    console.log("5/10 - Seeding users...");
     
     // Check if default users already exist
     const defaultUsers = [
@@ -106,9 +106,9 @@ async function seedDatabase() {
           }
         });
         usersCreated++;
-        console.log(`  âœ… Usuario ${defaultUser.username} criado`);
+        console.log(`Usuario ${defaultUser.username} criado`);
       } else {
-        console.log(`  â„¹ï¸ Usuario ${defaultUser.username} jÃ¡ existe`);
+        console.log(`Usuario ${defaultUser.username} jÃ¡ existe`);
       }
     }
     
@@ -137,10 +137,10 @@ async function seedDatabase() {
         }
       });
     }
-    console.log("âœ… Users connected to ADMIN capacity");
+    console.log("✅ Users connected to ADMIN capacity");
 
     // 6. Lojas
-    console.log("ðŸ“‹ 6/10 - Seeding lojas...");
+    console.log("6/10 - Seeding lojas...");
     await prisma.loja.deleteMany({});
     const lojas = await prisma.loja.createManyAndReturn({
       data: [
@@ -149,7 +149,7 @@ async function seedDatabase() {
         { nome: "Loja Filial Sudeste", codigo: "LOJA3", regiao: Regiao.Sudeste },
       ]
     });
-    console.log("âœ… Lojas criadas");
+    console.log("✅ Lojas criadas");
 
     // 6.1. LojaCampanha relationships
     console.log("ðŸ“‹ 6.1/10 - Creating loja-campanha relationships...");
@@ -160,10 +160,10 @@ async function seedDatabase() {
         campanha_id: campanha.id
       }))
     });
-    console.log("âœ… Loja-campanha relationships created");
+    console.log("Loja-campanha relationships created");
 
     // 6.2. Create LojaFuncionario relationships (all users working in the same loja)
-    console.log("ðŸ“‹ 6.2/10 - Creating user-loja-function relationships...");
+    console.log("6.2/10 - Creating user-loja-function relationships...");
     await prisma.loja_funcionario.deleteMany({});
     
     const adminFunction = await prisma.funcao.findFirst({
@@ -184,20 +184,20 @@ async function seedDatabase() {
     await prisma.loja_funcionario.createMany({
       data: lojaFuncionarioData
     });
-    console.log("âœ… User-loja-function relationships created (all users in Loja Principal)");
+    console.log("✅ User-loja-function relationships created (all users in Loja Principal)");
 
     // 7. Tipos de Pagamento
-    console.log("ðŸ“‹ 7/10 - Seeding tipos de pagamento...");
+    console.log("7/10 - Seeding tipos de pagamento...");
     await tipoPagamentoSeed();
-    console.log("âœ… Tipos de pagamento criados");
+    console.log("✅Tipos de pagamento criados");
 
     // 8. Categorias de Pagamento
-    console.log("ðŸ“‹ 8/10 - Seeding categorias de pagamento...");
+    console.log("8/10 - Seeding categorias de pagamento...");
     await categoriaPagamentoSeed();
-    console.log("âœ… Categorias de pagamento criadas");
+    console.log("✅ Categorias de pagamento criadas");
 
     // 9. Tipos de Despesa
-    console.log("ðŸ“‹ 9/10 - Seeding tipos de despesa...");
+    console.log("9/10 - Seeding tipos de despesa...");
     await prisma.tipo_despesa.deleteMany({});
     await prisma.tipo_despesa.createMany({
       data: [
@@ -210,10 +210,10 @@ async function seedDatabase() {
         { nome: "ManutenÃ§Ã£o e Reparos", ativo: true },
       ]
     });
-    console.log("âœ… Tipos de despesa criados");
+    console.log("✅ Tipos de despesa criados");
 
     // 10. Categorias de Despesa
-    console.log("ðŸ“‹ 10/10 - Seeding categorias de despesa...");
+    console.log("10/10 - Seeding categorias de despesa...");
     await prisma.categoria_despesa.deleteMany({});
     const tiposDespesa = await prisma.tipo_despesa.findMany();
     const operacional = tiposDespesa.find(t => t.nome.includes('Operacionais'));
@@ -242,15 +242,15 @@ async function seedDatabase() {
         { nome: "Frete e Entregas", tipo_despesa_id: vendas.id, ativo: true },
       ]
     });
-    console.log("âœ… Categorias de despesa criadas");
+    console.log("✅ Categorias de despesa criadas");
 
-    console.log("\nðŸŽ‰ Seed concluÃ­do com sucesso!");
-    console.log("\nðŸ“Š Dados criados:");
+    console.log("\nSeed concluido com sucesso!");
+    console.log("\nDados criados:");
     console.log(`  - 1 Campanha`);
     console.log(`  - 13 Tipos de Capacidade`);
     console.log(`  - 105 Capacidades`);
-    console.log(`  - 7 FunÃ§Ãµes`);
-    console.log(`  - 3 Users (com capacidade e funÃ§Ã£o ADMIN)`);
+    console.log(`  - 7 Funções`);
+    console.log(`  - 3 Users (com capacidade e funçãoo ADMIN)`);
     console.log(`  - 3 Lojas com relacionamentos de campanha`);
     console.log(`  - 3 LojaFuncionario relationships (todos na Loja Principal)`);
     console.log(`  - 9 Tipos de Pagamento (incluindo Vale Presente)`);
@@ -259,7 +259,7 @@ async function seedDatabase() {
     console.log(`  - 13 Categorias de Despesa`);
 
   } catch (error) {
-    console.error("âŒ Erro durante o seed:", error);
+    console.error("Erro durante o seed:", error);
     throw error;
   } finally {
     await prisma.$disconnect();

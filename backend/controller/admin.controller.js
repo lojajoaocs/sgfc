@@ -140,8 +140,8 @@ export const getComprehensiveDashboardAdmin = async (req, res, next) => {
                     borderWidth: 1
                 }]
             },
-            expenseCategories: expenseAnalysis.chartData,
-            metaAchievement: metaAnalysis.chartData
+            expenseCategories: expenseAnalysis?.chartData || { labels: [], datasets: [] },
+            metaAchievement: metaAnalysis?.chartData || { labels: [], datasets: [] }
         };
 
         // Get additional counts for summary
@@ -160,18 +160,18 @@ export const getComprehensiveDashboardAdmin = async (req, res, next) => {
                 expensesCount: currentPeriodSummary.expenses.count,
                 storeCount: storeCount,
                 userCount: userCount,
-                metaCount: metaAnalysis.summary.total,
-                completedMetaCount: metaAnalysis.summary.completed,
+                metaCount: metaAnalysis?.summary?.total || metaAnalysis?.totalMetas || 0,
+                completedMetaCount: metaAnalysis?.summary?.completed || metaAnalysis?.completedMetas || 0,
                 revenueTrend: 0,
                 expensesTrend: 0,
                 profitTrend: 0
             },
             stores: storePerformance,
-            metas: metaAnalysis.metas,
+            metas: metaAnalysis?.metas || [],
             recentActivity: recentActivities,
             charts,
             monthlyData,
-            expenseCategories: expenseAnalysis.categories,
+            expenseCategories: expenseAnalysis?.categories || [],
             timestamp: new Date().toISOString(),
             period: currentPeriodSummary.period
         };

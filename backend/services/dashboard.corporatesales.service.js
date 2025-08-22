@@ -13,6 +13,9 @@ export const getCorporateSalesPerformance = async (filters = {}) => {
         } = filters;
 
         console.log('Getting corporate sales performance with filters:', filters);
+        
+        // Ensure connection
+        await prisma.$connect();
 
         // Build date filters
         let dateFilter = {};
@@ -90,6 +93,14 @@ export const getCorporateSalesPerformance = async (filters = {}) => {
         });
 
         console.log(`Found ${corporateSalesData.length} corporate sales`);
+
+        // Handle empty data case
+        if (corporateSalesData.length === 0) {
+            return {
+                success: true,
+                data: []
+            };
+        }
 
         // Process each corporate sale's performance data
         const processedData = corporateSalesData.map(corporateSale => {

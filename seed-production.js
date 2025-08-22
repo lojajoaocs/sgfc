@@ -2,16 +2,23 @@ import dotenv from 'dotenv';
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 
-// Load environment
+// Load environment FIRST
 dotenv.config();
 console.log('DATABASE_URL loaded:', !!process.env.DATABASE_URL);
+
+if (!process.env.DATABASE_URL) {
+    console.error('❌ DATABASE_URL not found in environment variables');
+    process.exit(1);
+}
 
 // Create Prisma client 
 const prisma = new PrismaClient();
 
 // Safe seeder functions
-import tipoCapacidadeSeed from "./prisma/seeders/tipo_capacidade.seeder.js";
-import capacidadeSeed from "./prisma/seeders/capacidade.seeder.js";
+import tipoCapacidadeSeed from "./backend/prisma/seeders/tipo_capacidade.seeder.js";
+import capacidadeSeed from "./backend/prisma/seeders/capacidade.seeder.js";
+import tipoPagamentoSeed from "./backend/prisma/seeders/tipo_pagamento.seeder.js";
+import categoriaPagamentoSeed from "./backend/prisma/seeders/categoria_pagamento.seeder.js";
 
 async function seedProductionSafe() {
   try {
@@ -30,10 +37,7 @@ async function seedProductionSafe() {
       await prisma.campanha.create({
         data: {
           nome: "Campanha Inicial",
-          descricao: "Primeira campanha do sistema",
-          data_inicio: new Date(),
-          data_fim: new Date(new Date().setMonth(new Date().getMonth() + 1)),
-          ativo: true
+          descricao: "CAMP_INICIAL"
         }
       });
       console.log('✅ Campanha inicial criada');
@@ -47,15 +51,7 @@ async function seedProductionSafe() {
     
     if (existingTipos < 13) {
       console.log(`🔄 Encontrados ${existingTipos} tipos, atualizando para estrutura moderna...`);
-      
-      // Use the safe seeder that checks for existing data
-      const tipoCapacidadeModule = await import('./prisma/seeders/tipo_capacidade.seeder.js');
-      const tipoCapacidadeSeedSafe = tipoCapacidadeModule.default;
-      
-      // Temporarily modify the seeder to not delete existing data
-      const originalSeeder = tipoCapacidadeSeedSafe;
-      await originalSeeder();
-      
+      await tipoCapacidadeSeed();
       console.log('✅ Tipos de capacidade atualizados com segurança');
     } else {
       console.log(`ℹ️  ${existingTipos} tipos de capacidade já existem - verificando integridade`);
@@ -76,10 +72,7 @@ async function seedProductionSafe() {
       if (missingTypes.length > 0) {
         console.log(`⚠️  Tipos faltantes detectados: ${missingTypes.join(', ')}`);
         console.log('🔄 Executando atualização segura...');
-        
-        const tipoCapacidadeModule = await import('./prisma/seeders/tipo_capacidade.seeder.js');
-        const tipoCapacidadeSeedSafe = tipoCapacidadeModule.default;
-        await tipoCapacidadeSeedSafe();
+        await tipoCapacidadeSeed();
       } else {
         console.log('✅ Todos os tipos essenciais estão presentes');
       }
@@ -89,13 +82,9 @@ async function seedProductionSafe() {
     console.log('\n📋 3/10 - Verificando capacidades...');
     const existingCapacidades = await prisma.capacidade.count();
     
-    if (existingCapacidades < 50) { // Arbitrary threshold for "modern" capacity system
+    if (existingCapacidades < 50) {
       console.log(`🔄 Encontradas ${existingCapacidades} capacidades, atualizando para estrutura moderna...`);
-      
-      const capacidadeModule = await import('./prisma/seeders/capacidade.seeder.js');
-      const capacidadeSeedSafe = capacidadeModule.default;
-      await capacidadeSeedSafe();
-      
+      await capacidadeSeed();
       console.log('✅ Capacidades atualizadas com segurança');
     } else {
       console.log(`ℹ️  ${existingCapacidades} capacidades já existem - verificando ADMIN`);
@@ -134,10 +123,10 @@ async function seedProductionSafe() {
     if (existingFuncoes === 0) {
       const funcoes = [
         { nome: "Administrador", codigo: "ADMIN", nivel_acesso: "ADMIN" },
+        { nome: "Consultor 1", codigo: "CONSULTOR1", nivel_acesso: "CONSULTOR1" },
+        { nome: "Consultor 2", codigo: "CONSULTOR2", nivel_acesso: "CONSULTOR2" },
+        { nome: "Consultor Responsavel", codigo: "CONSULTOR_RESPONSAVEL", nivel_acesso: "CONSULTOR_RESPONSAVEL" },
         { nome: "Gerente", codigo: "GERENTE", nivel_acesso: "GERENTE" },
-        { nome: "Consultor", codigo: "CONSULTOR", nivel_acesso: "CONSULTOR" },
-        { nome: "Operador", codigo: "OPERADOR", nivel_acesso: "OPERADOR" },
-        { nome: "Consultor Senior", codigo: "CONSULTOR_SENIOR", nivel_acesso: "CONSULTOR_SENIOR" },
         { nome: "Consultor Lider", codigo: "CONSULTOR_LIDER", nivel_acesso: "CONSULTOR_LIDER" },
         { nome: "Supervisor", codigo: "SUPERVISOR", nivel_acesso: "SUPERVISOR" },
       ];
@@ -148,7 +137,7 @@ async function seedProductionSafe() {
       console.log(`ℹ️  ${existingFuncoes} função(ões) já existem - pulando`);
     }
 
-    // 5. Check and seed Default Users (safe - already implemented)
+    // 5. Check and seed Default Users (safe)
     console.log('\n📋 5/10 - Verificando usuários padrão...');
     const defaultUsers = [
       { email: "admin@admin.com", username: "admin" },
@@ -257,35 +246,29 @@ async function seedProductionSafe() {
     const existingTiposPagamento = await prisma.tipo_pagamento.count();
     
     if (existingTiposPagamento === 0) {
-      const tiposPagamento = [
-        { descricao: "Cartão de Crédito", tipo: "CARTAO_CREDITO", ativo: true },
-        { descricao: "Cartão de Crédito Parcelado", tipo: "CARTAO_CREDITO_PARCELADO", ativo: true },
-        { descricao: "Cartão de Débito", tipo: "CARTAO_DEBITO", ativo: true },
-        { descricao: "Dinheiro", tipo: "DINHEIRO", ativo: true },
-        { descricao: "Cheque", tipo: "CHEQUE", ativo: false },
-        { descricao: "Boleto", tipo: "BOLETO", ativo: true },
-        { descricao: "Cartão Alimentação", tipo: "CARTAO_ALIMENTACAO", ativo: true },
-        { descricao: "Vale Presente", tipo: "VALE_PRESENTE", ativo: true },
-        { descricao: "PIX", tipo: "PIX", ativo: true }
-      ];
-      
-      await prisma.tipo_pagamento.createMany({ data: tiposPagamento });
+      await tipoPagamentoSeed();
       console.log('✅ Tipos de pagamento criados');
     } else {
-      console.log(`ℹ️  ${existingTiposPagamento} tipo(s) de pagamento já existem - verificando Vale Presente`);
+      console.log(`ℹ️  ${existingTiposPagamento} tipo(s) de pagamento já existem - verificando integridade`);
       
-      // Check for VALE_PRESENTE specifically
-      const valePresente = await prisma.tipo_pagamento.findFirst({
-        where: { tipo: 'VALE_PRESENTE' }
-      });
+      // Check for essential types
+      const essentialTypes = ['PIX', 'DINHEIRO', 'CARTAO_CREDITO'];
+      let missingTypes = 0;
       
-      if (!valePresente) {
-        await prisma.tipo_pagamento.create({
-          data: { descricao: "Vale Presente", tipo: "VALE_PRESENTE", ativo: true }
+      for (const tipo of essentialTypes) {
+        const exists = await prisma.tipo_pagamento.findFirst({
+          where: { tipo: tipo }
         });
-        console.log('✅ Tipo Vale Presente adicionado');
+        if (!exists) {
+          missingTypes++;
+        }
+      }
+      
+      if (missingTypes > 0) {
+        console.log(`⚠️  ${missingTypes} tipos essenciais faltando - executando seed...`);
+        await tipoPagamentoSeed();
       } else {
-        console.log('✅ Tipo Vale Presente já existe');
+        console.log('✅ Todos os tipos essenciais estão presentes');
       }
     }
 
@@ -294,37 +277,7 @@ async function seedProductionSafe() {
     const existingCategoriasPagamento = await prisma.categoria_pagamento.count();
     
     if (existingCategoriasPagamento === 0) {
-      console.log('🔄 Criando categorias de pagamento...');
-      
-      const tiposPagamento = await prisma.tipo_pagamento.findMany();
-      const cartaoCredito = tiposPagamento.find(t => t.tipo === 'CARTAO_CREDITO');
-      const cartaoCreditoParcelado = tiposPagamento.find(t => t.tipo === 'CARTAO_CREDITO_PARCELADO');
-      const pixTipo = tiposPagamento.find(t => t.tipo === 'PIX');
-      const dinheiroTipo = tiposPagamento.find(t => t.tipo === 'DINHEIRO');
-      const boletoTipo = tiposPagamento.find(t => t.tipo === 'BOLETO');
-      const valePresenteTipo = tiposPagamento.find(t => t.tipo === 'VALE_PRESENTE');
-      
-      const categorias = [
-        // Cartão de Crédito - Bandeiras
-        { nome: "Cielo", tipo_pagamento_id: cartaoCredito?.id, ativo: true },
-        { nome: "Mastercard", tipo_pagamento_id: cartaoCredito?.id, ativo: true },
-        { nome: "Amex", tipo_pagamento_id: cartaoCredito?.id, ativo: true },
-        { nome: "Dinners", tipo_pagamento_id: cartaoCredito?.id, ativo: true },
-        { nome: "Elo", tipo_pagamento_id: cartaoCredito?.id, ativo: true },
-        // Cartão de Crédito Parcelado
-        { nome: "Cielo Parcelado", tipo_pagamento_id: cartaoCreditoParcelado?.id, ativo: true },
-        { nome: "Mastercard Parcelado", tipo_pagamento_id: cartaoCreditoParcelado?.id, ativo: true },
-        { nome: "Amex Parcelado", tipo_pagamento_id: cartaoCreditoParcelado?.id, ativo: true },
-        { nome: "Dinners Parcelado", tipo_pagamento_id: cartaoCreditoParcelado?.id, ativo: true },
-        { nome: "Elo Parcelado", tipo_pagamento_id: cartaoCreditoParcelado?.id, ativo: true },
-        // Outras categorias
-        { nome: "PIX", tipo_pagamento_id: pixTipo?.id, ativo: true },
-        { nome: "Dinheiro", tipo_pagamento_id: dinheiroTipo?.id, ativo: true },
-        { nome: "Boleto", tipo_pagamento_id: boletoTipo?.id, ativo: true },
-        { nome: "Vale Presente", tipo_pagamento_id: valePresenteTipo?.id, ativo: true },
-      ].filter(cat => cat.tipo_pagamento_id); // Only create categories with valid tipo_pagamento_id
-      
-      await prisma.categoria_pagamento.createMany({ data: categorias });
+      await categoriaPagamentoSeed();
       console.log('✅ Categorias de pagamento criadas');
     } else {
       console.log(`ℹ️  ${existingCategoriasPagamento} categoria(s) de pagamento já existem - verificando essenciais`);
@@ -378,13 +331,13 @@ async function seedProductionSafe() {
     
     if (existingTiposDespesa === 0) {
       const tiposDespesa = [
-        { descricao: "Despesas Operacionais", codigo: "OPERACIONAIS" },
-        { descricao: "Despesas Administrativas", codigo: "ADMINISTRATIVAS" },
-        { descricao: "Despesas com Pessoal", codigo: "PESSOAL" },
-        { descricao: "Despesas de Vendas", codigo: "VENDAS" },
-        { descricao: "Despesas Financeiras", codigo: "FINANCEIRAS" },
-        { descricao: "Despesas de Marketing", codigo: "MARKETING" },
-        { descricao: "Outras Despesas", codigo: "OUTRAS" },
+        { nome: "Despesas Operacionais", ativo: true },
+        { nome: "Despesas Administrativas", ativo: true },
+        { nome: "Despesas com Pessoal", ativo: true },
+        { nome: "Despesas de Vendas", ativo: true },
+        { nome: "Despesas Financeiras", ativo: true },
+        { nome: "Despesas de Marketing", ativo: true },
+        { nome: "Outras Despesas", ativo: true },
       ];
       
       await prisma.tipo_despesa.createMany({ data: tiposDespesa });
@@ -401,10 +354,10 @@ async function seedProductionSafe() {
       console.log('🔄 Criando categorias de despesa...');
       
       const tiposDespesa = await prisma.tipo_despesa.findMany();
-      const operacional = tiposDespesa.find(t => t.codigo === 'OPERACIONAIS');
-      const administrativo = tiposDespesa.find(t => t.codigo === 'ADMINISTRATIVAS');
-      const pessoal = tiposDespesa.find(t => t.codigo === 'PESSOAL');
-      const vendas = tiposDespesa.find(t => t.codigo === 'VENDAS');
+      const operacional = tiposDespesa.find(t => t.nome.includes('Operacionais'));
+      const administrativo = tiposDespesa.find(t => t.nome.includes('Administrativas'));
+      const pessoal = tiposDespesa.find(t => t.nome.includes('Pessoal'));
+      const vendas = tiposDespesa.find(t => t.nome.includes('Vendas'));
       
       const categorias = [
         // Despesas Operacionais

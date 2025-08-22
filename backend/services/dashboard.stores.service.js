@@ -13,6 +13,9 @@ export class DashboardStoresService {
     static async getStorePerformance(startDate, endDate, limit = 10) {
         console.log('Getting store performance for period:', { startDate, endDate });
         
+        // Ensure connection
+        await prisma.$connect();
+        
         // Get active stores
         const stores = await prisma.loja.findMany({
             where: { ativo: true },
@@ -80,22 +83,35 @@ export class DashboardStoresService {
 
         // Calculate performance for each store in parallel
         const storePerformancePromises = stores.map(async (store) => {
-            const [storeRevenue, storeExpenses] = await Promise.all([
-                prisma.registro_caixa.aggregate({
-                    where: {
-                        loja_id: store.id,
-                        data: { gte: startDate, lte: endDate }
-                    },
-                    _sum: { valor: true }
-                }),
-                prisma.registro_despesa.aggregate({
-                    where: {
-                        loja_id: store.id,
-                        data: { gte: startDate, lte: endDate }
-                    },
-                    _sum: { valor: true }
-                })
-            ]);
+            let storeRevenue = { _sum: { valor: 0 } };
+            let storeExpenses = { _sum: { valor: 0 } };
+            
+            try {
+                [storeRevenue, storeExpenses] = await Promise.all([
+                    prisma.registro_caixa.aggregate({
+                        where: {
+                            loja_id: store.id,
+                            data: { gte: startDate, lte: endDate }
+                        },
+                        _sum: { valor: true }
+                    }).catch(error => {
+                        console.warn(`Warning: Failed to get revenue for store ${store.nome}:`, error.message);
+                        return { _sum: { valor: 0 } };
+                    }),
+                    prisma.registro_despesa.aggregate({
+                        where: {
+                            loja_id: store.id,
+                            data: { gte: startDate, lte: endDate }
+                        },
+                        _sum: { valor: true }
+                    }).catch(error => {
+                        console.warn(`Warning: Failed to get expenses for store ${store.nome}:`, error.message);
+                        return { _sum: { valor: 0 } };
+                    })
+                ]);
+            } catch (error) {
+                console.warn(`Warning: Failed to get data for store ${store.nome}:`, error.message);
+            }
 
             const revenue = Number(storeRevenue._sum.valor || 0);
             const expenses = Number(storeExpenses._sum.valor || 0);

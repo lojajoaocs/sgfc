@@ -15,7 +15,7 @@ export default function LoginPage () {
     const [isLoading, setIsLoading] = useState(false);
     const [formData, setFormData] = useState({
         username: '',
-        email: 'galaxybc.bc2@gmail.com',
+        email: 'admin@admin.com',
         password: '123456'
     });
 
