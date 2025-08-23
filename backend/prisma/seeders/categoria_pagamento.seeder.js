@@ -85,12 +85,28 @@ export default async function categoriaPagamentoSeed() {
         ativo: true
       },
       {
-        nome: "Vendas PIX",
+        nome: "PIX",
         tipo_pagamento_id: pixTipo?.id || defaultTipo.id,
         ativo: true
       },
+      // Cartão de Débito - Bandeiras
       {
-        nome: "Vendas Cartão Débito",
+        nome: "Cielo Débito",
+        tipo_pagamento_id: cartaoDebitoTipo?.id || defaultTipo.id,
+        ativo: true
+      },
+      {
+        nome: "Rede Débito",
+        tipo_pagamento_id: cartaoDebitoTipo?.id || defaultTipo.id,
+        ativo: true
+      },
+      {
+        nome: "Mastercard Débito",
+        tipo_pagamento_id: cartaoDebitoTipo?.id || defaultTipo.id,
+        ativo: true
+      },
+      {
+        nome: "Alelo Débito",
         tipo_pagamento_id: cartaoDebitoTipo?.id || defaultTipo.id,
         ativo: true
       },
@@ -107,6 +123,37 @@ export default async function categoriaPagamentoSeed() {
       {
         nome: "Boleto",
         tipo_pagamento_id: boletoTipo?.id || defaultTipo.id,
+        ativo: true
+      },
+      // TEF - Transferência Eletrônica de Fundos
+      {
+        nome: "TEF Cielo",
+        tipo_pagamento_id: cartaoCreditoTipo?.id || defaultTipo.id,
+        ativo: true
+      },
+      {
+        nome: "TEF Cielo Parcelado",
+        tipo_pagamento_id: cartaoCreditoParceladoTipo?.id || defaultTipo.id,
+        ativo: true
+      },
+      {
+        nome: "TEF Cielo Débito",
+        tipo_pagamento_id: cartaoDebitoTipo?.id || defaultTipo.id,
+        ativo: true
+      },
+      {
+        nome: "TEF Mastercard",
+        tipo_pagamento_id: cartaoCreditoTipo?.id || defaultTipo.id,
+        ativo: true
+      },
+      {
+        nome: "TEF Mastercard Parcelado",
+        tipo_pagamento_id: cartaoCreditoParceladoTipo?.id || defaultTipo.id,
+        ativo: true
+      },
+      {
+        nome: "TEF Mastercard Débito",
+        tipo_pagamento_id: cartaoDebitoTipo?.id || defaultTipo.id,
         ativo: true
       }
     ];

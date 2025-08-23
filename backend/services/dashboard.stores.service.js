@@ -94,9 +94,6 @@ export class DashboardStoresService {
                             data: { gte: startDate, lte: endDate }
                         },
                         _sum: { valor: true }
-                    }).catch(error => {
-                        console.warn(`Warning: Failed to get revenue for store ${store.nome}:`, error.message);
-                        return { _sum: { valor: 0 } };
                     }),
                     prisma.registro_despesa.aggregate({
                         where: {
@@ -104,9 +101,6 @@ export class DashboardStoresService {
                             data: { gte: startDate, lte: endDate }
                         },
                         _sum: { valor: true }
-                    }).catch(error => {
-                        console.warn(`Warning: Failed to get expenses for store ${store.nome}:`, error.message);
-                        return { _sum: { valor: 0 } };
                     })
                 ]);
             } catch (error) {

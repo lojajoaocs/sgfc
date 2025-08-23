@@ -281,7 +281,8 @@ export default function StorePerformancePage() {
             {/* Summary Cards */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
                 <StatCard
-                    title="Receita Total"
+                    title="Receita"
+                    subtitle={`Receita Total: ${formatCurrency(data.summary.revenue + data.summary.expenses)}`}
                     value={formatCurrency(data.summary.revenue)}
                     icon={<FaMoneyBillWave className="text-blue-500" />}
                     trend={data.summary.revenueTrend}

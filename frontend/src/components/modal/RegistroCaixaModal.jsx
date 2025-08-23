@@ -57,6 +57,7 @@ export default function RegistroCaixaModal({
     const [multipleEntries, setMultipleEntries] = useState(initialMultipleEntries);
     const [registros, setRegistros] = useState([]);
     const [isBreakdownExpanded, setIsBreakdownExpanded] = useState(false);
+    const [expandedStoreDetails, setExpandedStoreDetails] = useState({});
 
     // Base form data
     const [baseFormData, setBaseFormData] = useState({
@@ -103,6 +104,7 @@ export default function RegistroCaixaModal({
             const valor = parseFloat(registro.valor) || 0;
             const lojaId = registro.loja_id;
             const lojaNome = lojas?.find(l => l.id === lojaId)?.nome || 'Loja Desconhecida';
+            const data = registro.data;
 
             // Initialize store in breakdown if not exists
             if (!storeBreakdown[lojaId]) {
@@ -112,20 +114,40 @@ export default function RegistroCaixaModal({
                     totalManual: 0,
                     totalSistema: 0,
                     countManual: 0,
-                    countSistema: 0
+                    countSistema: 0,
+                    dateBreakdown: {}
                 };
             }
+
+            // Initialize date in store breakdown if not exists
+            if (!storeBreakdown[lojaId].dateBreakdown[data]) {
+                storeBreakdown[lojaId].dateBreakdown[data] = {
+                    data: data,
+                    totalManual: 0,
+                    totalSistema: 0,
+                    countManual: 0,
+                    countSistema: 0,
+                    registros: []
+                };
+            }
+
+            // Add to date breakdown
+            storeBreakdown[lojaId].dateBreakdown[data].registros.push(registro);
 
             if (registro.sistema) {
                 sistemaSum += valor;
                 sistemaCount++;
                 storeBreakdown[lojaId].totalSistema += valor;
                 storeBreakdown[lojaId].countSistema++;
+                storeBreakdown[lojaId].dateBreakdown[data].totalSistema += valor;
+                storeBreakdown[lojaId].dateBreakdown[data].countSistema++;
             } else {
                 manualSum += valor;
                 manualCount++;
                 storeBreakdown[lojaId].totalManual += valor;
                 storeBreakdown[lojaId].countManual++;
+                storeBreakdown[lojaId].dateBreakdown[data].totalManual += valor;
+                storeBreakdown[lojaId].dateBreakdown[data].countManual++;
             }
         });
 
@@ -998,13 +1020,13 @@ export default function RegistroCaixaModal({
                         {multipleEntries && registros.length > 0 && (
                             <div className="mb-2">
                                 <h4 className="text-xs font-medium mb-1">Registros a serem salvos ({registros.length})</h4>
-                                <div className="overflow-x-auto">
+                                <div className={`overflow-x-auto ${registros.length > 8 ? 'max-h-80 overflow-y-auto' : ''}`}>
                                     <table className="table table-xs w-full">
                                         <thead>
                                             <tr>
                                                 <th className="text-xs">Descrição</th>
                                                 <th className="text-xs">Valor</th>
-                                                <th className="text-xs">Tipo</th>
+                                                <th className="text-xs">Categoria</th>
                                                 <th className="text-xs">Data</th>
                                                 <th className="text-xs">Sistema</th>
                                                 <th className="text-xs">Ações</th>
@@ -1025,7 +1047,12 @@ export default function RegistroCaixaModal({
                                                     </td>
                                                     <td>R$ {registro.displayValue}</td>
                                                     <td className="flex items-center gap-1">
-                                                        {registro.tipoPagamento && (
+                                                        {registro.categoriaPagamento ? (
+                                                            <>
+                                                                {getPaymentIcon(registro.categoriaPagamento.nome)}
+                                                                <span>{registro.categoriaPagamento.nome}</span>
+                                                            </>
+                                                        ) : registro.tipoPagamento && (
                                                             <>
                                                                 {getPaymentIcon(registro.tipoPagamento.descricao)}
                                                                 <span>{registro.tipoPagamento.descricao}</span>
@@ -1080,6 +1107,7 @@ export default function RegistroCaixaModal({
                                         <div className="flex flex-col items-end w-full">
                                             <div className="flex justify-between w-full items-center">
                                                 <button
+                                                    type="button"
                                                     onClick={() => setIsBreakdownExpanded(!isBreakdownExpanded)}
                                                     className="btn btn-xs btn-ghost"
                                                     title={isBreakdownExpanded ? "Ocultar detalhes" : "Mostrar detalhes por loja"}
@@ -1110,37 +1138,67 @@ export default function RegistroCaixaModal({
                                                     <span className="text-sm font-bold text-info">{formatCurrency(totalSistema)}</span>
                                                 </div>
                                             )}
-                                            {/* Expandable Store Breakdown */}
+                                            {/* Expandable Store and Date Breakdown */}
                                             {isBreakdownExpanded && Object.keys(storeBreakdown).length > 0 && (
                                                 <div className="mt-2 w-full border-t border-base-300 pt-2">
-                                                    <h5 className="text-xs font-medium mb-1">Detalhes por Loja</h5>
-                                                    <div className="overflow-x-auto">
-                                                        <table className="table table-xs w-full">
-                                                            <thead>
-                                                                <tr>
-                                                                    <th className="text-xs">Loja</th>
-                                                                    <th className="text-xs text-right">Registros</th>
-                                                                    <th className="text-xs text-right">Total</th>
-                                                                    <th className="text-xs text-right">Total Sistema</th>
-                                                                </tr>
-                                                            </thead>
-                                                            <tbody>
-                                                                {Object.values(storeBreakdown).map((store) => (
-                                                                    <tr key={store.id} className="text-xs">
-                                                                        <td>{store.nome}</td>
-                                                                        <td className="text-right">
-                                                                            {store.countManual + store.countSistema}
-                                                                        </td>
-                                                                        <td className="text-right font-medium">
-                                                                            {store.countManual > 0 ? formatCurrency(store.totalManual) : '-'}
-                                                                        </td>
-                                                                        <td className="text-right font-medium text-info">
-                                                                            {store.countSistema > 0 ? formatCurrency(store.totalSistema) : '-'}
-                                                                        </td>
-                                                                    </tr>
-                                                                ))}
-                                                            </tbody>
-                                                        </table>
+                                                    <h5 className="text-xs font-medium mb-1">Detalhes por Loja e Data</h5>
+                                                    <div className="space-y-2">
+                                                        {Object.values(storeBreakdown).map((store) => {
+                                                            const storeKey = store.id;
+                                                            const isStoreExpanded = expandedStoreDetails[storeKey];
+                                                            
+                                                            return (
+                                                                <div key={store.id} className="bg-base-100 p-2 rounded border">
+                                                                    <div 
+                                                                        className="flex justify-between items-center cursor-pointer"
+                                                                        onClick={() => setExpandedStoreDetails(prev => ({
+                                                                            ...prev,
+                                                                            [storeKey]: !prev[storeKey]
+                                                                        }))}
+                                                                    >
+                                                                        <span className="text-xs font-bold text-primary">
+                                                                            {store.nome} ({store.countManual + store.countSistema} registros)
+                                                                        </span>
+                                                                        <div className="flex items-center gap-2">
+                                                                            <span className="text-xs font-bold">
+                                                                                {formatCurrency(store.totalManual + store.totalSistema)}
+                                                                            </span>
+                                                                            {isStoreExpanded ? 
+                                                                                <FaChevronUp size={8} /> : 
+                                                                                <FaChevronDown size={8} />
+                                                                            }
+                                                                        </div>
+                                                                    </div>
+                                                                    
+                                                                    {isStoreExpanded && (
+                                                                        <div className="mt-2 space-y-1">
+                                                                            {Object.values(store.dateBreakdown).map((dateGroup) => (
+                                                                                <div key={dateGroup.data} className="bg-base-200 p-1 rounded">
+                                                                                    <div className="flex justify-between items-center mb-1">
+                                                                                        <span className="text-xs font-medium">
+                                                                                            {dateGroup.data} ({dateGroup.countManual + dateGroup.countSistema})
+                                                                                        </span>
+                                                                                        <span className="text-xs font-bold">
+                                                                                            {formatCurrency(dateGroup.totalManual + dateGroup.totalSistema)}
+                                                                                        </span>
+                                                                                    </div>
+                                                                                    <div className="ml-1 space-y-0">
+                                                                                        {dateGroup.registros.map((registro, idx) => (
+                                                                                            <div key={idx} className="text-xs flex justify-between opacity-80">
+                                                                                                <span className="truncate">
+                                                                                                    • {formatCurrency(registro.valor)} - {registro.categoriaPagamento?.nome || registro.tipoPagamento?.descricao || 'N/A'}
+                                                                                                </span>
+                                                                                                {registro.sistema && <span className="text-info text-xs">S</span>}
+                                                                                            </div>
+                                                                                        ))}
+                                                                                    </div>
+                                                                                </div>
+                                                                            ))}
+                                                                        </div>
+                                                                    )}
+                                                                </div>
+                                                            );
+                                                        })}
                                                     </div>
                                                 </div>
                                             )}

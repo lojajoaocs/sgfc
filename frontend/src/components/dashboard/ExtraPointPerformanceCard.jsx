@@ -1,10 +1,10 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { FaStore, FaChevronDown, FaChevronRight, FaMoneyBillWave, FaMapMarkerAlt, FaExternalLinkAlt, FaExclamationTriangle, FaInfoCircle } from 'react-icons/fa';
 import { GiExpense } from 'react-icons/gi';
 import { formatCurrency } from '../../utils/formattDateCurrency';
 import Loading from '../Loading';
 
-export default function ExtraPointPerformanceCard({ storeGroup, isSelected, onSelect, isLoading, detailedData }) {
+export default function ExtraPointPerformanceCard({ storeGroup, isSelected, onSelect, isLoading }) {
   
   // Handle null or undefined storeGroup
   if (!storeGroup) {
@@ -47,7 +47,8 @@ export default function ExtraPointPerformanceCard({ storeGroup, isSelected, onSe
             <div className="stat-value text-sm text-green-600">
               {formatCurrency(totalRevenue)}
             </div>
-            <div className="stat-desc">Receita Total</div>
+            <div className="stat-desc">Receita</div>
+            <div className="text-xs text-gray-400 opacity-70 mt-1">Receita Total: {formatCurrency(totalRevenue + totalExpenses)}</div>
           </div>
           <div className="text-center">
             <div className="stat-value text-sm text-red-600">

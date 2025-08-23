@@ -74,7 +74,7 @@ export class DashboardMetasService {
                 }
             },
             orderBy: { created_at: 'desc' },
-            take: 20 // Increased to show more metas
+            take: 20
         });
 
         console.log('Metas found:', metas.length);

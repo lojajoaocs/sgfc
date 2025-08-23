@@ -294,12 +294,19 @@ export default function HomePageAdminClean() {
       {/* Summary Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
         <DashboardCard
-          title="Receita Total"
+          title="Receita"
           value={formatCurrency(summaryData.revenue)}
           icon={<FaChartLine className="text-green-500" />}
           change={comprehensiveData?.summary?.revenueTrend || 0}
           changeLabel="vs. período anterior"
-          subtitle={`${summaryData.revenueCount} registros`}
+          subtitle={
+            <div>
+              <div className="text-sm">{summaryData.revenueCount} registros</div>
+              <div className="text-xs opacity-70">
+                Receita Total: {formatCurrency(summaryData.revenue + summaryData.expenses)}
+              </div>
+            </div>
+          }
           color="bg-gradient-to-br from-green-500 to-green-700"
         />
 

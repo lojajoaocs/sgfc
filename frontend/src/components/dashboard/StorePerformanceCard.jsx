@@ -1,14 +1,10 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { FaStore, FaChevronDown, FaChevronRight, FaMoneyBillWave, FaChartLine, FaExternalLinkAlt, FaBullseye, FaExclamationTriangle } from 'react-icons/fa';
 import { GiExpense } from 'react-icons/gi';
 import { formatCurrency } from '../../utils/formattDateCurrency';
 import Loading from '../Loading';
 
 export default function StorePerformanceCard({ store, isSelected, onSelect, isLoading, detailedData }) {
-  
-  // State for showing ponto extra and VCG details
-  const [showPontoExtra, setShowPontoExtra] = useState(false);
-  const [showVCG, setShowVCG] = useState(false);
   
   // Handle null or undefined store
   if (!store) {
@@ -20,20 +16,6 @@ export default function StorePerformanceCard({ store, isSelected, onSelect, isLo
 
   const expenses = typeof store.expenses === 'object' ? store.expenses.raw :
     (typeof store.expenses === 'number' ? store.expenses : 0);
-
-  const profit = typeof store.profit === 'object' ? store.profit.raw :
-    (typeof store.profit === 'number' ? store.profit : (revenue - expenses));
-
-  const profitMargin = typeof store.profitMargin === 'number' ? store.profitMargin :
-    (revenue > 0 ? (profit / revenue) * 100 : 0);
-
-  // Calculate profit margin color
-  const getProfitMarginColor = () => {
-    if (profitMargin >= 30) return 'text-green-500';
-    if (profitMargin >= 20) return 'text-blue-500';
-    if (profitMargin >= 10) return 'text-yellow-500';
-    return 'text-red-500';
-  };
 
   return (
     <div className="card bg-base-100 shadow-lg">
@@ -94,15 +76,63 @@ export default function StorePerformanceCard({ store, isSelected, onSelect, isLo
               <div className="space-y-3">
                 <h4 className="font-medium">Detalhes de Desempenho</h4>
 
+                
+                {/* Ponto Extra section */}
+                {detailedData.performance?.pontoExtra && (
+                  <div className="mt-2">
+                    <h4 className="font-medium mb-2">Ponto Extra</h4>
+                    <div className="bg-base-200 p-3 rounded-lg">
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="text-center">
+                          <p className="text-xs text-gray-500">Receita</p>
+                          <p className="font-bold text-green-600">
+                            {formatCurrency(detailedData.performance.pontoExtra.revenue?.total || 0)}
+                          </p>
+                        </div>
+                        <div className="text-center">
+                          <p className="text-xs text-gray-500">Despesas</p>
+                          <p className="font-bold text-red-600">
+                            {formatCurrency(detailedData.performance.pontoExtra.expenses?.total || 0)}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Venda Corporativa section */}
+                {detailedData.performance?.vendaCorporativa && (
+                  <div className="mt-2">
+                    <h4 className="font-medium mb-2">Venda Corporativa</h4>
+                    <div className="bg-base-200 p-3 rounded-lg">
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="text-center">
+                          <p className="text-xs text-gray-500">Receita</p>
+                          <p className="font-bold text-green-600">
+                            {formatCurrency(detailedData.performance.vendaCorporativa.revenue?.total || 0)}
+                          </p>
+                        </div>
+                        <div className="text-center">
+                          <p className="text-xs text-gray-500">Despesas</p>
+                          <p className="font-bold text-red-600">
+                            {formatCurrency(detailedData.performance.vendaCorporativa.expenses?.total || 0)}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 {/* Total performance (only section shown) */}
                 <div className="bg-base-200 p-3 rounded-lg">
                   <h5 className="font-medium text-sm mb-2">Total Consolidado</h5>
                   <div className="grid grid-cols-2 gap-2">
                     <div className="text-center">
-                      <p className="text-xs text-gray-500">Receita Total</p>
+                      <p className="text-xs text-gray-500">Receita</p>
                       <p className="font-bold text-green-600">
                         {formatCurrency(detailedData.performance?.totals?.revenue?.raw || 0)}
                       </p>
+                      <p className="text-xs text-gray-400 opacity-70">Receita Total: {formatCurrency((detailedData.performance?.totals?.revenue?.raw || 0) + (detailedData.performance?.totals?.expenses?.raw || 0))}</p>
                     </div>
                     <div className="text-center">
                       <p className="text-xs text-gray-500">Despesas Total</p>

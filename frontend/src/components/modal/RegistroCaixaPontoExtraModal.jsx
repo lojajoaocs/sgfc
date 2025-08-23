@@ -44,6 +44,7 @@ export default function RegistroCaixaPontoExtraModal({
     // New state for expandable summary
     const [isBreakdownExpanded, setIsBreakdownExpanded] = useState(false);
     const [expandedStores, setExpandedStores] = useState({});
+    const [expandedStoreDetails, setExpandedStoreDetails] = useState({});
 
     // Base form data
     const [baseFormData, setBaseFormData] = useState({
@@ -112,6 +113,7 @@ export default function RegistroCaixaPontoExtraModal({
             const lojaNome = lojas?.find(l => l.id === lojaId)?.nome || 'Loja Desconhecida';
             const pontoExtraId = registro.ponto_extra_id;
             const pontoExtraNome = pontoExtra.nome || 'Ponto Extra Desconhecido';
+            const data = registro.data;
 
             // Initialize store in breakdown if not exists
             if (!storeBreakdown[lojaId]) {
@@ -122,7 +124,8 @@ export default function RegistroCaixaPontoExtraModal({
                     totalSistema: 0,
                     countManual: 0,
                     countSistema: 0,
-                    pontosExtras: {}
+                    pontosExtras: {},
+                    dateBreakdown: {}
                 };
             }
 
@@ -138,6 +141,21 @@ export default function RegistroCaixaPontoExtraModal({
                 };
             }
 
+            // Initialize date in store breakdown if not exists
+            if (!storeBreakdown[lojaId].dateBreakdown[data]) {
+                storeBreakdown[lojaId].dateBreakdown[data] = {
+                    data: data,
+                    totalManual: 0,
+                    totalSistema: 0,
+                    countManual: 0,
+                    countSistema: 0,
+                    registros: []
+                };
+            }
+
+            // Add to date breakdown
+            storeBreakdown[lojaId].dateBreakdown[data].registros.push(registro);
+
             if (registro.sistema) {
                 sistemaSum += valor;
                 sistemaCount++;
@@ -145,6 +163,8 @@ export default function RegistroCaixaPontoExtraModal({
                 storeBreakdown[lojaId].countSistema++;
                 storeBreakdown[lojaId].pontosExtras[pontoExtraId].totalSistema += valor;
                 storeBreakdown[lojaId].pontosExtras[pontoExtraId].countSistema++;
+                storeBreakdown[lojaId].dateBreakdown[data].totalSistema += valor;
+                storeBreakdown[lojaId].dateBreakdown[data].countSistema++;
             } else {
                 manualSum += valor;
                 manualCount++;
@@ -152,6 +172,8 @@ export default function RegistroCaixaPontoExtraModal({
                 storeBreakdown[lojaId].countManual++;
                 storeBreakdown[lojaId].pontosExtras[pontoExtraId].totalManual += valor;
                 storeBreakdown[lojaId].pontosExtras[pontoExtraId].countManual++;
+                storeBreakdown[lojaId].dateBreakdown[data].totalManual += valor;
+                storeBreakdown[lojaId].dateBreakdown[data].countManual++;
             }
         });
 
@@ -563,16 +585,16 @@ export default function RegistroCaixaPontoExtraModal({
         } else if (name === 'tipo_pagamento_id') {
             // Auto-select category when payment type changes
             const newPaymentForm = { ...paymentForm, [name]: value };
-            
+
             // Find the selected payment type
             const selectedTipo = tiposPagamento?.find(tipo => tipo.id === value);
-            
+
             // Auto-select matching category based on payment type
             if (selectedTipo?.tipo === 'DINHEIRO') {
                 const dinheiroCategory = categoriasPagamento?.find(
                     categoria => categoria.nome === 'Dinheiro' && categoria.tipo_pagamento_id === value
                 );
-                
+
                 if (dinheiroCategory) {
                     newPaymentForm.categoria_pagamento_id = dinheiroCategory.id;
                 }
@@ -580,7 +602,7 @@ export default function RegistroCaixaPontoExtraModal({
                 const boletoCategory = categoriasPagamento?.find(
                     categoria => categoria.nome === 'Boleto' && categoria.tipo_pagamento_id === value
                 );
-                
+
                 if (boletoCategory) {
                     newPaymentForm.categoria_pagamento_id = boletoCategory.id;
                 }
@@ -588,7 +610,7 @@ export default function RegistroCaixaPontoExtraModal({
                 const valePresenteCategory = categoriasPagamento?.find(
                     categoria => categoria.nome === 'Vale Presente' && categoria.tipo_pagamento_id === value
                 );
-                
+
                 if (valePresenteCategory) {
                     newPaymentForm.categoria_pagamento_id = valePresenteCategory.id;
                 }
@@ -596,7 +618,7 @@ export default function RegistroCaixaPontoExtraModal({
                 // Reset category when changing to different payment type
                 newPaymentForm.categoria_pagamento_id = '';
             }
-            
+
             setPaymentForm(prev => ({ ...prev, ...newPaymentForm }));
         } else {
             setPaymentForm(prev => ({ ...prev, [name]: value }));
@@ -1036,13 +1058,13 @@ export default function RegistroCaixaPontoExtraModal({
                         {multipleEntries && registros.length > 0 && (
                             <div className="mb-2">
                                 <h4 className="text-xs font-medium mb-1">Registros a serem salvos ({registros.length})</h4>
-                                <div className="overflow-x-auto">
+                                <div className={`overflow-x-auto ${registros.length > 8 ? 'max-h-80 overflow-y-auto' : ''}`}>
                                     <table className="table table-xs w-full">
                                         <thead>
                                             <tr>
                                                 <th className="text-xs">Descrição</th>
                                                 <th className="text-xs">Valor</th>
-                                                <th className="text-xs">Tipo</th>
+                                                <th className="text-xs">Categoria</th>
                                                 <th className="text-xs">Ponto Extra</th>
                                                 <th className="text-xs">Data</th>
                                                 <th className="text-xs">Sistema</th>
@@ -1064,7 +1086,12 @@ export default function RegistroCaixaPontoExtraModal({
                                                     </td>
                                                     <td>R$ {registro.displayValue}</td>
                                                     <td className="flex items-center gap-1">
-                                                        {registro.tipoPagamento && (
+                                                        {registro.categoriaPagamento ? (
+                                                            <>
+                                                                {getPaymentIcon(registro.categoriaPagamento.nome)}
+                                                                <span>{registro.categoriaPagamento.nome}</span>
+                                                            </>
+                                                        ) : registro.tipoPagamento && (
                                                             <>
                                                                 {getPaymentIcon(registro.tipoPagamento.descricao)}
                                                                 <span>{registro.tipoPagamento.descricao}</span>
@@ -1144,7 +1171,7 @@ export default function RegistroCaixaPontoExtraModal({
                                         </div>
                                     </div>
 
-                                    {/* Expandable breakdown by store */}
+                                    {/* Enhanced breakdown by store with date details */}
                                     {Object.keys(storeBreakdown).length > 0 && (
                                         <div className="mt-2">
                                             <button
@@ -1152,68 +1179,72 @@ export default function RegistroCaixaPontoExtraModal({
                                                 onClick={() => setIsBreakdownExpanded(!isBreakdownExpanded)}
                                                 className="btn btn-xs btn-ghost w-full flex justify-between items-center"
                                             >
-                                                <span className="text-xs">Detalhes por Loja</span>
+                                                <span className="text-xs">Detalhes por Loja e Data</span>
                                                 {isBreakdownExpanded ? <FaChevronUp size={10} /> : <FaChevronDown size={10} />}
                                             </button>
 
                                             {isBreakdownExpanded && (
-                                                <div className="mt-2 overflow-x-auto">
-                                                    <table className="table table-xs w-full">
-                                                        <thead>
-                                                            <tr>
-                                                                <th className="text-xs">Loja</th>
-                                                                <th className="text-xs text-right">Registros</th>
-                                                                <th className="text-xs text-right">Total</th>
-                                                                <th className="text-xs text-center">Detalhes</th>
-                                                            </tr>
-                                                        </thead>
-                                                        <tbody>
-                                                            {Object.values(storeBreakdown).map((store) => (
-                                                                <React.Fragment key={store.id}>
-                                                                    <tr className="text-xs hover:bg-base-300">
-                                                                        <td className="flex items-center gap-1">
-                                                                            <FaStore size={10} />
-                                                                            {store.nome}
-                                                                        </td>
-                                                                        <td className="text-right">
-                                                                            {store.countManual + store.countSistema}
-                                                                        </td>
-                                                                        <td className="text-right font-medium">
-                                                                            {formatCurrency(store.totalManual + store.totalSistema)}
-                                                                        </td>
-                                                                        <td className="text-center">
-                                                                            <button
-                                                                                type="button"
-                                                                                onClick={() => toggleStoreExpansion(store.id)}
-                                                                                className="btn btn-xs btn-ghost"
-                                                                            >
-                                                                                {expandedStores[store.id] ?
-                                                                                    <FaChevronUp size={10} /> :
-                                                                                    <FaChevronDown size={10} />
-                                                                                }
-                                                                            </button>
-                                                                        </td>
-                                                                    </tr>
+                                                <div className="mt-2 w-full border-t border-base-300 pt-2">
+                                                    <h5 className="text-xs font-medium mb-1">Detalhes por Loja e Data</h5>
+                                                    <div className="space-y-2">
+                                                        {Object.values(storeBreakdown).map((store) => {
+                                                            const storeKey = store.id;
+                                                            const isStoreExpanded = expandedStoreDetails[storeKey];
 
-                                                                    {/* Ponto Extra breakdown for this store */}
-                                                                    {expandedStores[store.id] && Object.values(store.pontosExtras).map(pontoExtra => (
-                                                                        <tr key={`${store.id}-${pontoExtra.id}`} className="text-xs bg-base-100">
-                                                                            <td className="pl-6">
-                                                                                {pontoExtra.nome}
-                                                                            </td>
-                                                                            <td className="text-right">
-                                                                                {pontoExtra.countManual + pontoExtra.countSistema}
-                                                                            </td>
-                                                                            <td className="text-right font-medium">
-                                                                                {formatCurrency(pontoExtra.totalManual + pontoExtra.totalSistema)}
-                                                                            </td>
-                                                                            <td></td>
-                                                                        </tr>
-                                                                    ))}
-                                                                </React.Fragment>
-                                                            ))}
-                                                        </tbody>
-                                                    </table>
+                                                            return (
+                                                                <div key={store.id} className="bg-base-100 p-2 rounded border">
+                                                                    <div
+                                                                        className="flex justify-between items-center cursor-pointer"
+                                                                        onClick={() => setExpandedStoreDetails(prev => ({
+                                                                            ...prev,
+                                                                            [storeKey]: !prev[storeKey]
+                                                                        }))}
+                                                                    >
+                                                                        <span className="text-xs font-bold text-primary">
+                                                                            <FaStore size={10} className="inline mr-1" />
+                                                                            {store.nome} ({store.countManual + store.countSistema} registros)
+                                                                        </span>
+                                                                        <div className="flex items-center gap-2">
+                                                                            <span className="text-xs font-bold">
+                                                                                {formatCurrency(store.totalManual + store.totalSistema)}
+                                                                            </span>
+                                                                            {isStoreExpanded ?
+                                                                                <FaChevronUp size={8} /> :
+                                                                                <FaChevronDown size={8} />
+                                                                            }
+                                                                        </div>
+                                                                    </div>
+
+                                                                    {isStoreExpanded && (
+                                                                        <div className="mt-2 space-y-1">
+                                                                            {Object.values(store.dateBreakdown).map((dateGroup) => (
+                                                                                <div key={dateGroup.data} className="bg-base-200 p-1 rounded">
+                                                                                    <div className="flex justify-between items-center mb-1">
+                                                                                        <span className="text-xs font-medium">
+                                                                                            {dateGroup.data} ({dateGroup.countManual + dateGroup.countSistema})
+                                                                                        </span>
+                                                                                        <span className="text-xs font-bold">
+                                                                                            {formatCurrency(dateGroup.totalManual + dateGroup.totalSistema)}
+                                                                                        </span>
+                                                                                    </div>
+                                                                                    <div className="ml-1 space-y-0">
+                                                                                        {dateGroup.registros.map((registro, idx) => (
+                                                                                            <div key={idx} className="text-xs flex justify-between opacity-80">
+                                                                                                <span className="truncate">
+                                                                                                    • {formatCurrency(registro.valor)} - {registro.categoriaPagamento?.nome || registro.tipoPagamento?.descricao || 'N/A'} - {registro.pontoExtra?.nome || 'N/A'}
+                                                                                                </span>
+                                                                                                {registro.sistema && <span className="text-info text-xs">S</span>}
+                                                                                            </div>
+                                                                                        ))}
+                                                                                    </div>
+                                                                                </div>
+                                                                            ))}
+                                                                        </div>
+                                                                    )}
+                                                                </div>
+                                                            );
+                                                        })}
+                                                    </div>
                                                 </div>
                                             )}
                                         </div>

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { toast } from 'react-toastify';
-import { FaTimes, FaSave, FaPlus, FaTrash, FaEdit, FaFileUpload, FaFileImage, FaCalculator } from 'react-icons/fa';
+import { FaTimes, FaSave, FaPlus, FaTrash, FaEdit, FaFileUpload, FaFileImage, FaCalculator, FaChevronUp, FaChevronDown } from 'react-icons/fa';
 import Loading from '../Loading';
 import { formatCurrencyInput, formatDateForBackend, formatDateForDisplay, formatDateForDateInput, formatCurrency } from '../../utils/formattDateCurrency';
 import { errorToastObject } from '../../utils/toastObject';
@@ -63,6 +63,8 @@ export default function RegistroDespesaPontoExtraModal({
     const { data: comprovanteUrlData } = useComprovantePontoExtraUrl(currentComprovanteId);
     const [imageModified, setImageModified] = useState(false);
     const [filteredPontosExtras, setFilteredPontosExtras] = useState([]);
+    const [isBreakdownExpanded, setIsBreakdownExpanded] = useState(false);
+    const [expandedStoreDetails, setExpandedStoreDetails] = useState({});
 
     const fileInputRef = useRef(null);
 
@@ -87,6 +89,47 @@ export default function RegistroDespesaPontoExtraModal({
         }
         return parseFloat(formData.valor) || 0;
     }, [multipleEntries, registros, formData.valor]);
+
+    // Store breakdown calculation for enhanced breakdown view
+    const storeBreakdown = useMemo(() => {
+        if (!multipleEntries || registros.length === 0) return {};
+
+        const breakdown = {};
+
+        registros.forEach(registro => {
+            const loja = availableLojas.find(l => l.id === registro.loja_id);
+            const lojaKey = registro.loja_id;
+            const dataKey = formatDateForDisplay(registro.data);
+
+            if (!breakdown[lojaKey]) {
+                breakdown[lojaKey] = {
+                    id: registro.loja_id,
+                    nome: loja?.nome || 'Loja não encontrada',
+                    total: 0,
+                    count: 0,
+                    dateBreakdown: {}
+                };
+            }
+
+            if (!breakdown[lojaKey].dateBreakdown[dataKey]) {
+                breakdown[lojaKey].dateBreakdown[dataKey] = {
+                    data: dataKey,
+                    total: 0,
+                    count: 0,
+                    registros: []
+                };
+            }
+
+            const valor = parseFloat(registro.valor) || 0;
+            breakdown[lojaKey].total += valor;
+            breakdown[lojaKey].count += 1;
+            breakdown[lojaKey].dateBreakdown[dataKey].total += valor;
+            breakdown[lojaKey].dateBreakdown[dataKey].count += 1;
+            breakdown[lojaKey].dateBreakdown[dataKey].registros.push(registro);
+        });
+
+        return breakdown;
+    }, [multipleEntries, registros, availableLojas]);
 
     const fetchComprovanteUrl = useCallback((publicId) => {
         if (!publicId) {
@@ -725,12 +768,13 @@ export default function RegistroDespesaPontoExtraModal({
                         {multipleEntries && registros.length > 0 && (
                             <div className="mb-2">
                                 <h4 className="text-xs font-medium mb-1">Registros a serem salvos ({registros.length})</h4>
-                                <div className="overflow-x-auto max-h-40">
+                                <div className={`overflow-x-auto ${registros.length > 8 ? 'max-h-80 overflow-y-auto' : ''}`}>
                                     <table className="table table-xs w-full">
                                         <thead>
                                             <tr>
                                                 <th className="text-xs">Descrição</th>
                                                 <th className="text-xs">Valor</th>
+                                                <th className="text-xs">Categoria</th>
                                                 <th className="text-xs">Data</th>
                                                 <th className="text-xs">Loja/PE</th>
                                                 <th className="text-xs">Ações</th>
@@ -786,6 +830,13 @@ export default function RegistroDespesaPontoExtraModal({
                                                             )}
                                                         </td>
                                                         <td>R$ {registro.displayValue || formatCurrency(registro.valor)}</td>
+                                                        <td>
+                                                            {categoriasDespesa?.find(cat => cat.id === registro.categoria_despesa_id) ? (
+                                                                <span>{categoriasDespesa.find(cat => cat.id === registro.categoria_despesa_id).nome}</span>
+                                                            ) : tiposDespesa?.find(tipo => tipo.id === registro.tipo_despesa_id) && (
+                                                                <span>{tiposDespesa.find(tipo => tipo.id === registro.tipo_despesa_id).nome}</span>
+                                                            )}
+                                                        </td>
                                                         <td>{formatDateForDisplay(registro.data)}</td>
                                                         <td>
                                                             <div className="flex flex-col">
@@ -821,22 +872,103 @@ export default function RegistroDespesaPontoExtraModal({
                                     </table>
                                 </div>
 
-                                {/* Compact Total Card */}
+                                {/* Enhanced Total Card with Store Breakdown */}
                                 <div className="card bg-base-200 shadow-sm mt-2 p-2">
                                     <div className="flex justify-between items-center">
                                         <div className="flex items-center gap-1">
                                             <FaCalculator size={12} className="text-primary" />
                                             <span className="text-xs font-medium">Resumo</span>
                                         </div>
-                                        <div className="flex flex-col items-end">
-                                            <div className="flex items-center gap-1">
-                                                <span className="text-xs">Registros:</span>
-                                                <span className="text-xs font-bold">{registros.length}</span>
+                                        <div className="flex flex-col items-end w-full">
+                                            <div className="flex justify-between w-full items-center">
+                                                <button
+                                                    onClick={() => setIsBreakdownExpanded(!isBreakdownExpanded)}
+                                                    className="btn btn-xs btn-ghost"
+                                                    title={isBreakdownExpanded ? "Ocultar detalhes" : "Mostrar detalhes por loja"}
+                                                >
+                                                    {isBreakdownExpanded ?
+                                                        <FaChevronUp size={10} /> :
+                                                        <FaChevronDown size={10} />
+                                                    }
+                                                </button>
+                                                <div className="flex items-center gap-1">
+                                                    <span className="text-xs">Registros:</span>
+                                                    <span className="text-xs font-bold">{registros.length}</span>
+                                                </div>
                                             </div>
+
                                             <div className="flex items-center gap-1">
                                                 <span className="text-xs">Total:</span>
                                                 <span className="text-sm font-bold text-error">{formatCurrency(totalValue)}</span>
                                             </div>
+
+                                            {/* Expandable Store and Date Breakdown */}
+                                            {isBreakdownExpanded && Object.keys(storeBreakdown).length > 0 && (
+                                                <div className="mt-2 w-full border-t border-base-300 pt-2">
+                                                    <h5 className="text-xs font-medium mb-1">Detalhes por Loja e Data</h5>
+                                                    <div className="space-y-2">
+                                                        {Object.values(storeBreakdown).map((store) => {
+                                                            const storeKey = store.id;
+                                                            const isStoreExpanded = expandedStoreDetails[storeKey];
+
+                                                            return (
+                                                                <div key={store.id} className="bg-base-100 p-2 rounded border">
+                                                                    <div
+                                                                        className="flex justify-between items-center cursor-pointer"
+                                                                        onClick={() => setExpandedStoreDetails(prev => ({
+                                                                            ...prev,
+                                                                            [storeKey]: !prev[storeKey]
+                                                                        }))}
+                                                                    >
+                                                                        <span className="text-xs font-bold text-primary">
+                                                                            {store.nome} ({store.count} registros)
+                                                                        </span>
+                                                                        <div className="flex items-center gap-2">
+                                                                            <span className="text-xs font-bold">
+                                                                                {formatCurrency(store.total)}
+                                                                            </span>
+                                                                            {isStoreExpanded ?
+                                                                                <FaChevronUp size={8} /> :
+                                                                                <FaChevronDown size={8} />
+                                                                            }
+                                                                        </div>
+                                                                    </div>
+
+                                                                    {isStoreExpanded && (
+                                                                        <div className="mt-2 space-y-1">
+                                                                            {Object.values(store.dateBreakdown).map((dateGroup) => (
+                                                                                <div key={dateGroup.data} className="bg-base-200 p-1 rounded">
+                                                                                    <div className="flex justify-between items-center mb-1">
+                                                                                        <span className="text-xs font-medium">
+                                                                                            {dateGroup.data} ({dateGroup.count})
+                                                                                        </span>
+                                                                                        <span className="text-xs font-bold">
+                                                                                            {formatCurrency(dateGroup.total)}
+                                                                                        </span>
+                                                                                    </div>
+                                                                                    <div className="ml-1 space-y-0">
+                                                                                        {dateGroup.registros.map((registro, idx) => {
+                                                                                            const categoria = categoriasDespesa?.find(cat => cat.id === registro.categoria_despesa_id);
+                                                                                            const tipo = tiposDespesa?.find(tipo => tipo.id === registro.tipo_despesa_id);
+                                                                                            return (
+                                                                                                <div key={idx} className="text-xs flex justify-between opacity-80">
+                                                                                                    <span className="truncate">
+                                                                                                        • {formatCurrency(registro.valor)} - {categoria?.nome || tipo?.nome || 'N/A'}
+                                                                                                    </span>
+                                                                                                </div>
+                                                                                            );
+                                                                                        })}
+                                                                                    </div>
+                                                                                </div>
+                                                                            ))}
+                                                                        </div>
+                                                                    )}
+                                                                </div>
+                                                            );
+                                                        })}
+                                                    </div>
+                                                </div>
+                                            )}
                                         </div>
                                     </div>
                                 </div>

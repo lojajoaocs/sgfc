@@ -60,6 +60,7 @@ export default function RegistroCaixaVendaCorporativaModal({
     const [multipleEntries, setMultipleEntries] = useState(initialMultipleEntries);
     const [registros, setRegistros] = useState([]);
     const [isBreakdownExpanded, setIsBreakdownExpanded] = useState(false);
+    const [expandedStoreDetails, setExpandedStoreDetails] = useState({});
     const [selectedLoja, setSelectedLoja] = useState('');
     const [editingRegistroIndex, setEditingRegistroIndex] = useState(null);
 
@@ -391,18 +392,18 @@ export default function RegistroCaixaVendaCorporativaModal({
 
     useEffect(() => {
         if (!isOpen) {
-          // Reset the multipleEntries state to its initial value
-          setMultipleEntries(initialMultipleEntries);
-          
-          // Also reset other state if needed
-          setEditingRegistroIndex(null);
-          setRegistros([]);
-          setErrors({});
-          
-          // Don't reset baseFormData and paymentForm here as they'll be 
-          // properly initialized when the modal opens again
+            // Reset the multipleEntries state to its initial value
+            setMultipleEntries(initialMultipleEntries);
+
+            // Also reset other state if needed
+            setEditingRegistroIndex(null);
+            setRegistros([]);
+            setErrors({});
+
+            // Don't reset baseFormData and paymentForm here as they'll be 
+            // properly initialized when the modal opens again
         }
-      }, [isOpen, initialMultipleEntries]);
+    }, [isOpen, initialMultipleEntries]);
 
     // Initialize form data when modal opens
     useEffect(() => {
@@ -472,16 +473,16 @@ export default function RegistroCaixaVendaCorporativaModal({
         } else if (name === 'tipo_pagamento_id') {
             // Auto-select category when payment type changes
             const newPaymentForm = { ...paymentForm, [name]: value };
-            
+
             // Find the selected payment type
             const selectedTipo = tiposPagamento?.find(tipo => tipo.id === value);
-            
+
             // Auto-select matching category based on payment type
             if (selectedTipo?.tipo === 'DINHEIRO') {
                 const dinheiroCategory = categoriasPagamento?.find(
                     categoria => categoria.nome === 'Dinheiro' && categoria.tipo_pagamento_id === value
                 );
-                
+
                 if (dinheiroCategory) {
                     newPaymentForm.categoria_pagamento_id = dinheiroCategory.id;
                 }
@@ -489,7 +490,7 @@ export default function RegistroCaixaVendaCorporativaModal({
                 const boletoCategory = categoriasPagamento?.find(
                     categoria => categoria.nome === 'Boleto' && categoria.tipo_pagamento_id === value
                 );
-                
+
                 if (boletoCategory) {
                     newPaymentForm.categoria_pagamento_id = boletoCategory.id;
                 }
@@ -497,7 +498,7 @@ export default function RegistroCaixaVendaCorporativaModal({
                 const valePresenteCategory = categoriasPagamento?.find(
                     categoria => categoria.nome === 'Vale Presente' && categoria.tipo_pagamento_id === value
                 );
-                
+
                 if (valePresenteCategory) {
                     newPaymentForm.categoria_pagamento_id = valePresenteCategory.id;
                 }
@@ -505,7 +506,7 @@ export default function RegistroCaixaVendaCorporativaModal({
                 // Reset category when changing to different payment type
                 newPaymentForm.categoria_pagamento_id = '';
             }
-            
+
             setPaymentForm(prev => ({ ...prev, ...newPaymentForm }));
         } else {
             setPaymentForm(prev => ({ ...prev, [name]: value }));
@@ -910,13 +911,13 @@ export default function RegistroCaixaVendaCorporativaModal({
                         {multipleEntries && registros.length > 0 && (
                             <div className="mb-2">
                                 <h4 className="text-xs font-medium mb-1">Registros a serem salvos ({registros.length})</h4>
-                                <div className="overflow-x-auto">
+                                <div className={`overflow-x-auto ${registros.length > 8 ? 'max-h-80 overflow-y-auto' : ''}`}>
                                     <table className="table table-xs w-full">
                                         <thead>
                                             <tr>
                                                 <th className="text-xs">Descrição</th>
                                                 <th className="text-xs">Valor</th>
-                                                <th className="text-xs">Tipo</th>
+                                                <th className="text-xs">Categoria</th>
                                                 <th className="text-xs">VCG</th>
                                                 <th className="text-xs">Data</th>
                                                 <th className="text-xs">Sistema</th>
@@ -937,7 +938,12 @@ export default function RegistroCaixaVendaCorporativaModal({
                                                     </td>
                                                     <td>{registro.displayValue}</td>
                                                     <td className="flex items-center gap-1">
-                                                        {registro.tipoPagamento && (
+                                                        {registro.categoriaPagamento ? (
+                                                            <>
+                                                                {getPaymentIcon(registro.categoriaPagamento.nome)}
+                                                                <span>{registro.categoriaPagamento.nome}</span>
+                                                            </>
+                                                        ) : registro.tipoPagamento && (
                                                             <>
                                                                 {getPaymentIcon(registro.tipoPagamento.descricao)}
                                                                 <span>{registro.tipoPagamento.descricao}</span>
@@ -1061,34 +1067,50 @@ export default function RegistroCaixaVendaCorporativaModal({
                                                         </table>
                                                     </div>
 
-                                                    {/* VCGs Breakdown */}
+                                                    {/* Enhanced VCGs Breakdown with Store Details Expansion */}
                                                     <h5 className="text-xs font-medium mb-1 mt-2">Detalhes por VCG</h5>
-                                                    <div className="overflow-x-auto">
-                                                        <table className="table table-xs w-full">
-                                                            <thead>
-                                                                <tr>
-                                                                    <th className="text-xs">Loja</th>
-                                                                    <th className="text-xs">VCG</th>
-                                                                    <th className="text-xs text-right">Registros</th>
-                                                                    <th className="text-xs text-right">Total</th>
-                                                                </tr>
-                                                            </thead>
-                                                            <tbody>
-                                                                {Object.values(storeBreakdown).flatMap(store =>
-                                                                    Object.values(store.vendas).map(venda => (
-                                                                        <tr key={`${store.id}-${venda.id}`} className="text-xs">
-                                                                            <td>{store.nome}</td>
-                                                                            <td className="flex items-center gap-1">
-                                                                                <FaBuilding size={10} className="text-secondary" />
-                                                                                <span>{venda.nome}</span>
-                                                                            </td>
-                                                                            <td className="text-right">{venda.count}</td>
-                                                                            <td className="text-right font-medium">{formatCurrency(venda.total)}</td>
-                                                                        </tr>
-                                                                    ))
-                                                                )}
-                                                            </tbody>
-                                                        </table>
+                                                    <div className="space-y-1">
+                                                        {Object.values(storeBreakdown).map((store) => {
+                                                            const isStoreExpanded = expandedStoreDetails[store.id];
+                                                            return (
+                                                                <div key={store.id} className="border border-base-300 rounded p-1">
+                                                                    <div className="flex items-center justify-between">
+                                                                        <button
+                                                                            onClick={() => setExpandedStoreDetails(prev => ({
+                                                                                ...prev,
+                                                                                [store.id]: !prev[store.id]
+                                                                            }))}
+                                                                            className="flex items-center gap-1 text-xs font-medium hover:bg-base-300 p-1 rounded"
+                                                                        >
+                                                                            {isStoreExpanded ? <FaChevronUp size={8} /> : <FaChevronDown size={8} />}
+                                                                            <FaStore size={8} className="text-primary" />
+                                                                            <span>{store.nome}</span>
+                                                                        </button>
+                                                                        <div className="flex items-center gap-2 text-xs">
+                                                                            <span>{store.countManual + store.countSistema} registros</span>
+                                                                            <span className="font-medium">{formatCurrency(store.totalManual + store.totalSistema)}</span>
+                                                                        </div>
+                                                                    </div>
+
+                                                                    {isStoreExpanded && (
+                                                                        <div className="mt-1 ml-4 space-y-0.5">
+                                                                            {Object.values(store.vendas).map(venda => (
+                                                                                <div key={venda.id} className="flex justify-between items-center text-xs p-1 bg-base-100 rounded">
+                                                                                    <div className="flex items-center gap-1">
+                                                                                        <FaBuilding size={8} className="text-secondary" />
+                                                                                        <span>{venda.nome}</span>
+                                                                                    </div>
+                                                                                    <div className="flex items-center gap-1">
+                                                                                        <span className="text-gray-500">{venda.count} reg.</span>
+                                                                                        <span className="font-medium">{formatCurrency(venda.total)}</span>
+                                                                                    </div>
+                                                                                </div>
+                                                                            ))}
+                                                                        </div>
+                                                                    )}
+                                                                </div>
+                                                            );
+                                                        })}
                                                     </div>
                                                 </div>
                                             )}
@@ -1139,7 +1161,7 @@ export default function RegistroCaixaVendaCorporativaModal({
                                 {/* Venda Corporativa */}
                                 <div className="form-control">
                                     <label className="label py-0">
-                                    <span className="label-text text-xs">VCG*</span>
+                                        <span className="label-text text-xs">VCG*</span>
                                     </label>
                                     <select
                                         name="venda_corporativa_id"

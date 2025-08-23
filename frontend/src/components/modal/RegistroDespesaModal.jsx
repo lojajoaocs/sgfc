@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { toast } from 'react-toastify';
-import { FaTimes, FaSave, FaPlus, FaTrash, FaEdit, FaFileUpload, FaFileImage, FaCalculator } from 'react-icons/fa';
+import { FaTimes, FaSave, FaPlus, FaTrash, FaEdit, FaFileUpload, FaFileImage, FaCalculator, FaChevronDown, FaChevronUp, FaStore } from 'react-icons/fa';
 import Loading from '../Loading';
 import { formatCurrencyInput, formatDateForBackend, formatDateForDisplay, formatDateForDateInput, formatCurrency } from '../../utils/formattDateCurrency';
 import { errorToastObject } from '../../utils/toastObject';
@@ -61,6 +61,8 @@ export default function RegistroDespesaModal({
   const [currentComprovanteId, setCurrentComprovanteId] = useState(null);
   const { data: comprovanteUrlData } = useComprovanteUrl(currentComprovanteId);
   const [imageModified, setImageModified] = useState(false);
+  const [isBreakdownExpanded, setIsBreakdownExpanded] = useState(false);
+  const [expandedStoreDetails, setExpandedStoreDetails] = useState({});
 
 
   const fileInputRef = useRef(null);
@@ -650,11 +652,11 @@ export default function RegistroDespesaModal({
   return (
     <dialog open={isOpen} className="modal modal-bottom sm:modal-middle">
       <div className="modal-box max-w-sm p-3 bg-base-100 rounded-lg shadow-xl">
-        <div className="flex justify-between items-center border-b border-base-200 pb-2">
-          <h3 className="text-lg font-bold text-base-content">
+        <div className="flex justify-between items-center border-b border-base-200 pb-1">
+          <h3 className="text-base font-bold text-base-content">
             {multipleEntries
               ? 'Nova Despesa'
-              : (formData.id
+              : (registroDespesa?.id || formData.id
                 ? 'Editar Despesa'
                 : 'Nova Despesa')}
           </h3>
@@ -672,7 +674,7 @@ export default function RegistroDespesaModal({
             <Loading />
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="mt-3 space-y-2">
+          <form onSubmit={handleSubmit} className="mt-2 space-y-1">
             {/* Multiple entries toggle */}
             {!formData.id && (
               <div className="form-control">
@@ -690,9 +692,9 @@ export default function RegistroDespesaModal({
 
             {/* Multiple entries list */}
             {multipleEntries && registros.length > 0 && (
-              <div className="mb-2">
+              <div className="mb-1">
                 <h4 className="text-xs font-medium mb-1">Registros a serem salvos ({registros.length})</h4>
-                <div className="overflow-x-auto max-h-40">
+                <div className={`overflow-x-auto ${registros.length > 8 ? 'max-h-80 overflow-y-auto' : 'max-h-40'}`}>
                   <table className="table table-xs w-full">
                     <thead>
                       <tr>
@@ -781,22 +783,131 @@ export default function RegistroDespesaModal({
                   </table>
                 </div>
 
-                {/* Compact Total Card */}
+                {/* Enhanced Total Card with Store Breakdown */}
                 <div className="card bg-base-200 shadow-sm mt-2 p-2">
                   <div className="flex justify-between items-center">
                     <div className="flex items-center gap-1">
                       <FaCalculator size={12} className="text-primary" />
                       <span className="text-xs font-medium">Resumo</span>
                     </div>
-                    <div className="flex flex-col items-end">
-                      <div className="flex items-center gap-1">
-                        <span className="text-xs">Registros:</span>
-                        <span className="text-xs font-bold">{registros.length}</span>
+                    <div className="flex flex-col items-end w-full">
+                      <div className="flex justify-between w-full items-center">
+                        <button
+                          type="button"
+                          onClick={() => setIsBreakdownExpanded(!isBreakdownExpanded)}
+                          className="btn btn-xs btn-ghost"
+                          title={isBreakdownExpanded ? "Ocultar detalhes" : "Mostrar detalhes por loja"}
+                        >
+                          {isBreakdownExpanded ?
+                            <FaChevronUp size={10} /> :
+                            <FaChevronDown size={10} />
+                          }
+                        </button>
+                        <div className="flex items-center gap-1">
+                          <span className="text-xs">Registros:</span>
+                          <span className="text-xs font-bold">{registros.length}</span>
+                        </div>
                       </div>
                       <div className="flex items-center gap-1">
                         <span className="text-xs">Total:</span>
                         <span className="text-sm font-bold text-error">{formatCurrency(totalValue)}</span>
                       </div>
+                      
+                      {/* Expandable Store and Date Breakdown */}
+                      {isBreakdownExpanded && registros.length > 0 && (
+                        <div className="mt-2 w-full border-t border-base-300 pt-2">
+                          <h5 className="text-xs font-medium mb-1">Detalhes por Loja e Data</h5>
+                          <div className="space-y-1">
+                            {Object.values(registros.reduce((acc, registro) => {
+                              const lojaId = registro.loja_id;
+                              const lojaNome = availableLojas.find(l => l.id === lojaId)?.nome || 'Loja Desconhecida';
+                              const data = registro.data;
+                              const valor = parseFloat(registro.valor) || 0;
+                              
+                              if (!acc[lojaId]) {
+                                acc[lojaId] = {
+                                  id: lojaId,
+                                  nome: lojaNome,
+                                  total: 0,
+                                  count: 0,
+                                  dateBreakdown: {}
+                                };
+                              }
+                              
+                              if (!acc[lojaId].dateBreakdown[data]) {
+                                acc[lojaId].dateBreakdown[data] = {
+                                  data: data,
+                                  total: 0,
+                                  count: 0,
+                                  registros: []
+                                };
+                              }
+                              
+                              acc[lojaId].total += valor;
+                              acc[lojaId].count++;
+                              acc[lojaId].dateBreakdown[data].total += valor;
+                              acc[lojaId].dateBreakdown[data].count++;
+                              acc[lojaId].dateBreakdown[data].registros.push(registro);
+                              
+                              return acc;
+                            }, {})).map((store) => {
+                              const storeKey = store.id;
+                              const isStoreExpanded = expandedStoreDetails[storeKey];
+                              
+                              return (
+                                <div key={store.id} className="bg-base-100 p-1 rounded border">
+                                  <div 
+                                    className="flex justify-between items-center cursor-pointer"
+                                    onClick={() => setExpandedStoreDetails(prev => ({
+                                      ...prev,
+                                      [storeKey]: !prev[storeKey]
+                                    }))}
+                                  >
+                                    <span className="text-xs font-bold text-primary">
+                                      {store.nome} ({store.count} registros)
+                                    </span>
+                                    <div className="flex items-center gap-2">
+                                      <span className="text-xs font-bold">
+                                        {formatCurrency(store.total)}
+                                      </span>
+                                      {isStoreExpanded ? 
+                                        <FaChevronUp size={8} /> : 
+                                        <FaChevronDown size={8} />
+                                      }
+                                    </div>
+                                  </div>
+                                  
+                                  {isStoreExpanded && (
+                                    <div className="mt-1 space-y-1">
+                                      {Object.values(store.dateBreakdown).map((dateGroup) => (
+                                        <div key={dateGroup.data} className="bg-base-200 p-1 rounded">
+                                          <div className="flex justify-between items-center mb-0">
+                                            <span className="text-xs font-medium">
+                                              {dateGroup.data} ({dateGroup.count})
+                                            </span>
+                                            <span className="text-xs font-bold">
+                                              {formatCurrency(dateGroup.total)}
+                                            </span>
+                                          </div>
+                                          <div className="ml-1">
+                                            {dateGroup.registros.map((registro, idx) => (
+                                              <div key={idx} className="text-xs flex justify-between opacity-80">
+                                                <span className="truncate">
+                                                  • {formatCurrency(registro.valor)} - {registro.categoriaDespesa?.nome || registro.tipoDespesa?.nome || 'N/A'}
+                                                </span>
+                                              </div>
+                                            ))}
+                                          </div>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>

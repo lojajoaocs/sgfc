@@ -170,7 +170,7 @@ export default function Sidebar({ children, user }) {
     {
       title: 'Dashboard',
       icon: <FaHome className="w-5 h-5" />,
-      path: '/home/dashboard',
+      path: checkPermission('ADMIN') ? '/admin' : '/home/dashboard',
       permission: 'VIEW-MENU-DASHBOARD'
     },
     {
