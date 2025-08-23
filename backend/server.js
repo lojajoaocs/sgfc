@@ -3,6 +3,11 @@ import dotenv from "dotenv";
 import session from "express-session";
 import passport from "passport";
 import cookieParser from "cookie-parser";
+import path from "path";
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 //import cloudinary from "cloudinary";
 import { v2 as cloudinary } from 'cloudinary';
 
@@ -91,18 +96,22 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
-// Add security headers for production
+// Add security headers and logging for production
 if (process.env.NODE_ENV === 'production') {
+  // Security headers
   app.use((req, res, next) => {
     res.header('Cross-Origin-Embedder-Policy', 'unsafe-none');
     res.header('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
     next();
   });
+  
+  // Request logging for debugging
+  app.use((req, res, next) => {
+    const timestamp = new Date().toISOString();
+    console.log(`${timestamp} ${req.method} ${req.originalUrl} - ${req.ip}`);
+    next();
+  });
 }
-
-app.get('/', (req, res) => {
-  res.send('Redirecionamento logout');
-});
 
 app.use('/api/auth', authRoute)
 app.use('/api/user', userRoute)
@@ -135,6 +144,109 @@ app.use('/api/loja-funcionario', lojaFuncionarioRoute);
 app.use('/api/dashboard', dashboardRoute);
 app.use('/api/annual-comparison', annualComparisonRoute);
 
-app.listen(PORT, () => {
-  console.log(`Server Listen on port ${PORT}`);
+// Health check endpoint
+app.get('/api/health', (req, res) => {
+  res.status(200).json({
+    status: 'ok',
+    timestamp: new Date().toISOString(),
+    uptime: process.uptime(),
+    environment: process.env.NODE_ENV || 'development',
+    version: '1.0.0'
+  });
 });
+
+// 404 handler for API routes
+app.use('/api/*', (req, res) => {
+  res.status(404).json({
+    error: 'API endpoint not found',
+    path: req.originalUrl,
+    method: req.method,
+    timestamp: new Date().toISOString()
+  });
+});
+
+// Global error handler for API routes
+app.use('/api/*', (err, req, res, next) => {
+  console.error('API Error:', err);
+  
+  const isDevelopment = process.env.NODE_ENV !== 'production';
+  
+  res.status(err.status || 500).json({
+    error: isDevelopment ? err.message : 'Internal server error',
+    path: req.originalUrl,
+    method: req.method,
+    timestamp: new Date().toISOString(),
+    ...(isDevelopment && { stack: err.stack })
+  });
+});
+
+// Serve static files from frontend build in production (AFTER API routes)
+if (process.env.NODE_ENV === 'production') {
+  const frontendDistPath = path.join(__dirname, '..', 'frontend', 'dist');
+  app.use(express.static(frontendDistPath));
+  
+  // Catch-all handler: send back index.html for any non-API routes
+  app.get('*', (req, res) => {
+    res.sendFile(path.join(frontendDistPath, 'index.html'));
+  });
+} else {
+  app.get('/', (req, res) => {
+    res.send('Sistema GFC Backend - Development Mode');
+  });
+}
+
+// Handle startup errors and database connection
+const startServer = async () => {
+  try {
+    // Test database connection
+    await prisma.$connect();
+    console.log('✅ Database connected successfully');
+    
+    // Start server
+    app.listen(PORT, () => {
+      console.log(`🚀 Server running on port ${PORT}`);
+      console.log(`📁 Environment: ${process.env.NODE_ENV || 'development'}`);
+      console.log(`🌐 CORS Origin: ${process.env.CLIENT_URL || 'https://sistemagfc.onrender.com'}`);
+      console.log(`🔗 Health check: http://localhost:${PORT}/api/health`);
+      
+      if (process.env.NODE_ENV === 'production') {
+        console.log('🎯 Frontend served from /frontend/dist');
+      }
+    });
+    
+  } catch (error) {
+    console.error('❌ Failed to start server:', error);
+    console.error('🔍 Check your environment variables and database connection');
+    
+    // Exit gracefully
+    process.exit(1);
+  }
+};
+
+// Handle uncaught exceptions
+process.on('uncaughtException', (error) => {
+  console.error('💥 Uncaught Exception:', error);
+  process.exit(1);
+});
+
+// Handle unhandled promise rejections
+process.on('unhandledRejection', (reason, promise) => {
+  console.error('💥 Unhandled Rejection at:', promise, 'reason:', reason);
+  process.exit(1);
+});
+
+// Graceful shutdown
+process.on('SIGTERM', async () => {
+  console.log('🔄 SIGTERM received, shutting down gracefully');
+  await prisma.$disconnect();
+  process.exit(0);
+});
+
+process.on('SIGINT', async () => {
+  console.log('🔄 SIGINT received, shutting down gracefully');
+  await prisma.$disconnect();
+  process.exit(0);
+});
+
+// Start the server
+startServer();
