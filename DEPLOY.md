@@ -9,7 +9,7 @@ This application uses a **separate backend and frontend deployment** approach:
 ## ✅ Backend Deploy (DEPLOYED)
 **Service Type**: Web Service  
 **Repository**: This repo  
-**Build Command**: `npm install && npm audit fix && npm run build`  
+**Build Command**: `npm install && npm run build`  
 **Start Command**: `npm start`  
 **Root Directory**: `/` (root of repo)  
 **URL**: https://sistemagfc.onrender.com
@@ -36,7 +36,7 @@ MICROSOFT_CLIENT_SECRET=your_microsoft_client_secret
 ## 🔄 Frontend Deploy (TO CREATE)
 **Service Type**: Static Site  
 **Repository**: This repo  
-**Build Command**: `cd frontend && npm install && npm audit fix && npm run build`  
+**Build Command**: `cd frontend && npm install && npm run build`  
 **Publish Directory**: `frontend/dist`  
 **Root Directory**: `/` (root of repo)  
 **URL**: https://sistemagfc-1.onrender.com
@@ -143,9 +143,22 @@ Once both are deployed:
 - **Result**: Faster loading with better caching
 
 ### Build Optimization:
-- **npm audit fix**: Included in build commands
+- **npm audit fix**: Removed from build (causes failures with xlsx vulnerability)
 - **Sourcemaps**: Disabled for production (smaller bundle)
 - **Asset organization**: Proper directory structure
+
+### ⚠️ Known Issues:
+- **xlsx vulnerability**: High severity (GHSA-4r6h-8v6p-xvw6, GHSA-5pgg-2g8v-p4x9)
+- **Impact**: Prototype pollution + ReDoS (required for Excel exports)
+- **Mitigation**: Server-side validation, controlled user input only
+- **Status**: No fix available, dependency actively used
+- **Future**: Consider migrating to ExcelJS or server-side only exports
+
+### Security Notes:
+- **xlsx vulnerability** is monitored but currently unavoidable
+- **npm audit fix** removed from build commands (would fail deploy)
+- All user inputs are validated server-side
+- Export functionality is admin-only with proper authentication
 
 ## Notes
 - Backend and frontend are deployed independently

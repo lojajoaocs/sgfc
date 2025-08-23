@@ -49,6 +49,9 @@ export default function LoginPage () {
         if (token) {
             localStorage.setItem('token', token);
             try {
+                // Small delay to ensure token is set before making admin check
+                await new Promise(resolve => setTimeout(resolve, 100));
+                
                 const response = await userService.checkIsAdmin();
                 const userIsAdmin = response.data?.isAdmin || false;
                 setIsLoading(false);
@@ -93,6 +96,9 @@ export default function LoginPage () {
             console.log('Success:', response.data);
             localStorage.setItem('token', response.data.token);
 
+            // Small delay to ensure token is set before making admin check
+            await new Promise(resolve => setTimeout(resolve, 100));
+            
             const adminResponse = await userService.checkIsAdmin();
             const userIsAdmin = adminResponse.data?.isAdmin || false;
 

@@ -12,7 +12,20 @@ export const generateToken = (userId) => {
 export const authenticateJWT = passport.authenticate('jwt', { session: false });
 
 export const validateToken = (req, res, next) => {
-  const token =req.cookies.jwt;
+  // Check for token in Authorization header first, then in cookies
+  let token = null;
+  
+  // Check Authorization header (Bearer token)
+  const authHeader = req.headers.authorization;
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    token = authHeader.substring(7);
+  }
+  
+  // Fallback to cookie if no header token
+  if (!token) {
+    token = req.cookies.jwt;
+  }
+  
   if (!token) {
     return res.status(401).json({ message: 'No token provided' });
   }
