@@ -1,6 +1,7 @@
 import express from "express";
 import dotenv from "dotenv";
 import session from "express-session";
+import FileStore from "session-file-store";
 import passport from "passport";
 import cookieParser from "cookie-parser";
 import path from "path";
@@ -60,11 +61,22 @@ const app = express();
 
 app.use(errorHandler);
 
+// Configure session store for production
+const FileStoreSession = FileStore(session);
+const sessionStore = process.env.NODE_ENV === 'production' 
+  ? new FileStoreSession({
+      path: './sessions',
+      ttl: 86400, // 24 hours
+      retries: 0
+    })
+  : undefined;
+
 app.use(session({
   secret: process.env.JWT_SECRET,
   resave: false,
   saveUninitialized: false,
   name: 'sistemagfc.session',
+  store: sessionStore,
   cookie: {
     secure: process.env.NODE_ENV === 'production', // HTTPS only in production
     httpOnly: true,
@@ -183,11 +195,43 @@ app.use('/api/*', (err, req, res, next) => {
 // Serve static files from frontend build in production (AFTER API routes)
 if (process.env.NODE_ENV === 'production') {
   const frontendDistPath = path.join(__dirname, '..', 'frontend', 'dist');
-  app.use(express.static(frontendDistPath));
+  const indexPath = path.join(frontendDistPath, 'index.html');
   
-  // Catch-all handler: send back index.html for any non-API routes
-  app.get('*', (req, res) => {
-    res.sendFile(path.join(frontendDistPath, 'index.html'));
+  // Check if frontend build exists
+  import('fs').then(fs => {
+    if (fs.existsSync(indexPath)) {
+      app.use(express.static(frontendDistPath));
+      
+      // Catch-all handler: send back index.html for any non-API routes
+      app.get('*', (req, res) => {
+        res.sendFile(indexPath);
+      });
+      
+      console.log('🎯 Frontend served from:', frontendDistPath);
+    } else {
+      console.warn('⚠️ Frontend build not found at:', frontendDistPath);
+      console.warn('🔨 Run "npm run build" to generate frontend files');
+      
+      // Fallback for missing frontend
+      app.get('*', (req, res) => {
+        res.status(503).json({
+          error: 'Frontend not available',
+          message: 'Application is building, please wait...',
+          timestamp: new Date().toISOString()
+        });
+      });
+    }
+  }).catch(err => {
+    console.error('❌ Error checking frontend build:', err);
+    
+    // Fallback for filesystem errors
+    app.get('*', (req, res) => {
+      res.status(500).json({
+        error: 'Server configuration error',
+        message: 'Please contact administrator',
+        timestamp: new Date().toISOString()
+      });
+    });
   });
 } else {
   app.get('/', (req, res) => {
