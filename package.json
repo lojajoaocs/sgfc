@@ -8,7 +8,7 @@
     "test": "echo \"Error: no test specified\" && exit 1",
     "dev": "nodemon --env-file .env backend/server.js",
     "debug": "nodemon --env-file .env --inspect=9229 backend/server.js",
-    "build": "npx prisma generate --no-engine && cd frontend && npm install && npm run build",
+    "build": "npx prisma generate --no-engine",
     "start": "node backend/server.js",
     "start:dev": "nodemon backend/server.js",
     "add-indexes": "node backend/scripts/simple-add-indexes.js",

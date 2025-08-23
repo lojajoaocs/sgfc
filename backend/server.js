@@ -192,52 +192,21 @@ app.use('/api/*', (err, req, res, next) => {
   });
 });
 
-// Serve static files from frontend build in production (AFTER API routes)
-if (process.env.NODE_ENV === 'production') {
-  const frontendDistPath = path.join(__dirname, '..', 'frontend', 'dist');
-  const indexPath = path.join(frontendDistPath, 'index.html');
-  
-  // Check if frontend build exists
-  import('fs').then(fs => {
-    if (fs.existsSync(indexPath)) {
-      app.use(express.static(frontendDistPath));
-      
-      // Catch-all handler: send back index.html for any non-API routes
-      app.get('*', (req, res) => {
-        res.sendFile(indexPath);
-      });
-      
-      console.log('🎯 Frontend served from:', frontendDistPath);
-    } else {
-      console.warn('⚠️ Frontend build not found at:', frontendDistPath);
-      console.warn('🔨 Run "npm run build" to generate frontend files');
-      
-      // Fallback for missing frontend
-      app.get('*', (req, res) => {
-        res.status(503).json({
-          error: 'Frontend not available',
-          message: 'Application is building, please wait...',
-          timestamp: new Date().toISOString()
-        });
-      });
-    }
-  }).catch(err => {
-    console.error('❌ Error checking frontend build:', err);
-    
-    // Fallback for filesystem errors
-    app.get('*', (req, res) => {
-      res.status(500).json({
-        error: 'Server configuration error',
-        message: 'Please contact administrator',
-        timestamp: new Date().toISOString()
-      });
-    });
+// API-only server - Frontend should be deployed separately
+app.get('/', (req, res) => {
+  res.json({
+    message: 'Sistema GFC API Server',
+    version: '1.0.0',
+    environment: process.env.NODE_ENV || 'development',
+    endpoints: {
+      health: '/api/health',
+      auth: '/api/auth',
+      dashboard: '/api/dashboard'
+    },
+    frontend: process.env.CLIENT_URL || 'Deploy frontend separately',
+    timestamp: new Date().toISOString()
   });
-} else {
-  app.get('/', (req, res) => {
-    res.send('Sistema GFC Backend - Development Mode');
-  });
-}
+});
 
 // Handle startup errors and database connection
 const startServer = async () => {
@@ -248,14 +217,11 @@ const startServer = async () => {
     
     // Start server
     app.listen(PORT, () => {
-      console.log(`🚀 Server running on port ${PORT}`);
+      console.log(`🚀 API Server running on port ${PORT}`);
       console.log(`📁 Environment: ${process.env.NODE_ENV || 'development'}`);
       console.log(`🌐 CORS Origin: ${process.env.CLIENT_URL || 'https://sistemagfc.onrender.com'}`);
       console.log(`🔗 Health check: http://localhost:${PORT}/api/health`);
-      
-      if (process.env.NODE_ENV === 'production') {
-        console.log('🎯 Frontend served from /frontend/dist');
-      }
+      console.log(`🎯 API-only mode: Frontend should be deployed separately`);
     });
     
   } catch (error) {
