@@ -12,6 +12,7 @@ import { useLojas } from '../../hooks/useLojas';
 import { useExtraPointsPerformance, useExtraPointDetails } from '../../hooks/useExtraPointsPerformance';
 import { useCorporateSalesPerformance, useCorporateSaleDetails } from '../../hooks/useCorporateSalesPerformance';
 import { formatCurrency } from '../../utils/formattDateCurrency';
+import { useYearDataCheck } from '../../hooks/useHistoricalData';
 import { Line, Bar, Doughnut } from 'react-chartjs-2';
 import { Chart, registerables } from 'chart.js';
 import Loading from '../../components/Loading';
@@ -64,6 +65,13 @@ export default function HomePageAdminClean() {
 
   // State for Extra Points selection
   const [selectedExtraPointId, setSelectedExtraPointId] = useState(null);
+  
+  // Check historical data with hooks
+  const { data: data2023 } = useYearDataCheck(2023);
+  const { data: data2022 } = useYearDataCheck(2022);
+  
+  const hasData2023 = data2023?.hasData || false;
+  const hasData2022 = data2022?.hasData || false;
 
   // Get extra points performance data
   const {
@@ -376,13 +384,33 @@ export default function HomePageAdminClean() {
         <div className="card bg-base-100 shadow-lg">
           <div className="card-body">
             <h2 className="card-title flex justify-between">
-              <span>Receita vs Despesas</span>
+              <span>Comparação Anual</span>
               <div className="badge badge-primary">{filters.year}</div>
             </h2>
-            {comprehensiveData?.charts?.revenueVsExpenses ? (
+            {comprehensiveData?.monthlyData?.length > 0 ? (
               <div className="h-64">
                 <Line
-                  data={comprehensiveData.charts.revenueVsExpenses}
+                  data={{
+                    labels: ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'],
+                    datasets: [
+                      {
+                        label: `${filters.year}`,
+                        data: comprehensiveData.monthlyData?.map(month => (month.revenue || 0) + (month.expenses || 0)) || [],
+                        borderColor: 'rgb(53, 162, 235)',
+                        backgroundColor: 'rgba(53, 162, 235, 0.2)',
+                        borderWidth: 2,
+                        tension: 0.1
+                      },
+                      {
+                        label: `${filters.year - 1}`,
+                        data: Array(12).fill(0),
+                        borderColor: 'rgb(255, 99, 132)',
+                        backgroundColor: 'rgba(255, 99, 132, 0.2)',
+                        borderWidth: 2,
+                        tension: 0.1
+                      }
+                    ]
+                  }}
                   options={{
                     responsive: true,
                     maintainAspectRatio: false,
@@ -419,9 +447,40 @@ export default function HomePageAdminClean() {
               </div>
             ) : (
               <div className="flex items-center justify-center h-64">
-                <Loading size="md" />
+                <p className="text-center text-gray-500">Nenhum dado encontrado</p>
               </div>
             )}
+            
+            {/* Year comparison controls */}
+            <div className="flex items-center justify-between mt-1 pt-1 border-t border-base-200">
+              <span className="text-xs text-gray-500">Adicionar na comparação:</span>
+              <div className="flex gap-2">
+                <div className="tooltip" data-tip={!hasData2023 ? "Não há registros nesse ano" : ""}>
+                  <button 
+                    className={`badge text-xs cursor-pointer transition-colors ${
+                      hasData2023 
+                        ? 'badge-outline hover:badge-secondary' 
+                        : 'badge-outline opacity-50 cursor-not-allowed'
+                    }`}
+                    disabled={!hasData2023}
+                  >
+                    2023
+                  </button>
+                </div>
+                <div className="tooltip" data-tip={!hasData2022 ? "Não há registros nesse ano" : ""}>
+                  <button 
+                    className={`badge text-xs cursor-pointer transition-colors ${
+                      hasData2022 
+                        ? 'badge-outline hover:badge-secondary' 
+                        : 'badge-outline opacity-50 cursor-not-allowed'
+                    }`}
+                    disabled={!hasData2022}
+                  >
+                    2022
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
