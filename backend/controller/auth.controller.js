@@ -119,9 +119,13 @@ export const login = async (req, res, next) => {
       });
 
       return res.status(200).json({
-         token: req.cookies.jwt,
-         // user: user,
-         //user: req.user
+         token: token,
+         user: {
+            id: user.id,
+            username: user.username,
+            email: user.email,
+            ativo: user.ativo
+         }
       });
 
    } catch (error) {
