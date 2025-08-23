@@ -1,5 +1,5 @@
 import prisma from '../db/db.js';
-import { centsToMoney, centsToMoneyBRL } from '../services/moneytocents.service.js';
+import { centsToMoney, centsToMoneyBRL } from "../services/moneyToCents.service.js";
 
 /**
  * Get comprehensive dashboard data including summary, charts, and detailed breakdowns

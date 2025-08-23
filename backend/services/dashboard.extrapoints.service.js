@@ -1,5 +1,5 @@
 import prisma from '../db/db.js';
-import { centsToMoney } from './moneytocents.service.js';
+import { centsToMoney } from "./moneyToCents.service.js";
 
 export const getExtraPointsPerformance = async (filters = {}) => {
     try {

@@ -498,6 +498,29 @@ export const getDateRangeForFilter = (filter) => {
       };
     }
 
+    case 'lastWeek': {
+      // Get the last day of the previous week (Saturday)
+      const lastDayOfLastWeek = new Date(now);
+      const dayOfWeek = now.getDay(); // 0 for Sunday, 1 for Monday, etc.
+      
+      // Go back to last Saturday (last day of previous week)
+      lastDayOfLastWeek.setDate(now.getDate() - dayOfWeek - 1);
+      
+      // Get the first day of the previous week (Sunday)
+      const firstDayOfLastWeek = new Date(lastDayOfLastWeek);
+      firstDayOfLastWeek.setDate(lastDayOfLastWeek.getDate() - 6);
+
+      const formattedFirstDay = formatDateYMD(firstDayOfLastWeek);
+      const formattedLastDay = formatDateYMD(lastDayOfLastWeek);
+      
+      console.log(`Last week start: ${formattedFirstDay}, Last week end: ${formattedLastDay}`);
+
+      return {
+        startDate: formattedFirstDay,
+        endDate: formattedLastDay
+      };
+    }
+
     case 'thisMonth': {
       // Get the first day of the current month
       const firstDayOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -508,6 +531,24 @@ export const getDateRangeForFilter = (filter) => {
       return {
         startDate: formattedFirstDay,
         endDate: today
+      };
+    }
+
+    case 'lastMonth': {
+      // Get the first day of the previous month
+      const firstDayOfLastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      
+      // Get the last day of the previous month
+      const lastDayOfLastMonth = new Date(now.getFullYear(), now.getMonth(), 0);
+
+      const formattedFirstDay = formatDateYMD(firstDayOfLastMonth);
+      const formattedLastDay = formatDateYMD(lastDayOfLastMonth);
+      
+      console.log(`Last month start: ${formattedFirstDay}, Last month end: ${formattedLastDay}`);
+
+      return {
+        startDate: formattedFirstDay,
+        endDate: formattedLastDay
       };
     }
 

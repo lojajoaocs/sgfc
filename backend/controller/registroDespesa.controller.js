@@ -4,7 +4,7 @@ import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
 import { v4 as uuidv4 } from 'uuid';
-import { centsToMoney, stringToCentsBRL } from "../services/moneytocents.service.js";
+import { centsToMoney, stringToCentsBRL } from "../services/moneyToCents.service.js";
 
 // Helper functions for Cloudinary operations
 export const uploadToCloudinary = async (file) => {

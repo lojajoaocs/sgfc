@@ -13,10 +13,7 @@ import { useDebounce } from '../../hooks/useDebounce';
 import { toast } from 'react-toastify';
 
 // Import the components
-import DateFilterButtons from '../../components/filters/DateFilterButtons';
 import SummaryCards from '../../components/summary/SummaryCards';
-import FiltersPanel from '../../components/filters/FiltersPanel';
-import CaixaGroupItem from '../../components/caixa/CaixaGroupItem';
 import AdvancedExportButtons from '../../components/export/AdvancedExportButtons';
 
 
@@ -49,6 +46,7 @@ export default function RegistroCaixaPontoExtraPage() {
     const [dateFilter, setDateFilter] = useState('');
     const [searchInputValue, setSearchInputValue] = useState('');
     const [selectedCategoria, setSelectedCategoria] = useState('');
+    const [selectedYears, setSelectedYears] = useState([new Date().getFullYear()]); // Year filter state
 
     // UI state
     const [expandedGroups, setExpandedGroups] = useState({});
@@ -68,6 +66,33 @@ export default function RegistroCaixaPontoExtraPage() {
         const { startDate: newStartDate, endDate: newEndDate } = getDateRangeForFilter(filter);
         setStartDate(newStartDate);
         setEndDate(newEndDate);
+    }, []);
+
+    // Year filter handler
+    const handleYearToggle = useCallback((year) => {
+        if (year === 'all') {
+            const currentYear = new Date().getFullYear();
+            setSelectedYears([currentYear, currentYear - 1, currentYear - 2, currentYear - 3]);
+            // Clear date filters when selecting multiple years
+            setDateFilter('');
+            setStartDate('');
+            setEndDate('');
+        } else {
+            setSelectedYears(prev => {
+                const newYears = prev.includes(year)
+                    ? prev.length > 1 ? prev.filter(y => y !== year) : prev
+                    : [...prev, year].sort((a, b) => b - a);
+
+                // Clear date filters if selecting multiple years or non-current year
+                if (newYears.length > 1 || !newYears.includes(new Date().getFullYear())) {
+                    setDateFilter('');
+                    setStartDate('');
+                    setEndDate('');
+                }
+
+                return newYears;
+            });
+        }
     }, []);
 
     // Debounced search
@@ -92,9 +117,17 @@ export default function RegistroCaixaPontoExtraPage() {
             filtered = filterRegistrosCaixaPontoExtra(searchQuery);
         }
 
-        // Apply date filter ONLY if both dates are provided
-        if (startDate && endDate) {
+        // Apply date filter ONLY if both dates are provided and no specific years are selected
+        // If years are specifically selected, skip date range filter to avoid conflicts
+        if (startDate && endDate && selectedYears.length === 1 && selectedYears.includes(new Date().getFullYear())) {
+            // Only apply date filter if just current year is selected (normal date filtering)
             filtered = filterRegistrosCaixaPontoExtraByDateRange(filtered, startDate, endDate);
+        } else if (selectedYears.length > 0) {
+            // Apply year filter when multiple years or specific years are selected
+            filtered = filtered.filter(registro => {
+                const registroYear = new Date(registro.data).getFullYear();
+                return selectedYears.includes(registroYear);
+            });
         }
 
         // Apply loja filter if selected
@@ -166,7 +199,7 @@ export default function RegistroCaixaPontoExtraPage() {
             const dateB = new Date(b.registros[0].data.split('T')[0] + 'T12:00:00');
             return dateB - dateA;
         });
-    }, [registrosCaixaPontoExtra, searchQuery, startDate, endDate, selectedLoja, selectedTipo, selectedCategoria, selectedPontoExtra, filterRegistrosCaixaPontoExtra, filterRegistrosCaixaPontoExtraByDateRange]);
+    }, [registrosCaixaPontoExtra, searchQuery, startDate, endDate, selectedLoja, selectedTipo, selectedCategoria, selectedPontoExtra, selectedYears, filterRegistrosCaixaPontoExtra, filterRegistrosCaixaPontoExtraByDateRange]);
 
     // Calculate totals for each group
     const groupTotals = useMemo(() => {
@@ -224,6 +257,7 @@ export default function RegistroCaixaPontoExtraPage() {
         setDateFilter('all');
         setSearchInputValue('');
         setSelectedCategoria('');
+        setSelectedYears([new Date().getFullYear()]); // Reset to current year only
     }, []);
 
     // HANDLERS FOR MODALS
@@ -405,10 +439,11 @@ export default function RegistroCaixaPontoExtraPage() {
         );
     }, [checkPermission, confirmMultiDelete]);
 
-    // Calculate summary data for cards
+    // Calculate summary data for cards using groupedData to respect filters
     const summaryData = useMemo(() => {
-        return calculateDateSummaries(registrosCaixaPontoExtra);
-    }, [registrosCaixaPontoExtra]);
+        const allRegistros = groupedData.flatMap(g => g.registros);
+        return calculateDateSummaries(allRegistros);
+    }, [groupedData]);
 
     // Calculate grand total
     const grandTotal = useMemo(() => {
@@ -494,41 +529,205 @@ export default function RegistroCaixaPontoExtraPage() {
                 </div>
             </div>
 
-            {/* Date Filter Buttons */}
-            <DateFilterButtons
-                activeFilter={dateFilter}
-                onChange={handleDateFilterChange}
-            />
-
             {/* Filters Panel */}
             {showFilters && (
-                <FiltersPanel
-                    dateFilter={dateFilter}
-                    startDate={startDate}
-                    endDate={endDate}
-                    selectedLoja={selectedLoja}
-                    selectedTipo={selectedTipo}
-                    selectedCategoria={selectedCategoria}
-                    lojas={lojas}
-                    tiposPagamento={tiposPagamento}
-                    categoriasPagamento={categoriasPagamento}
-                    searchValue={searchInputValue}
-                    onStartDateChange={setStartDate}
-                    onEndDateChange={setEndDate}
-                    onLojaChange={setSelectedLoja}
-                    onTipoChange={(value) => {
-                        setSelectedTipo(value);
-                        setSelectedCategoria(''); // Reset categoria when tipo changes
-                    }}
-                    onCategoriaChange={setSelectedCategoria}
-                    onSearchChange={handleSearchChange}
-                    onResetFilters={resetFilters}
-                    pageName="caixa-ponto-extra"
-                    // Additional props for ponto extra
-                    pontosExtrass={pontosExtras}
-                    selectedPontoExtra={selectedPontoExtra}
-                    onPontoExtraChange={setSelectedPontoExtra}
-                />
+                <div className="bg-base-200 p-4 rounded-lg mb-2">
+                    {/* Date Filter Buttons */}
+                    <div className="mb-4">
+                        <h4 className="text-sm font-semibold mb-2 text-center">Filtros de Data</h4>
+                        <div className="flex flex-wrap gap-2 justify-center">
+                            <button
+                                className={`btn btn-xs ${dateFilter === 'today' ? 'btn-primary' : 'btn-outline'}`}
+                                onClick={() => handleDateFilterChange('today')}
+                            >
+                                Hoje
+                            </button>
+                            <button
+                                className={`btn btn-xs ${dateFilter === 'yesterday' ? 'btn-primary' : 'btn-outline'}`}
+                                onClick={() => handleDateFilterChange('yesterday')}
+                            >
+                                Ontem
+                            </button>
+                            <button
+                                className={`btn btn-xs ${dateFilter === 'thisWeek' ? 'btn-primary' : 'btn-outline'}`}
+                                onClick={() => handleDateFilterChange('thisWeek')}
+                            >
+                                Esta Semana
+                            </button>
+                            <button
+                                className={`btn btn-xs ${dateFilter === 'lastWeek' ? 'btn-primary' : 'btn-outline'}`}
+                                onClick={() => handleDateFilterChange('lastWeek')}
+                            >
+                                Semana Passada
+                            </button>
+                            <button
+                                className={`btn btn-xs ${dateFilter === 'thisMonth' ? 'btn-primary' : 'btn-outline'}`}
+                                onClick={() => handleDateFilterChange('thisMonth')}
+                            >
+                                Este Mês
+                            </button>
+                            <button
+                                className={`btn btn-xs ${dateFilter === 'lastMonth' ? 'btn-primary' : 'btn-outline'}`}
+                                onClick={() => handleDateFilterChange('lastMonth')}
+                            >
+                                Mês Passado
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* Year Filter Buttons */}
+                    <div className="mb-4">
+                        <h4 className="text-sm font-semibold mb-2 text-center">Filtros de Ano</h4>
+                        <div className="flex flex-wrap gap-2 justify-center">
+                            {(() => {
+                                const currentYear = new Date().getFullYear();
+                                return [
+                                    { year: currentYear, label: `${currentYear} (Atual)` },
+                                    { year: currentYear - 1, label: `${currentYear - 1}` },
+                                    { year: currentYear - 2, label: `${currentYear - 2}` },
+                                    { year: currentYear - 3, label: `${currentYear - 3}` },
+                                    { year: 'all', label: 'Todos os Anos' }
+                                ].map(({ year, label }) => (
+                                    <button
+                                        key={year}
+                                        className={`btn btn-xs transition-colors ${year === 'all'
+                                                ? selectedYears.length === 4
+                                                    ? 'btn-success'
+                                                    : 'btn-outline'
+                                                : selectedYears.includes(year)
+                                                    ? year === currentYear
+                                                        ? 'btn-primary'
+                                                        : year === currentYear - 1
+                                                            ? 'btn-secondary'
+                                                            : year === currentYear - 2
+                                                                ? 'btn-accent'
+                                                                : 'btn-info'
+                                                    : 'btn-outline'
+                                            }`}
+                                        onClick={() => handleYearToggle(year)}
+                                    >
+                                        {label}
+                                    </button>
+                                ));
+                            })()}
+                        </div>
+                    </div>
+
+                    {/* Divider */}
+                    <div className="divider my-2">Filtros Avançados</div>
+
+                    <div className="flex flex-wrap gap-4 items-center justify-center">
+                        {/* Search */}
+                        <div className="form-control">
+                            <input
+                                type="text"
+                                placeholder="Pesquisar..."
+                                className="input input-bordered input-sm min-w-[200px] w-auto"
+                                value={searchInputValue}
+                                onChange={(e) => handleSearchChange(e.target.value)}
+                            />
+                        </div>
+
+                        {/* Loja Filter */}
+                        <div className="form-control">
+                            <select
+                                className="select select-bordered select-sm min-w-[150px] w-auto"
+                                value={selectedLoja}
+                                onChange={(e) => setSelectedLoja(e.target.value)}
+                            >
+                                <option value="">Todas as Lojas</option>
+                                {lojas.map(loja => (
+                                    <option key={loja.id} value={loja.id}>
+                                        {loja.nome}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+
+                        {/* Ponto Extra Filter */}
+                        <div className="form-control">
+                            <select
+                                className="select select-bordered select-sm min-w-[150px] w-auto"
+                                value={selectedPontoExtra}
+                                onChange={(e) => setSelectedPontoExtra(e.target.value)}
+                            >
+                                <option value="">Todos os Pontos Extras</option>
+                                {pontosExtras && pontosExtras.map(ponto => (
+                                    <option key={ponto.id} value={ponto.id}>
+                                        {ponto.nome}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+
+                        {/* Tipo Pagamento Filter */}
+                        <div className="form-control">
+                            <select
+                                className="select select-bordered select-sm min-w-[150px] w-auto"
+                                value={selectedTipo}
+                                onChange={(e) => {
+                                    setSelectedTipo(e.target.value);
+                                    setSelectedCategoria(''); // Reset categoria when tipo changes
+                                }}
+                            >
+                                <option value="">Todos os Tipos</option>
+                                {tiposPagamento.map(tipo => (
+                                    <option key={tipo.id} value={tipo.id}>
+                                        {tipo.descricao}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+
+                        {/* Categoria Pagamento Filter */}
+                        <div className="form-control">
+                            <select
+                                className="select select-bordered select-sm min-w-[150px] w-auto"
+                                value={selectedCategoria}
+                                onChange={(e) => setSelectedCategoria(e.target.value)}
+                            >
+                                <option value="">Todas as Categorias</option>
+                                {categoriasPagamento.map(categoria => (
+                                    <option key={categoria.id} value={categoria.id}>
+                                        {categoria.nome}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+
+                        {/* Date Range Filters */}
+                        <div className="form-control">
+                            <input
+                                type="date"
+                                className="input input-bordered input-sm"
+                                value={startDate}
+                                onChange={(e) => {
+                                    setStartDate(e.target.value);
+                                    setDateFilter('custom');
+                                }}
+                            />
+                        </div>
+                        <div className="form-control">
+                            <input
+                                type="date"
+                                className="input input-bordered input-sm"
+                                value={endDate}
+                                onChange={(e) => {
+                                    setEndDate(e.target.value);
+                                    setDateFilter('custom');
+                                }}
+                            />
+                        </div>
+
+                        {/* Reset Filters Button */}
+                        <button
+                            className="btn btn-sm btn-outline btn-error"
+                            onClick={resetFilters}
+                        >
+                            Limpar Filtros
+                        </button>
+                    </div>
+                </div>
             )}
 
             {/* Capability-based Summary Cards - Collapsible */}

@@ -73,14 +73,12 @@ export default function HomePageAdminClean() {
   const hasDataCurrentMinus2 = historicalAvailability?.find(d => d.year === currentYear - 2)?.hasData || false;
   const hasDataCurrentMinus3 = historicalAvailability?.find(d => d.year === currentYear - 3)?.hasData || false;
   
-  // Get annual comparison data for current and previous year
-  const { data: annualComparisonData, isLoading: isLoadingAnnualData } = useAnnualComparisonData([currentYear, currentYear - 1]);
+  // State for selected years in annual comparison
+  const [selectedYears, setSelectedYears] = useState([currentYear, currentYear - 1]);
   
-  console.log('=== FRONTEND DEBUG ===');
-  console.log('Historical data availability:', historicalAvailability);
-  console.log('Annual comparison data:', annualComparisonData);
-  console.log('Is loading annual data:', isLoadingAnnualData);
-
+  // Get annual comparison data for selected years
+  const { data: annualComparisonData } = useAnnualComparisonData(selectedYears);
+  
   // Get extra points performance data
   const {
     extraPointsData,
@@ -119,6 +117,52 @@ export default function HomePageAdminClean() {
       metaAchievementData
     });
   }, [dashboardData, comprehensiveData, chartData, metaAchievementData]);
+
+  // Helper function to check if chart has valid data
+  const hasValidChartData = (chartData) => {
+    return chartData && 
+           chartData.datasets && 
+           chartData.datasets.length > 0 && 
+           chartData.datasets[0].data && 
+           chartData.datasets[0].data.length > 0 && 
+           chartData.datasets[0].data.some(value => value > 0);
+  };
+
+  // Function to toggle year selection for comparison
+  const toggleYearSelection = (year) => {
+    setSelectedYears(prev => {
+      if (prev.includes(year)) {
+        // Remove year if already selected (but keep at least current and previous year)
+        if (prev.length > 2) {
+          return prev.filter(y => y !== year);
+        }
+        return prev; // Don't allow removing if only 2 years left
+      } else {
+        // Add year if not selected
+        return [...prev, year].sort((a, b) => b - a); // Sort descending (newest first)
+      }
+    });
+  };
+
+  // Function to get chart colors for each year
+  const getChartColors = (index) => {
+    const colors = [
+      { border: 'rgb(53, 162, 235)', background: 'rgba(53, 162, 235, 0.2)', button: 'bg-blue-500' },
+      { border: 'rgb(255, 99, 132)', background: 'rgba(255, 99, 132, 0.2)', button: 'bg-red-500' },
+      { border: 'rgb(75, 192, 192)', background: 'rgba(75, 192, 192, 0.2)', button: 'bg-teal-500' },
+      { border: 'rgb(255, 205, 86)', background: 'rgba(255, 205, 86, 0.2)', button: 'bg-yellow-500' },
+    ];
+    return colors[index % colors.length];
+  };
+
+  // Function to get button color for a specific year
+  const getButtonColor = (year) => {
+    const yearIndex = selectedYears.indexOf(year);
+    if (yearIndex !== -1) {
+      return getChartColors(yearIndex).button;
+    }
+    return '';
+  };
 
   // Handle filter changes
   const handleFilterChange = (newFilters) => {
@@ -400,14 +444,17 @@ export default function HomePageAdminClean() {
                 <Line
                   data={{
                     labels: ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'],
-                    datasets: annualComparisonData.map((yearData, index) => ({
-                      label: `${yearData.year}`,
-                      data: yearData.monthlyTotals || [],
-                      borderColor: index === 0 ? 'rgb(53, 162, 235)' : 'rgb(255, 99, 132)',
-                      backgroundColor: index === 0 ? 'rgba(53, 162, 235, 0.2)' : 'rgba(255, 99, 132, 0.2)',
-                      borderWidth: 2,
-                      tension: 0.1
-                    }))
+                    datasets: annualComparisonData.map((yearData, index) => {
+                      const colors = getChartColors(index);
+                      return {
+                        label: `${yearData.year}`,
+                        data: yearData.monthlyTotals || [],
+                        borderColor: colors.border,
+                        backgroundColor: colors.background,
+                        borderWidth: 2,
+                        tension: 0.1
+                      };
+                    })
                   }}
                   options={{
                     responsive: true,
@@ -456,11 +503,14 @@ export default function HomePageAdminClean() {
                 <div className="tooltip" data-tip={!hasDataCurrentMinus2 ? "Não há registros nesse ano" : ""}>
                   <button 
                     className={`badge text-xs cursor-pointer transition-colors ${
-                      hasDataCurrentMinus2 
-                        ? 'badge-outline hover:badge-secondary' 
-                        : 'badge-outline opacity-50 cursor-not-allowed'
+                      !hasDataCurrentMinus2 
+                        ? 'badge-outline opacity-50 cursor-not-allowed'
+                        : selectedYears.includes(currentYear - 2)
+                        ? `text-white ${getButtonColor(currentYear - 2)}`
+                        : 'badge-outline hover:badge-secondary'
                     }`}
                     disabled={!hasDataCurrentMinus2}
+                    onClick={() => toggleYearSelection(currentYear - 2)}
                   >
                     {currentYear - 2}
                   </button>
@@ -468,11 +518,14 @@ export default function HomePageAdminClean() {
                 <div className="tooltip" data-tip={!hasDataCurrentMinus3 ? "Não há registros nesse ano" : ""}>
                   <button 
                     className={`badge text-xs cursor-pointer transition-colors ${
-                      hasDataCurrentMinus3 
-                        ? 'badge-outline hover:badge-secondary' 
-                        : 'badge-outline opacity-50 cursor-not-allowed'
+                      !hasDataCurrentMinus3 
+                        ? 'badge-outline opacity-50 cursor-not-allowed'
+                        : selectedYears.includes(currentYear - 3)
+                        ? `text-white ${getButtonColor(currentYear - 3)}`
+                        : 'badge-outline hover:badge-secondary'
                     }`}
                     disabled={!hasDataCurrentMinus3}
+                    onClick={() => toggleYearSelection(currentYear - 3)}
                   >
                     {currentYear - 3}
                   </button>
@@ -540,7 +593,7 @@ export default function HomePageAdminClean() {
         <div className="card bg-base-100 shadow-lg">
           <div className="card-body">
             <h2 className="card-title">Despesas por Categoria</h2>
-            {comprehensiveData?.charts?.expenseCategories ? (
+            {hasValidChartData(comprehensiveData?.charts?.expenseCategories) ? (
               <div className="h-64">
                 <Doughnut
                   data={comprehensiveData.charts.expenseCategories}
@@ -591,7 +644,7 @@ export default function HomePageAdminClean() {
                 Ver todas
               </button>
             </h2>
-            {comprehensiveData?.charts?.metaAchievement ? (
+            {hasValidChartData(comprehensiveData?.charts?.metaAchievement) ? (
               <div className="h-64">
                 <Bar
                   data={comprehensiveData.charts.metaAchievement}

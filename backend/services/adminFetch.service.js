@@ -1,5 +1,5 @@
 import prisma from '../db/db.js';
-import { centsToMoney, centsToMoneyBRL } from './moneytocents.service.js';
+import { centsToMoney, centsToMoneyBRL } from "./moneyToCents.service.js";
 import { formatRelativeTime } from './admin.service.js';
 
 /**

@@ -1,5 +1,5 @@
 import prisma from '../db/db.js';
-import { centsToMoney } from '../services/moneytocents.service.js';
+import { centsToMoney } from '../services/moneyToCents.service.js';
 
 /**
  * Get annual comparison data for charts

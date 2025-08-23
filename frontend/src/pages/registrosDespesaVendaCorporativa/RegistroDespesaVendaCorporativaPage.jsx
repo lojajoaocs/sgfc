@@ -9,7 +9,7 @@ import { useCategoriaDespesa } from '../../hooks/useCategoriaDespesa';
 import { useTipoDespesa } from '../../hooks/useTipoDespesa';
 import { useVendaCorporativa } from '../../hooks/useVendaCorporativa';
 import { usePermissions } from '../../hooks/usePermissions';
-import { calculateDateSummaries, formatCurrency, getDateRangeForFilter } from '../../utils/formattDateCurrency';
+import { calculateDateSummaries, formatCurrency, getDateRangeForFilter, parseCurrencyValue } from '../../utils/formattDateCurrency';
 import { useDebounce } from '../../hooks/useDebounce';
 import { toast } from 'react-toastify';
 
@@ -47,6 +47,7 @@ export default function RegistroDespesaVendaCorporativaPage() {
     const [showFilters, setShowFilters] = useState(false);
     const [dateFilter, setDateFilter] = useState('');
     const [searchInputValue, setSearchInputValue] = useState('');
+    const [selectedYears, setSelectedYears] = useState([new Date().getFullYear()]); // Year filter state
 
     // UI state
     const [expandedGroups, setExpandedGroups] = useState({});
@@ -92,6 +93,33 @@ export default function RegistroDespesaVendaCorporativaPage() {
         }
     }, []);
 
+    // Year filter handler
+    const handleYearToggle = useCallback((year) => {
+        if (year === 'all') {
+            const currentYear = new Date().getFullYear();
+            setSelectedYears([currentYear, currentYear - 1, currentYear - 2, currentYear - 3]);
+            // Clear date filters when selecting multiple years
+            setDateFilter('');
+            setStartDate('');
+            setEndDate('');
+        } else {
+            setSelectedYears(prev => {
+                const newYears = prev.includes(year)
+                    ? prev.length > 1 ? prev.filter(y => y !== year) : prev
+                    : [...prev, year].sort((a, b) => b - a);
+                
+                // Clear date filters if selecting multiple years or non-current year
+                if (newYears.length > 1 || !newYears.includes(new Date().getFullYear())) {
+                    setDateFilter('');
+                    setStartDate('');
+                    setEndDate('');
+                }
+                
+                return newYears;
+            });
+        }
+    }, []);
+
     // Debounced search - properly implemented
     const debouncedSearch = useDebounce((value) => {
         setSearchQuery(value);
@@ -115,8 +143,10 @@ export default function RegistroDespesaVendaCorporativaPage() {
             console.log('After search filter:', filtered.length);
         }
 
-        // Apply date filter ONLY if both dates are provided
-        if (startDate && endDate) {
+        // Apply date filter ONLY if both dates are provided and no specific years are selected
+        // If years are specifically selected, skip date range filter to avoid conflicts
+        if (startDate && endDate && selectedYears.length === 1 && selectedYears.includes(new Date().getFullYear())) {
+            // Only apply date filter if just current year is selected (normal date filtering)
             console.log(`Filtering by date range: ${startDate} to ${endDate}`);
 
             // Create date objects with fixed time to avoid timezone issues
@@ -133,6 +163,12 @@ export default function RegistroDespesaVendaCorporativaPage() {
             });
 
             console.log('After date filter:', filtered.length);
+        } else if (selectedYears.length > 0) {
+            // Apply year filter when multiple years or specific years are selected
+            filtered = filtered.filter(registro => {
+                const registroYear = new Date(registro.data).getFullYear();
+                return selectedYears.includes(registroYear);
+            });
         }
 
         // Apply loja filter if selected
@@ -207,7 +243,7 @@ export default function RegistroDespesaVendaCorporativaPage() {
             const dateB = new Date(b.registros[0].data.split('T')[0] + 'T12:00:00');
             return dateB - dateA;
         });
-    }, [registrosDespesaVendaCorporativa, searchQuery, startDate, endDate, selectedLoja, selectedTipo, selectedCategoria, selectedVendaCorporativa, filterRegistrosDespesaVendaCorporativa]);
+    }, [registrosDespesaVendaCorporativa, searchQuery, startDate, endDate, selectedLoja, selectedTipo, selectedCategoria, selectedVendaCorporativa, selectedYears, filterRegistrosDespesaVendaCorporativa]);
 
     // Calculate totals for each group
     const groupTotals = useMemo(() => {
@@ -263,6 +299,7 @@ export default function RegistroDespesaVendaCorporativaPage() {
         setStartDate('');
         setEndDate('');
         setDateFilter('all');
+        setSelectedYears([new Date().getFullYear()]); // Reset to current year only
         // Reset search input if it's a controlled component
         const searchInput = document.querySelector('input[placeholder="Buscar..."]');
         if (searchInput) searchInput.value = '';
@@ -504,10 +541,61 @@ export default function RegistroDespesaVendaCorporativaPage() {
         );
     }, [checkPermission, deleteManyRegistrosDespesaVendaCorporativa, refetchRegistrosDespesaVendaCorporativa]);
 
-    // Calculate summary data for cards
+    // Calculate summary data for cards based on filtered data (respecting all filters)
     const summaryData = useMemo(() => {
-        return calculateDateSummaries(registrosDespesaVendaCorporativa);
-    }, [registrosDespesaVendaCorporativa]);
+        // Get all filtered records from groupedData
+        const filteredRecords = groupedData.flatMap(group => group.registros);
+        
+        if (filteredRecords.length === 0) {
+            return { total: 0, today: 0, week: 0, month: 0 };
+        }
+
+        // Calculate total - ensure we're using the proper calculation method
+        const total = filteredRecords.reduce((sum, registro) => {
+            return sum + parseCurrencyValue(registro.valor);
+        }, 0);
+
+        // Calculate date-based summaries using filtered data
+        const dateSummaries = calculateDateSummaries(filteredRecords);
+
+        return {
+            total,
+            ...dateSummaries
+        };
+    }, [groupedData]);
+
+    // Calculate totals by tipo despesa for summary cards (using filtered data)
+    const tipoDespesaTotals = useMemo(() => {
+        if (!tiposDespesa) return [];
+
+        // Get all filtered records from groupedData
+        const filteredRecords = groupedData.flatMap(group => group.registros);
+        
+        if (filteredRecords.length === 0) return [];
+
+        // Create a map to store totals by tipo despesa
+        const totalsMap = {};
+
+        // Initialize totals for each tipo despesa
+        tiposDespesa.forEach(tipo => {
+            totalsMap[tipo.id] = {
+                id: tipo.id,
+                nome: tipo.nome,
+                total: 0
+            };
+        });
+
+        // Calculate totals using the utility function for consistent parsing
+        filteredRecords.forEach(registro => {
+            const tipoId = registro.tipo_despesa_id || registro.tipoDespesa?.id;
+            if (tipoId && totalsMap[tipoId]) {
+                totalsMap[tipoId].total += parseCurrencyValue(registro.valor);
+            }
+        });
+
+        // Convert to array and sort by total (highest first)
+        return Object.values(totalsMap).sort((a, b) => b.total - a.total);
+    }, [groupedData, tiposDespesa]);
 
     // Calculate grand total
     const grandTotal = useMemo(() => {

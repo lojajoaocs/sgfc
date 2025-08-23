@@ -25,7 +25,7 @@ import {
   generateRegistroCaixaVendaCorporativaPDF,
 
 } from '../services/exportService.js';
-import { centsToMoney, centsToMoneyBRL } from "../services/moneytocents.service.js";
+import { centsToMoney, centsToMoneyBRL } from "../services/moneyToCents.service.js";
 
 // Export Caixa records to Excel
 export const exportCaixaToExcel = async (req, res) => {

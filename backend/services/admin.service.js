@@ -1,4 +1,4 @@
-import { centsToMoneyBRL } from './moneytocents.service.js';
+import { centsToMoneyBRL } from "./moneyToCents.service.js";
 
 /**
  * Build where clause for queries based on filters

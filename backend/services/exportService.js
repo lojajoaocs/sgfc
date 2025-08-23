@@ -10,7 +10,7 @@ import {
     prepareGroupedData,
     calculateTotalValue,
 } from '../lib/utils/exportUtils.js';
-import { centsToMoneyBRL } from './moneytocents.service.js';
+import { centsToMoneyBRL } from "./moneyToCents.service.js";
 
 function calculatePercentageFromBrazilianFormat(valorMetaStr, valorRealizadoStr) {
     // Parse Brazilian formatted values to numbers for calculation

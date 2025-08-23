@@ -1,5 +1,5 @@
 import prisma from '../db/db.js';
-import { centsToMoney, stringToCentsBRL } from '../services/moneytocents.service.js';
+import { centsToMoney, stringToCentsBRL } from "../services/moneyToCents.service.js";
 
 export const getRegistroCaixaPontoExtra = async (req, res, next) => {
     const { id } = req.body;

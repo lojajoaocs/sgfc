@@ -1,5 +1,5 @@
 import prisma from '../db/db.js';
-import { centsToMoneyBRL, stringToCentsBRL } from '../services/moneytocents.service.js';
+import { centsToMoneyBRL, stringToCentsBRL } from "../services/moneyToCents.service.js";
 
 BigInt.prototype.toJSON = function () {
     const int = Number.parseInt(this.toString());

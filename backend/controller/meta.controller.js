@@ -1,5 +1,5 @@
 import prisma from '../db/db.js';
-import { centsToMoney, centsToMoneyBRL, stringToCentsBRL } from '../services/moneytocents.service.js';
+import { centsToMoney, centsToMoneyBRL, stringToCentsBRL } from "../services/moneyToCents.service.js";
 import { getAllUsersInternal } from './user.controller.js';
 
 BigInt.prototype.toJSON = function () {

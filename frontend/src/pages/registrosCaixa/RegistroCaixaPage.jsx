@@ -48,6 +48,7 @@ export default function RegistroCaixaPage() {
     const [dateFilter, setDateFilter] = useState('');
     const [searchInputValue, setSearchInputValue] = useState('');
     const [selectedCategoria, setSelectedCategoria] = useState('');
+    const [selectedYears, setSelectedYears] = useState([new Date().getFullYear()]); // Year filter state
 
     // UI state
     const [expandedGroups, setExpandedGroups] = useState({});
@@ -115,6 +116,33 @@ export default function RegistroCaixaPage() {
         setEndDate(newEndDate);
     }, []);
 
+    // Year filter handler
+    const handleYearToggle = useCallback((year) => {
+        if (year === 'all') {
+            const currentYear = new Date().getFullYear();
+            setSelectedYears([currentYear, currentYear - 1, currentYear - 2, currentYear - 3]);
+            // Clear date filters when selecting multiple years
+            setDateFilter('');
+            setStartDate('');
+            setEndDate('');
+        } else {
+            setSelectedYears(prev => {
+                const newYears = prev.includes(year)
+                    ? prev.length > 1 ? prev.filter(y => y !== year) : prev
+                    : [...prev, year].sort((a, b) => b - a);
+                
+                // Clear date filters if selecting multiple years or non-current year
+                if (newYears.length > 1 || !newYears.includes(new Date().getFullYear())) {
+                    setDateFilter('');
+                    setStartDate('');
+                    setEndDate('');
+                }
+                
+                return newYears;
+            });
+        }
+    }, []);
+
     // Debounced search
     const debouncedSearch = useDebounce((value) => {
         setSearchQuery(value);
@@ -146,9 +174,17 @@ export default function RegistroCaixaPage() {
             }
         }
 
-        // Apply date filter ONLY if both dates are provided
-        if (startDate && endDate) {
+        // Apply date filter ONLY if both dates are provided and no specific years are selected
+        // If years are specifically selected, skip date range filter to avoid conflicts
+        if (startDate && endDate && selectedYears.length === 1 && selectedYears.includes(new Date().getFullYear())) {
+            // Only apply date filter if just current year is selected (normal date filtering)
             filtered = filterRegistrosCaixaByDateRange(filtered, startDate, endDate);
+        } else if (selectedYears.length > 0) {
+            // Apply year filter when multiple years or specific years are selected
+            filtered = filtered.filter(registro => {
+                const registroYear = new Date(registro.data).getFullYear();
+                return selectedYears.includes(registroYear);
+            });
         }
 
         // Apply loja filter if selected
@@ -204,7 +240,7 @@ export default function RegistroCaixaPage() {
             const dateB = new Date(b.registros[0].data);
             return dateB - dateA;
         });
-    }, [filteredRegistrosCaixa, searchQuery, startDate, endDate, selectedLoja, selectedTipo, selectedCategoria, filterRegistrosCaixa, filterRegistrosCaixaByDateRange, hasFullAccess, user]);
+    }, [filteredRegistrosCaixa, searchQuery, startDate, endDate, selectedLoja, selectedTipo, selectedCategoria, selectedYears, filterRegistrosCaixa, filterRegistrosCaixaByDateRange, hasFullAccess, user]);
 
     // Calculate totals for each group
     const groupTotals = useMemo(() => {
@@ -251,9 +287,10 @@ export default function RegistroCaixaPage() {
         setSelectedTipo('');
         setStartDate('');
         setEndDate('');
-        setDateFilter('all');
+        setDateFilter('');
         setSearchInputValue('');
         setSelectedCategoria('');
+        setSelectedYears([new Date().getFullYear()]); // Reset to current year only
     }, []);
 
     const confirmMultiDelete = useCallback(async (registros) => {
@@ -505,33 +542,41 @@ export default function RegistroCaixaPage() {
         );
     }, [canDelete, confirmDelete, hasFullAccess, user]);
 
-    // Calculate totals for summary cards - Fixed to ensure it shows values
+    // Calculate totals for summary cards based on filtered data (respecting all filters)
     const totals = useMemo(() => {
-        if (!filteredRegistrosCaixa || filteredRegistrosCaixa.length === 0) {
-            return { total: 0, today: 0, week: 0, month: 0 };
-        }
-
         if (!canViewSummaries) {
             return { total: 0, today: 0, week: 0, month: 0 };
         }
 
+        // Get all filtered records from groupedData
+        const filteredRecords = groupedData.flatMap(group => group.registros);
+        
+        if (filteredRecords.length === 0) {
+            return { total: 0, today: 0, week: 0, month: 0 };
+        }
+
         // Calculate total - ensure we're using the proper calculation method
-        const total = filteredRegistrosCaixa.reduce((sum, registro) => {
+        const total = filteredRecords.reduce((sum, registro) => {
             return sum + parseCurrencyValue(registro.valor);
         }, 0);
 
-        // Calculate date-based summaries
-        const dateSummaries = calculateDateSummaries(filteredRegistrosCaixa);
+        // Calculate date-based summaries using filtered data
+        const dateSummaries = calculateDateSummaries(filteredRecords);
 
         return {
             total,
             ...dateSummaries
         };
-    }, [filteredRegistrosCaixa, canViewSummaries]);
+    }, [groupedData, canViewSummaries]);
 
-    // Calculate totals by payment type for summary cards
+    // Calculate totals by payment type for summary cards (using filtered data)
     const paymentTypeTotals = useMemo(() => {
-        if (!filteredRegistrosCaixa || !tiposPagamento || !canViewSummaries) return [];
+        if (!tiposPagamento || !canViewSummaries) return [];
+
+        // Get all filtered records from groupedData
+        const filteredRecords = groupedData.flatMap(group => group.registros);
+        
+        if (filteredRecords.length === 0) return [];
 
         // Create a map to store totals by payment type
         const totalsMap = {};
@@ -546,7 +591,7 @@ export default function RegistroCaixaPage() {
         });
 
         // Calculate totals using the utility function for consistent parsing
-        filteredRegistrosCaixa.forEach(registro => {
+        filteredRecords.forEach(registro => {
             const tipoId = registro.tipo_pagamento_id || registro.tipoPagamento?.id;
             if (tipoId && totalsMap[tipoId]) {
                 totalsMap[tipoId].total += parseCurrencyValue(registro.valor);
@@ -555,7 +600,7 @@ export default function RegistroCaixaPage() {
 
         // Convert to array and sort by total (highest first)
         return Object.values(totalsMap).sort((a, b) => b.total - a.total);
-    }, [filteredRegistrosCaixa, tiposPagamento, canViewSummaries]);
+    }, [groupedData, tiposPagamento, canViewSummaries]);
 
     // Define columns for EnhancedDataTable
     const columns = useMemo(() => [
@@ -735,7 +780,7 @@ export default function RegistroCaixaPage() {
 
     return (
         <div className="p-4 max-w-screen-xl mx-auto">
-            <h2 className="text-2xl font-bold mb-4 text-center flex items-center justify-center">
+            <h2 className="text-2xl font-bold mb-2 text-center flex items-center justify-center">
                 <FaMoneyBillWave className="mr-2 text-primary" size={24} />
                 Registros de Caixa
             </h2>
@@ -743,7 +788,7 @@ export default function RegistroCaixaPage() {
             {/* Summary Cards - Only show if user has permission */}
             {canViewSummaries && (
                 <>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-2">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-1">
                         <div className="card bg-base-200 shadow-sm">
                             <div className="card-body p-2">
                                 <div className="flex items-center gap-1">
@@ -784,7 +829,7 @@ export default function RegistroCaixaPage() {
 
                     {/* Payment Type Summary Cards */}
                     {paymentTypeTotals.length > 0 && (
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-2">
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-1">
                             {paymentTypeTotals.slice(0, 4).map(tipo => (
                                 <div key={tipo.id} className="card bg-base-200 shadow-sm">
                                     <div className="card-body p-2">
@@ -802,7 +847,7 @@ export default function RegistroCaixaPage() {
             )}
 
             {/* Action Buttons */}
-            <div className="flex flex-wrap gap-2 justify-center mb-4">
+            <div className="flex flex-wrap gap-2 justify-center mb-2">
                 <button
                     onClick={handleNewRegistro}
                     className={`btn btn-sm ${canCreate ? 'btn-outline' : 'btn-disabled'}`}
@@ -842,55 +887,94 @@ export default function RegistroCaixaPage() {
                 />
             </div>
 
-            {/* Date Filter Buttons */}
-            <div className="flex flex-wrap gap-2 justify-center mb-4">
-                <button
-                    className={`btn btn-xs ${dateFilter === 'today' ? 'btn-primary' : 'btn-outline'}`}
-                    onClick={() => handleDateFilterChange('today')}
-                >
-                    Hoje
-                </button>
-                <button
-                    className={`btn btn-xs ${dateFilter === 'yesterday' ? 'btn-primary' : 'btn-outline'}`}
-                    onClick={() => handleDateFilterChange('yesterday')}
-                >
-                    Ontem
-                </button>
-                <button
-                    className={`btn btn-xs ${dateFilter === 'thisWeek' ? 'btn-primary' : 'btn-outline'}`}
-                    onClick={() => handleDateFilterChange('thisWeek')}
-                >
-                    Esta Semana
-                </button>
-                <button
-                    className={`btn btn-xs ${dateFilter === 'lastWeek' ? 'btn-primary' : 'btn-outline'}`}
-                    onClick={() => handleDateFilterChange('lastWeek')}
-                >
-                    Semana Passada
-                </button>
-                <button
-                    className={`btn btn-xs ${dateFilter === 'thisMonth' ? 'btn-primary' : 'btn-outline'}`}
-                    onClick={() => handleDateFilterChange('thisMonth')}
-                >
-                    Este Mês
-                </button>
-                <button
-                    className={`btn btn-xs ${dateFilter === 'lastMonth' ? 'btn-primary' : 'btn-outline'}`}
-                    onClick={() => handleDateFilterChange('lastMonth')}
-                >
-                    Mês Passado
-                </button>
-                <button
-                    className={`btn btn-xs ${dateFilter === 'all' ? 'btn-primary' : 'btn-outline'}`}
-                    onClick={() => handleDateFilterChange('all')}
-                >
-                    Todos
-                </button>
-            </div>
-
             {/* Filters Panel */}
             {showFilters && (
-                <div className="bg-base-200 p-4 rounded-lg mb-4">
+                <div className="bg-base-200 p-4 rounded-lg mb-2">
+                    {/* Date Filter Buttons */}
+                    <div className="mb-4">
+                        <h4 className="text-sm font-semibold mb-2 text-center">Filtros de Data</h4>
+                        <div className="flex flex-wrap gap-2 justify-center">
+                            <button
+                                className={`btn btn-xs ${dateFilter === 'today' ? 'btn-primary' : 'btn-outline'}`}
+                                onClick={() => handleDateFilterChange('today')}
+                            >
+                                Hoje
+                            </button>
+                            <button
+                                className={`btn btn-xs ${dateFilter === 'yesterday' ? 'btn-primary' : 'btn-outline'}`}
+                                onClick={() => handleDateFilterChange('yesterday')}
+                            >
+                                Ontem
+                            </button>
+                            <button
+                                className={`btn btn-xs ${dateFilter === 'thisWeek' ? 'btn-primary' : 'btn-outline'}`}
+                                onClick={() => handleDateFilterChange('thisWeek')}
+                            >
+                                Esta Semana
+                            </button>
+                            <button
+                                className={`btn btn-xs ${dateFilter === 'lastWeek' ? 'btn-primary' : 'btn-outline'}`}
+                                onClick={() => handleDateFilterChange('lastWeek')}
+                            >
+                                Semana Passada
+                            </button>
+                            <button
+                                className={`btn btn-xs ${dateFilter === 'thisMonth' ? 'btn-primary' : 'btn-outline'}`}
+                                onClick={() => handleDateFilterChange('thisMonth')}
+                            >
+                                Este Mês
+                            </button>
+                            <button
+                                className={`btn btn-xs ${dateFilter === 'lastMonth' ? 'btn-primary' : 'btn-outline'}`}
+                                onClick={() => handleDateFilterChange('lastMonth')}
+                            >
+                                Mês Passado
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* Year Filter Buttons */}
+                    <div className="mb-4">
+                        <h4 className="text-sm font-semibold mb-2 text-center">Filtros de Ano</h4>
+                        <div className="flex flex-wrap gap-2 justify-center">
+                            {(() => {
+                                const currentYear = new Date().getFullYear();
+                                return [
+                                    { year: currentYear, label: `${currentYear} (Atual)` },
+                                    { year: currentYear - 1, label: `${currentYear - 1}` },
+                                    { year: currentYear - 2, label: `${currentYear - 2}` },
+                                    { year: currentYear - 3, label: `${currentYear - 3}` },
+                                    { year: 'all', label: 'Todos os Anos' }
+                                ].map(({ year, label }) => (
+                                    <button
+                                        key={year}
+                                        className={`btn btn-xs transition-colors ${
+                                            year === 'all'
+                                                ? selectedYears.length === 4
+                                                    ? 'btn-success'
+                                                    : 'btn-outline'
+                                                : selectedYears.includes(year)
+                                                    ? year === currentYear
+                                                        ? 'btn-primary'
+                                                        : year === currentYear - 1
+                                                            ? 'btn-secondary'
+                                                            : year === currentYear - 2
+                                                                ? 'btn-accent'
+                                                                : 'btn-info'
+                                                    : 'btn-outline'
+                                        }`}
+                                        onClick={() => handleYearToggle(year)}
+                                    >
+                                        {label}
+                                    </button>
+                                ));
+                            })()}
+                        </div>
+                    </div>
+
+                    {/* Divider */}
+                    <div className="divider my-2">Filtros Avançados</div>
+
                     <div className="flex flex-wrap gap-4 items-center justify-center">
                         {/* Search */}
                         <div className="form-control">

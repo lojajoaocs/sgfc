@@ -52,6 +52,7 @@ export default function RegistroCaixaVendaCorporativaPage() {
     const [dateFilter, setDateFilter] = useState('');
     const [searchInputValue, setSearchInputValue] = useState('');
     const [selectedCategoria, setSelectedCategoria] = useState('');
+    const [selectedYears, setSelectedYears] = useState([new Date().getFullYear()]); // Year filter state
 
     // UI state
     const [expandedGroups, setExpandedGroups] = useState({});
@@ -119,6 +120,33 @@ export default function RegistroCaixaVendaCorporativaPage() {
         setEndDate(newEndDate);
     }, []);
 
+    // Year filter handler
+    const handleYearToggle = useCallback((year) => {
+        if (year === 'all') {
+            const currentYear = new Date().getFullYear();
+            setSelectedYears([currentYear, currentYear - 1, currentYear - 2, currentYear - 3]);
+            // Clear date filters when selecting multiple years
+            setDateFilter('');
+            setStartDate('');
+            setEndDate('');
+        } else {
+            setSelectedYears(prev => {
+                const newYears = prev.includes(year)
+                    ? prev.length > 1 ? prev.filter(y => y !== year) : prev
+                    : [...prev, year].sort((a, b) => b - a);
+                
+                // Clear date filters if selecting multiple years or non-current year
+                if (newYears.length > 1 || !newYears.includes(new Date().getFullYear())) {
+                    setDateFilter('');
+                    setStartDate('');
+                    setEndDate('');
+                }
+                
+                return newYears;
+            });
+        }
+    }, []);
+
     // Debounced search
     const debouncedSearch = useDebounce((value) => {
         setSearchQuery(value);
@@ -150,9 +178,17 @@ export default function RegistroCaixaVendaCorporativaPage() {
             }
         }
 
-        // Apply date filter ONLY if both dates are provided
-        if (startDate && endDate) {
+        // Apply date filter ONLY if both dates are provided and no specific years are selected
+        // If years are specifically selected, skip date range filter to avoid conflicts
+        if (startDate && endDate && selectedYears.length === 1 && selectedYears.includes(new Date().getFullYear())) {
+            // Only apply date filter if just current year is selected (normal date filtering)
             filtered = filterRegistrosCaixaVendaCorporativaByDateRange(filtered, startDate, endDate);
+        } else if (selectedYears.length > 0) {
+            // Apply year filter when multiple years or specific years are selected
+            filtered = filtered.filter(registro => {
+                const registroYear = new Date(registro.data).getFullYear();
+                return selectedYears.includes(registroYear);
+            });
         }
 
         // Apply loja filter if selected
@@ -233,6 +269,7 @@ export default function RegistroCaixaVendaCorporativaPage() {
         selectedTipo,
         selectedCategoria,
         selectedVendaCorporativa,
+        selectedYears,
         filterRegistrosCaixaVendaCorporativa,
         filterRegistrosCaixaVendaCorporativaByDateRange,
         vendasCorporativas,

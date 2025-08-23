@@ -47,6 +47,7 @@ export default function RegistroDespesaPontoExtraPage() {
     const [showFilters, setShowFilters] = useState(false);
     const [dateFilter, setDateFilter] = useState('');
     const [searchInputValue, setSearchInputValue] = useState('');
+    const [selectedYears, setSelectedYears] = useState([new Date().getFullYear()]);
 
     // UI state
     const [expandedGroups, setExpandedGroups] = useState({});
@@ -92,6 +93,31 @@ export default function RegistroDespesaPontoExtraPage() {
         }
     }, []);
 
+    // Handle year filter changes
+    const handleYearToggle = useCallback((year) => {
+        setSelectedYears(prev => {
+            const isSelected = prev.includes(year);
+            let newYears;
+
+            if (isSelected) {
+                // Remove year if already selected
+                newYears = prev.filter(y => y !== year);
+            } else {
+                // Add year if not selected
+                newYears = [...prev, year];
+            }
+
+            // If multiple years selected, clear date filters
+            if (newYears.length > 1) {
+                setDateFilter('');
+                setStartDate('');
+                setEndDate('');
+            }
+
+            return newYears;
+        });
+    }, []);
+
     // Debounced search - properly implemented
     const debouncedSearch = useDebounce((value) => {
         setSearchQuery(value);
@@ -115,8 +141,8 @@ export default function RegistroDespesaPontoExtraPage() {
             console.log('After search filter:', filtered.length);
         }
 
-        // Apply date filter ONLY if both dates are provided
-        if (startDate && endDate) {
+        // Apply date filter ONLY if both dates are provided AND we have only one year selected
+        if (startDate && endDate && selectedYears.length === 1) {
             console.log(`Filtering by date range: ${startDate} to ${endDate}`);
 
             // Create date objects with fixed time to avoid timezone issues
@@ -133,6 +159,18 @@ export default function RegistroDespesaPontoExtraPage() {
             });
 
             console.log('After date filter:', filtered.length);
+        }
+
+        // Apply year filter if multiple years selected or no date filter
+        if (selectedYears.length > 0 && (!startDate || !endDate || selectedYears.length > 1)) {
+            filtered = filtered.filter(registro => {
+                const dateStr = registro.data.split('T')[0];
+                const registroDate = new Date(`${dateStr}T12:00:00`);
+                const registroYear = registroDate.getFullYear();
+
+                return selectedYears.includes(registroYear);
+            });
+            console.log('After year filter:', filtered.length);
         }
 
         // Apply loja filter if selected
@@ -211,7 +249,7 @@ export default function RegistroDespesaPontoExtraPage() {
             const dateB = new Date(b.registros[0].data.split('T')[0] + 'T12:00:00');
             return dateB - dateA;
         });
-    }, [registrosDespesaPontoExtra, searchQuery, startDate, endDate, selectedLoja, selectedTipo, selectedCategoria, selectedPontoExtra, filterRegistrosDespesaPontoExtra]);
+    }, [registrosDespesaPontoExtra, searchQuery, startDate, endDate, selectedLoja, selectedTipo, selectedCategoria, selectedPontoExtra, selectedYears, filterRegistrosDespesaPontoExtra]);
 
 
     // Calculate totals for each group
@@ -268,6 +306,7 @@ export default function RegistroDespesaPontoExtraPage() {
         setStartDate('');
         setEndDate('');
         setDateFilter('all');
+        setSelectedYears([new Date().getFullYear()]);
         // Reset search input if it's a controlled component
         const searchInput = document.querySelector('input[placeholder="Buscar..."]');
         if (searchInput) searchInput.value = '';
@@ -509,8 +548,9 @@ export default function RegistroDespesaPontoExtraPage() {
 
     // Calculate summary data for cards
     const summaryData = useMemo(() => {
-        return calculateDateSummaries(registrosDespesaPontoExtra);
-    }, [registrosDespesaPontoExtra]);
+        const filteredRegistros = groupedData.flatMap(group => group.registros);
+        return calculateDateSummaries(filteredRegistros);
+    }, [groupedData]);
 
     // Calculate grand total
     const grandTotal = useMemo(() => {
@@ -562,12 +602,6 @@ export default function RegistroDespesaPontoExtraPage() {
                 </div>
             </div>
 
-            {/* Date Filter Buttons */}
-            <DateFilterButtons
-                activeFilter={dateFilter}
-                onChange={handleDateFilterChange}
-            />
-
             {/* Filters Panel */}
             {showFilters && (
                 <FiltersPanel
@@ -596,6 +630,11 @@ export default function RegistroDespesaPontoExtraPage() {
                     selectedPontoExtra={selectedPontoExtra}
                     pontosExtras={pontosExtras}
                     onPontoExtraChange={setSelectedPontoExtra}
+                    // Year filter props
+                    selectedYears={selectedYears}
+                    onYearToggle={handleYearToggle}
+                    registros={registrosDespesaPontoExtra}
+                    onDateFilterChange={handleDateFilterChange}
                 />
             )}
 
