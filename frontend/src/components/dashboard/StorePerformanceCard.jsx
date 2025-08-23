@@ -65,6 +65,12 @@ export default function StorePerformanceCard({ store, isSelected, onSelect, isLo
             <p className="font-bold text-red-600">{formatCurrency(expenses)}</p>
           </div>
         </div>
+        
+        {/* Total (Receita + Despesas) */}
+        <div className="text-center mt-2">
+          <p className="text-xs text-gray-500">Total (Receita + Despesas)</p>
+          <p className="font-bold text-primary">{formatCurrency(revenue + expenses)}</p>
+        </div>
 
         {isSelected && (
           <div className="mt-4 border-t pt-4">
@@ -147,9 +153,9 @@ export default function StorePerformanceCard({ store, isSelected, onSelect, isLo
                 </div>
 
                 {/* Metas section */}
-                {detailedData.metas && detailedData.metas.length > 0 && (
-                  <div className="mt-2">
-                    <h4 className="font-medium mb-2">Metas Ativas</h4>
+                <div className="mt-2">
+                  <h4 className="font-medium mb-2">Metas Ativas</h4>
+                  {detailedData.metas && detailedData.metas.length > 0 ? (
                     <div className="space-y-2">
                       {detailedData.metas.slice(0, 3).map(meta => (
                         <div key={meta.id} className="bg-base-200 p-2 rounded">
@@ -168,8 +174,12 @@ export default function StorePerformanceCard({ store, isSelected, onSelect, isLo
                         </div>
                       ))}
                     </div>
-                  </div>
-                )}
+                  ) : (
+                    <div className="bg-base-200 p-3 rounded text-center">
+                      <p className="text-xs text-gray-500">Nenhuma meta encontrada</p>
+                    </div>
+                  )}
+                </div>
               </div>
             ) : (
               <div className="text-center py-4 text-gray-500">

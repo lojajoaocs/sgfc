@@ -655,8 +655,8 @@ export default function RegistroDespesaModal({
         <div className="flex justify-between items-center border-b border-base-200 pb-1">
           <h3 className="text-base font-bold text-base-content">
             {multipleEntries
-              ? 'Nova Despesa'
-              : (registroDespesa?.id || formData.id
+              ? (registros.some(r => r.id) ? 'Editar Despesas' : 'Nova Despesa')
+              : (formData?.id
                 ? 'Editar Despesa'
                 : 'Nova Despesa')}
           </h3>

@@ -514,9 +514,8 @@ export default function HomePageAdminClean() {
               </div>
             ) : (
               <div className="flex items-center justify-center h-64">
-                <div className="text-center">
-                  <Loading size="md" />
-                  <p className="text-sm text-gray-500 mt-2">Carregando categorias de despesa...</p>
+                <div className="text-center text-gray-500">
+                  <p>Nenhuma despesa encontrada</p>
                 </div>
               </div>
             )}
@@ -578,9 +577,8 @@ export default function HomePageAdminClean() {
               </div>
             ) : (
               <div className="flex items-center justify-center h-64">
-                <div className="text-center">
-                  <Loading size="md" />
-                  <p className="text-sm text-gray-500 mt-2">Carregando progresso das metas...</p>
+                <div className="text-center text-gray-500">
+                  <p>Nenhuma meta encontrada</p>
                 </div>
               </div>
             )}
