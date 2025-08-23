@@ -26,7 +26,7 @@ export default function DashboardCard({
           <div>
             <h2 className="card-title text-white opacity-90 text-lg font-medium mb-1">{title}</h2>
             <p className="text-2xl font-bold">{value}</p>
-            {subtitle && <p className="text-xs opacity-80 mt-1">{subtitle}</p>}
+            {subtitle && <div className="text-xs opacity-80 mt-1">{subtitle}</div>}
           </div>
           <div className="p-3 rounded-full bg-white bg-opacity-20">
             {icon}

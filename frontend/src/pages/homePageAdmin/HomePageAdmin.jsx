@@ -12,7 +12,7 @@ import { useLojas } from '../../hooks/useLojas';
 import { useExtraPointsPerformance, useExtraPointDetails } from '../../hooks/useExtraPointsPerformance';
 import { useCorporateSalesPerformance, useCorporateSaleDetails } from '../../hooks/useCorporateSalesPerformance';
 import { formatCurrency } from '../../utils/formattDateCurrency';
-import { useYearDataCheck } from '../../hooks/useHistoricalData';
+import { useHistoricalDataAvailability, useAnnualComparisonData } from '../../hooks/useHistoricalData';
 import { Line, Bar, Doughnut } from 'react-chartjs-2';
 import { Chart, registerables } from 'chart.js';
 import Loading from '../../components/Loading';
@@ -66,12 +66,20 @@ export default function HomePageAdminClean() {
   // State for Extra Points selection
   const [selectedExtraPointId, setSelectedExtraPointId] = useState(null);
   
-  // Check historical data with hooks
-  const { data: data2023 } = useYearDataCheck(2023);
-  const { data: data2022 } = useYearDataCheck(2022);
+  // Check historical data with optimized hook
+  const { data: historicalAvailability } = useHistoricalDataAvailability();
   
-  const hasData2023 = data2023?.hasData || false;
-  const hasData2022 = data2022?.hasData || false;
+  const currentYear = new Date().getFullYear();
+  const hasDataCurrentMinus2 = historicalAvailability?.find(d => d.year === currentYear - 2)?.hasData || false;
+  const hasDataCurrentMinus3 = historicalAvailability?.find(d => d.year === currentYear - 3)?.hasData || false;
+  
+  // Get annual comparison data for current and previous year
+  const { data: annualComparisonData, isLoading: isLoadingAnnualData } = useAnnualComparisonData([currentYear, currentYear - 1]);
+  
+  console.log('=== FRONTEND DEBUG ===');
+  console.log('Historical data availability:', historicalAvailability);
+  console.log('Annual comparison data:', annualComparisonData);
+  console.log('Is loading annual data:', isLoadingAnnualData);
 
   // Get extra points performance data
   const {
@@ -387,29 +395,19 @@ export default function HomePageAdminClean() {
               <span>Comparação Anual</span>
               <div className="badge badge-primary">{filters.year}</div>
             </h2>
-            {comprehensiveData?.monthlyData?.length > 0 ? (
+            {annualComparisonData?.length > 0 ? (
               <div className="h-64">
                 <Line
                   data={{
                     labels: ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'],
-                    datasets: [
-                      {
-                        label: `${filters.year}`,
-                        data: comprehensiveData.monthlyData?.map(month => (month.revenue || 0) + (month.expenses || 0)) || [],
-                        borderColor: 'rgb(53, 162, 235)',
-                        backgroundColor: 'rgba(53, 162, 235, 0.2)',
-                        borderWidth: 2,
-                        tension: 0.1
-                      },
-                      {
-                        label: `${filters.year - 1}`,
-                        data: Array(12).fill(0),
-                        borderColor: 'rgb(255, 99, 132)',
-                        backgroundColor: 'rgba(255, 99, 132, 0.2)',
-                        borderWidth: 2,
-                        tension: 0.1
-                      }
-                    ]
+                    datasets: annualComparisonData.map((yearData, index) => ({
+                      label: `${yearData.year}`,
+                      data: yearData.monthlyTotals || [],
+                      borderColor: index === 0 ? 'rgb(53, 162, 235)' : 'rgb(255, 99, 132)',
+                      backgroundColor: index === 0 ? 'rgba(53, 162, 235, 0.2)' : 'rgba(255, 99, 132, 0.2)',
+                      borderWidth: 2,
+                      tension: 0.1
+                    }))
                   }}
                   options={{
                     responsive: true,
@@ -455,28 +453,28 @@ export default function HomePageAdminClean() {
             <div className="flex items-center justify-between mt-1 pt-1 border-t border-base-200">
               <span className="text-xs text-gray-500">Adicionar na comparação:</span>
               <div className="flex gap-2">
-                <div className="tooltip" data-tip={!hasData2023 ? "Não há registros nesse ano" : ""}>
+                <div className="tooltip" data-tip={!hasDataCurrentMinus2 ? "Não há registros nesse ano" : ""}>
                   <button 
                     className={`badge text-xs cursor-pointer transition-colors ${
-                      hasData2023 
+                      hasDataCurrentMinus2 
                         ? 'badge-outline hover:badge-secondary' 
                         : 'badge-outline opacity-50 cursor-not-allowed'
                     }`}
-                    disabled={!hasData2023}
+                    disabled={!hasDataCurrentMinus2}
                   >
-                    2023
+                    {currentYear - 2}
                   </button>
                 </div>
-                <div className="tooltip" data-tip={!hasData2022 ? "Não há registros nesse ano" : ""}>
+                <div className="tooltip" data-tip={!hasDataCurrentMinus3 ? "Não há registros nesse ano" : ""}>
                   <button 
                     className={`badge text-xs cursor-pointer transition-colors ${
-                      hasData2022 
+                      hasDataCurrentMinus3 
                         ? 'badge-outline hover:badge-secondary' 
                         : 'badge-outline opacity-50 cursor-not-allowed'
                     }`}
-                    disabled={!hasData2022}
+                    disabled={!hasDataCurrentMinus3}
                   >
-                    2022
+                    {currentYear - 3}
                   </button>
                 </div>
               </div>
