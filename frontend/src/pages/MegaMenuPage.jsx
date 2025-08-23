@@ -29,7 +29,6 @@ export default function MegaMenuPage() {
     const iconMap = {
       // Main menus
       'Dashboard': <MdDashboard className="w-6 h-6 text-blue-500" />,
-      'Usuários': <FaUsers className="w-6 h-6 text-green-500" />,
       'Estatísticas': <MdAnalytics className="w-6 h-6 text-purple-500" />,
       'Cadastros': <FaCog className="w-6 h-6 text-orange-500" />,
       'Relatórios': <FaFile className="w-6 h-6 text-red-500" />,
