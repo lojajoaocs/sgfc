@@ -46,22 +46,24 @@ export default function LoginPage () {
 
     // This function will be called when the OAuth provider redirects back to your app
     const handleSocialLoginCallback = async (token) => {
-        if (token) {
+        if (token && !isLoading) {
+            setIsLoading(true);
             localStorage.setItem('token', token);
+            
             try {
                 // Small delay to ensure token is set before making admin check
                 await new Promise(resolve => setTimeout(resolve, 100));
                 
                 const response = await userService.checkIsAdmin();
                 const userIsAdmin = response.data?.isAdmin || false;
-                setIsLoading(false);
+                
                 if (userIsAdmin) {
                     navigate('/admin');
                 } else {
                     navigate('/home');
                 }
             } catch (error) {
-                setIsLoading(false);
+                console.error('Social login error:', error);
                 toast.error('Error processing login: ' + error.message, {
                     position: "top-center",
                     autoClose: 5000,
@@ -73,6 +75,8 @@ export default function LoginPage () {
                     theme: "light",
                     className: "bg-red-500 text-white font-bold py-2 px-4 rounded-full"
                 });
+            } finally {
+                setIsLoading(false);
             }
         }
     };
@@ -87,8 +91,12 @@ export default function LoginPage () {
     }, []);
 
     const handleSubmit = async (e) => {
-        setIsLoading(true)
         e.preventDefault();
+        
+        // Prevent double submission
+        if (isLoading) return;
+        
+        setIsLoading(true);
         const endpoint = isLogin ? 'login' : 'signup';
 
         try {
@@ -103,14 +111,13 @@ export default function LoginPage () {
             const userIsAdmin = adminResponse.data?.isAdmin || false;
 
             if (userIsAdmin) {
-                setIsLoading(false);
                 navigate('/admin');
             } else {
-                setIsLoading(false);
                 navigate('/home');
             }
 
         } catch (error) {
+            console.error('Login error:', error);
             toast.error(error.message + ' - ' + error.response?.data?.error, {
                 position: "top-center",
                 autoClose: 5000,
@@ -123,8 +130,9 @@ export default function LoginPage () {
                 className: "bg-red-500 text-white font-bold py-2 px-4 rounded-full"
             });
             console.log('Erro login', error.response?.data?.error);
+        } finally {
+            setIsLoading(false);
         }
-        setIsLoading(false)
     };
 
     return (
@@ -192,9 +200,14 @@ export default function LoginPage () {
                                 </div>
                                 <button
                                     type="submit"
-                                    className="w-full bg-yellow-950 border-white border-1 text-white py-2 px-4 rounded-md hover:bg-white hover:text-yellow-950"
+                                    disabled={isLoading}
+                                    className={`w-full py-2 px-4 rounded-md border-white border-1 transition-colors ${
+                                        isLoading 
+                                            ? 'bg-gray-400 text-gray-600 cursor-not-allowed' 
+                                            : 'bg-yellow-950 text-white hover:bg-white hover:text-yellow-950'
+                                    }`}
                                 >
-                                    {isLogin ? 'Login' : 'Sign Up'}
+                                    {isLoading ? 'Carregando...' : (isLogin ? 'Login' : 'Sign Up')}
                                 </button>
                             </form>
 
@@ -207,14 +220,24 @@ export default function LoginPage () {
                             <div className="flex space-x-4 justify-center">
                                 <button
                                     onClick={handleGoogleLogin}
-                                    className="flex items-center space-x-2 bg-yellow-950 border-white border-1 p-2 rounded-md shadow hover:bg-white hover:text-yellow-950"
+                                    disabled={isLoading}
+                                    className={`flex items-center space-x-2 p-2 rounded-md border-white border-1 shadow transition-colors ${
+                                        isLoading 
+                                            ? 'bg-gray-400 text-gray-600 cursor-not-allowed' 
+                                            : 'bg-yellow-950 hover:bg-white hover:text-yellow-950'
+                                    }`}
                                 >
                                     <BsGoogle size={24} />
                                     <span>Login with Google</span>
                                 </button>
                                 <button
                                     onClick={handleMicrosoftLogin}
-                                    className="flex items-center space-x-2 bg-yellow-950 p-2 rounded-md border-white border-1 shadow hover:bg-white hover:text-yellow-950"
+                                    disabled={isLoading}
+                                    className={`flex items-center space-x-2 p-2 rounded-md border-white border-1 shadow transition-colors ${
+                                        isLoading 
+                                            ? 'bg-gray-400 text-gray-600 cursor-not-allowed' 
+                                            : 'bg-yellow-950 hover:bg-white hover:text-yellow-950'
+                                    }`}
                                 >
                                     <BsMicrosoft size={24} />
                                     <span>Login with Microsoft</span>
