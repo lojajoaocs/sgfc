@@ -53,10 +53,12 @@ export default function LoginPage () {
             
             try {
                 console.log('Social login successful, redirecting to admin...');
-                // Small delay to allow hooks to process the token
-                setTimeout(() => {
-                    navigate('/admin', { replace: true });
-                }, 100);
+                // For social login, we need to fetch user data first
+                const userResponse = await instance.get('user/current');
+                window.dispatchEvent(new CustomEvent('user-logged-in', { 
+                    detail: userResponse.data 
+                }));
+                navigate('/admin', { replace: true });
             } catch (error) {
                 console.error('Social login error:', error);
                 toast.error('Error processing login: ' + error.message, {
@@ -101,10 +103,11 @@ export default function LoginPage () {
             
             if (response.data.user) {
                 console.log('Login successful, redirecting to admin...');
-                // Small delay to allow hooks to process the token
-                setTimeout(() => {
-                    navigate('/admin', { replace: true });
-                }, 100);
+                // Dispatch event to notify that user is logged in (synchronous)
+                window.dispatchEvent(new CustomEvent('user-logged-in', { 
+                    detail: response.data.user 
+                }));
+                navigate('/admin', { replace: true });
             }
 
         } catch (error) {

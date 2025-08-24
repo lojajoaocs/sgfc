@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import { errorToastObject } from '../utils/toastObject';
 import { instance } from '../services/axios';
+import { usePermissions } from './usePermissions';
 
 /**
  * FIXED Admin Dashboard Hook with working endpoints
@@ -41,6 +42,14 @@ const fetchMetaAchievement = async (filters) => {
 };
 
 export const useAdminDashboardFixed = () => {
+    const { checkPermission, isLoading: permissionsLoading } = usePermissions();
+    
+    // Check if user has admin permissions
+    const hasAdminAccess = useMemo(() => 
+        checkPermission(['ADMIN']),
+        [checkPermission]
+    );
+
     const [filters, setFilters] = useState({
         time_range: 'month',
         comparison_type: 'year',
@@ -53,7 +62,7 @@ export const useAdminDashboardFixed = () => {
         include_venda_corporativa: true
     });
 
-    // Query to fetch comprehensive dashboard data
+    // Query to fetch comprehensive dashboard data - only if admin
     const {
         data: comprehensiveData = {},
         isLoading: isLoadingComprehensive,
@@ -63,13 +72,24 @@ export const useAdminDashboardFixed = () => {
         queryKey: ['adminDashboard', 'comprehensive', filters],
         queryFn: () => fetchComprehensiveDashboard(filters),
         staleTime: 5 * 60 * 1000, // 5 minutes
+        enabled: hasAdminAccess && !permissionsLoading,
+        retry: (failureCount, error) => {
+            // Don't retry if it's a permission error (401/403)
+            if (error?.response?.status === 401 || error?.response?.status === 403) {
+                return false;
+            }
+            return failureCount < 3;
+        },
         onError: (error) => {
-            console.error('Failed to fetch comprehensive dashboard data:', error);
-            toast.error('Falha ao carregar dados do dashboard', errorToastObject);
+            // Only show error toast if it's not a permission issue
+            if (error?.response?.status !== 401 && error?.response?.status !== 403) {
+                console.error('Failed to fetch comprehensive dashboard data:', error);
+                toast.error('Falha ao carregar dados do dashboard', errorToastObject);
+            }
         }
     });
 
-    // Query to fetch dashboard summary
+    // Query to fetch dashboard summary - only if admin
     const {
         data: dashboardData = {},
         isLoading: isLoadingSummary,
@@ -79,22 +99,39 @@ export const useAdminDashboardFixed = () => {
         queryKey: ['adminDashboard', 'summary', filters],
         queryFn: () => fetchDashboardSummary(filters),
         staleTime: 5 * 60 * 1000,
+        enabled: hasAdminAccess && !permissionsLoading,
+        retry: (failureCount, error) => {
+            if (error?.response?.status === 401 || error?.response?.status === 403) {
+                return false;
+            }
+            return failureCount < 3;
+        },
         onError: (error) => {
-            console.error('Failed to fetch dashboard summary:', error);
-            toast.error('Falha ao carregar resumo do dashboard', errorToastObject);
+            if (error?.response?.status !== 401 && error?.response?.status !== 403) {
+                console.error('Failed to fetch dashboard summary:', error);
+                toast.error('Falha ao carregar resumo do dashboard', errorToastObject);
+            }
         }
     });
 
-    // Custom hook for meta achievement data
+    // Custom hook for meta achievement data - only if admin
     const useMetaAchievement = (options = {}) => {
         const { data, isLoading, error } = useQuery({
             queryKey: ['adminDashboard', 'metaAchievement', filters],
             queryFn: () => fetchMetaAchievement(filters),
             staleTime: 5 * 60 * 1000,
-            enabled: options.enabled !== false,
+            enabled: (options.enabled !== false) && hasAdminAccess && !permissionsLoading,
+            retry: (failureCount, error) => {
+                if (error?.response?.status === 401 || error?.response?.status === 403) {
+                    return false;
+                }
+                return failureCount < 3;
+            },
             onError: (error) => {
-                console.error('Failed to fetch meta achievement data:', error);
-                toast.error('Falha ao carregar dados de metas', errorToastObject);
+                if (error?.response?.status !== 401 && error?.response?.status !== 403) {
+                    console.error('Failed to fetch meta achievement data:', error);
+                    toast.error('Falha ao carregar dados de metas', errorToastObject);
+                }
             }
         });
 
@@ -187,6 +224,10 @@ export const useAdminDashboardFixed = () => {
         comprehensiveData,
         chartData,
         filters,
+
+        // Permissions
+        hasAdminAccess,
+        permissionsLoading,
 
         // Status
         isLoading: isLoadingSummary || isLoadingComprehensive,

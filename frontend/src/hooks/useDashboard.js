@@ -47,7 +47,7 @@ const fetchComprehensiveDashboard = async () => {
 };
 
 export const useDashboardOptimized = (options = {}) => {
-  const { checkPermission } = usePermissions();
+  const { checkPermission, isLoading: permissionsLoading } = usePermissions();
   
   // Check permissions
   const hasAdminAccess = useMemo(() => 
@@ -70,6 +70,12 @@ export const useDashboardOptimized = (options = {}) => {
     [checkPermission]
   );
 
+  // Check if user has any dashboard permissions
+  const canViewDashboard = useMemo(() =>
+    hasAdminAccess || canViewFinancialSummary || canViewStorePerformance || canViewRecentActivity,
+    [hasAdminAccess, canViewFinancialSummary, canViewStorePerformance, canViewRecentActivity]
+  );
+
   // Default options
   const opts = {
     initialFetch: true,
@@ -77,7 +83,7 @@ export const useDashboardOptimized = (options = {}) => {
     ...options
   };
 
-  // Single query for all dashboard data
+  // Single query for all dashboard data - only enable if user has permissions
   const {
     data: dashboardData,
     isLoading,
@@ -87,10 +93,20 @@ export const useDashboardOptimized = (options = {}) => {
     queryKey: ['dashboard', 'comprehensive'],
     queryFn: fetchComprehensiveDashboard,
     staleTime: opts.staleTime,
-    enabled: opts.initialFetch,
+    enabled: opts.initialFetch && canViewDashboard && !permissionsLoading,
+    retry: (failureCount, error) => {
+      // Don't retry if it's a permission error (401/403)
+      if (error?.response?.status === 401 || error?.response?.status === 403) {
+        return false;
+      }
+      return failureCount < 3;
+    },
     onError: (error) => {
-      console.error('Failed to fetch dashboard data:', error);
-      toast.error('Falha ao carregar dados do dashboard', errorToastObject);
+      // Only show error toast if it's not a permission issue
+      if (error?.response?.status !== 401 && error?.response?.status !== 403) {
+        console.error('Failed to fetch dashboard data:', error);
+        toast.error('Falha ao carregar dados do dashboard', errorToastObject);
+      }
     }
   });
 

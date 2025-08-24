@@ -9,7 +9,7 @@ passport.use(new MicrosoftStrategy(
         clientID: process.env.MICROSOFT_CLIENT_ID,
         clientSecret: process.env.MICROSOFT_CLIENT_SECRET,
         callbackURL: process.env.NODE_ENV === 'production' 
-            ? "https://sistemagfc.onrender.com/api/ma/callback"
+            ? "https://sistemagfc-1.onrender.com/api/ma/callback"
             : "http://localhost:5000/api/ma/callback",
         passReqToCallback: true,
         scope: ['user.read', 'openid', 'profile', 'email']

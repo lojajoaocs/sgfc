@@ -37,6 +37,24 @@ export const usePermissions = () => {
   }, []);
 
   useEffect(() => {
+    // Listen for login event to avoid redundant API call
+    const handleUserLoggedIn = (event) => {
+      const user = event.detail;
+      const userCapacidades = user?.capacidades || [];
+      const capacidadesArray = capacidades(userCapacidades);
+      const isAdmin = capacidadesArray.some(cap => cap.nome === 'ADMIN');
+      
+      setPermissionState({
+        isAdmin,
+        capacidadesArray,
+        isLoading: false,
+        user
+      });
+    };
+
+    window.addEventListener('user-logged-in', handleUserLoggedIn);
+
+    // Initial check
     const token = localStorage.getItem('token');
     if (token) {
       checkAdminStatus();
@@ -48,6 +66,10 @@ export const usePermissions = () => {
         user: null
       });
     }
+
+    return () => {
+      window.removeEventListener('user-logged-in', handleUserLoggedIn);
+    };
   }, [checkAdminStatus]);
   
   // Re-check permissions when token changes

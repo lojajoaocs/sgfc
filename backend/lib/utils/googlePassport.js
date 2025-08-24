@@ -9,7 +9,7 @@ passport.use(new GoogleStrategy(
         clientID: process.env.GOOGLE_CLIENT_ID,
         clientSecret: process.env.GOOGLE_CLIENT_SECRET,
         callbackURL: process.env.NODE_ENV === 'production' 
-            ? "https://sistemagfc.onrender.com/api/ga/callback"
+            ? "https://sistemagfc-1.onrender.com/api/ga/callback"
             : "http://localhost:5000/api/ga/callback",
         passReqToCallback: true,
         scope: ['profile', 'email']

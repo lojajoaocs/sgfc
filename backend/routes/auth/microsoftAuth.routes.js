@@ -42,7 +42,9 @@ router.get('/callback', passport.authenticate('microsoft', {
       });
 
       // Redirect to frontend with token
-      const frontendUrl = process.env.CLIENT_URL || "https://sistemagfc-1.onrender.com";
+      const frontendUrl = process.env.NODE_ENV === 'production' 
+        ? (process.env.CLIENT_URL || "https://sistemagfc-1.onrender.com")
+        : "http://localhost:3000";
       res.redirect(`${frontendUrl}/?token=${token}`);
     } catch (error) {
       next(error);
