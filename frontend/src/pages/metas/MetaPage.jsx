@@ -11,6 +11,21 @@ import { formatCurrency } from '../../utils/formattDateCurrency';
 import AdvancedExportButtons from '../../components/export/AdvancedExportButtons';
 import EnhancedDataTable from '../../components/common/EnhancedDataTable';
 
+// Utility function for responsive text sizing
+const getResponsiveTextClass = (value, baseSize = 'text-2xl') => {
+    const text = String(value || '');
+    const length = text.length;
+    
+    if (baseSize === 'text-2xl') {
+        if (length <= 8) return 'text-2xl';
+        if (length <= 12) return 'text-lg';
+        if (length <= 16) return 'text-base';
+        if (length <= 20) return 'text-sm';
+        return 'text-xs';
+    }
+    return baseSize;
+};
+
 // Toast confirmation component
 const ToastWithConfirmation = ({ closeToast, onConfirm, metaName }) => (
     <div>
@@ -60,6 +75,7 @@ export default function MetaPage() {
     // Local state for modals
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [selectedMetaId, setSelectedMetaId] = useState(null);
+    const [selectedMeta, setSelectedMeta] = useState(null);
 
     // State for expandable rows
     const [expandedRowId, setExpandedRowId] = useState(null);
@@ -206,13 +222,18 @@ export default function MetaPage() {
             return;
         }
 
+        console.log('MetaPage: Editing meta:', meta);
+        console.log('MetaPage: Meta loja_campanha:', meta.loja_campanha);
+        
         setSelectedMetaId(meta.id);
+        setSelectedMeta(meta);
         setIsModalOpen(true);
     }, [checkPermission]);
 
     const handleCloseModal = useCallback(() => {
         setIsModalOpen(false);
         setSelectedMetaId(null);
+        setSelectedMeta(null);
     }, []);
 
     const handleSaveMeta = useCallback(() => {
@@ -530,13 +551,13 @@ export default function MetaPage() {
                                         <span className="text-gray-500">Desafio:</span>
                                         <span className="font-medium">
                                             {meta.desafio_percentual || 30}% ({(valorMeta * (1 + (meta.desafio_percentual || 30) / 100)).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })})
-                                        </span>
+                                         </span>
                                     </div>
                                     <div className="flex justify-between">
                                         <span className="text-gray-500">Super Meta:</span>
                                         <span className="font-medium">
                                             {meta.super_meta_percentual || 50}% ({(valorMeta * (1 + (meta.super_meta_percentual || 50) / 100)).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })})
-                                        </span>
+                                         </span>
                                     </div>
                                     <div className="flex justify-between">
                                         <span className="text-gray-500">Período:</span>
@@ -609,7 +630,9 @@ export default function MetaPage() {
                             <FaChartLine className="text-primary" />
                             <h3 className="card-title text-sm">Total de Metas</h3>
                         </div>
-                        <p className="text-2xl font-bold text-primary">{formatCurrency(grandTotal.meta)}</p>
+                        <p className={`${getResponsiveTextClass(formatCurrency(grandTotal.meta))} font-bold text-primary break-words leading-tight`}>
+                            {formatCurrency(grandTotal.meta)}
+                        </p>
                     </div>
                 </div>
                 <div className="card bg-base-200 shadow-sm">
@@ -618,7 +641,9 @@ export default function MetaPage() {
                             <FaChartLine className="text-success" />
                             <h3 className="card-title text-sm">Total Realizado</h3>
                         </div>
-                        <p className="text-2xl font-bold text-success">{formatCurrency(grandTotal.realizado)}</p>
+                        <p className={`${getResponsiveTextClass(formatCurrency(grandTotal.realizado))} font-bold text-success break-words leading-tight`}>
+                            {formatCurrency(grandTotal.realizado)}
+                        </p>
                     </div>
                 </div>
                 <div className="card bg-base-200 shadow-sm">
@@ -643,7 +668,7 @@ export default function MetaPage() {
                             <FaCheck className="text-success" />
                             <h3 className="card-title text-sm">Metas Atingidas</h3>
                         </div>
-                        <p className="text-2xl font-bold text-success">
+                        <p className={`${getResponsiveTextClass(grandTotal.achievements.completa + grandTotal.achievements.desafio + grandTotal.achievements.super)} font-bold text-success break-words leading-tight`}>
                             {grandTotal.achievements.completa + grandTotal.achievements.desafio + grandTotal.achievements.super}
                         </p>
                     </div>
@@ -654,7 +679,9 @@ export default function MetaPage() {
                             <FaTrophy className="text-secondary" />
                             <h3 className="card-title text-sm">Super Metas</h3>
                         </div>
-                        <p className="text-2xl font-bold text-secondary">{grandTotal.achievements.super}</p>
+                        <p className={`${getResponsiveTextClass(grandTotal.achievements.super)} font-bold text-secondary break-words leading-tight`}>
+                            {grandTotal.achievements.super}
+                        </p>
                     </div>
                 </div>
                 <div className="card bg-base-200 shadow-sm">
@@ -663,7 +690,9 @@ export default function MetaPage() {
                             <FaFire className="text-warning" />
                             <h3 className="card-title text-sm">Desafios</h3>
                         </div>
-                        <p className="text-2xl font-bold text-warning">{grandTotal.achievements.desafio}</p>
+                        <p className={`${getResponsiveTextClass(grandTotal.achievements.desafio)} font-bold text-warning break-words leading-tight`}>
+                            {grandTotal.achievements.desafio}
+                        </p>
                     </div>
                 </div>
             </div>
@@ -730,6 +759,7 @@ export default function MetaPage() {
                         isOpen={isModalOpen}
                         onClose={handleCloseModal}
                         metaId={selectedMetaId}
+                        meta={selectedMeta}
                         onSave={handleSaveMeta}
                     />
                 </div>

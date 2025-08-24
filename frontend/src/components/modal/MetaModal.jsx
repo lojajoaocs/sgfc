@@ -41,17 +41,20 @@ const ToastWithConfirmation = ({ closeToast, onConfirm }) => (
     </div>
 );
 
-export default function MetaModal({ isOpen, onClose, metaId, onSave }) {
+export default function MetaModal({ isOpen, onClose, metaId, meta, onSave }) {
     // Use hooks for data
     const { lojas } = useLojas();
     const { campanhas } = useCampanhas();
     const { useMetaById, createMeta, updateMeta, metas } = useMetas();
 
-    // Fetch meta details using the hook if metaId is provided
+    // Fetch meta details using the hook if metaId is provided and meta prop is not available
     const {
-        data: metaData,
+        data: fetchedMetaData,
         isLoading: isLoadingMeta
-    } = useMetaById(metaId);
+    } = useMetaById(metaId && !meta ? metaId : null);
+    
+    // Use the provided meta prop if available, otherwise use fetched data
+    const metaData = meta || fetchedMetaData;
 
     // State for submission
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -79,20 +82,32 @@ export default function MetaModal({ isOpen, onClose, metaId, onSave }) {
     const [originalData, setOriginalData] = useState(null);
 
     // Use the availableCampanhasForLoja hook when loja_id changes
+    // For editing, use the loja_id from metaData if available, otherwise use formData
+    const lojaIdForCampanhas = metaId && metaData ? 
+        (metaData.loja_campanha?.loja_id || formData.loja_id) : 
+        formData.loja_id;
+    
     const { data: availableCampanhasData = [], isLoading: isLoadingAvailableCampanhas } =
-        useLojas().useAvailableCampanhasForLoja(formData.loja_id);
+        useLojas().useAvailableCampanhasForLoja(lojaIdForCampanhas);
 
     // Memoize the available campaigns to prevent infinite loops
     const availableCampanhas = useMemo(() => {
+        console.log('MetaModal: availableCampanhasData:', availableCampanhasData);
+        console.log('MetaModal: formData.loja_id:', formData.loja_id);
+        
         if (availableCampanhasData.length > 0) {
             // If editing an existing meta, also include the current campaign if not already included
             if (metaId && metaData && metaData.loja_campanha?.campanha_id) {
                 const currentCampanhaId = metaData.loja_campanha.campanha_id;
                 const currentCampanhaIncluded = availableCampanhasData.some(c => c.id === currentCampanhaId);
 
+                console.log('MetaModal: Current campanha ID:', currentCampanhaId);
+                console.log('MetaModal: Current campanha included?', currentCampanhaIncluded);
+
                 if (!currentCampanhaIncluded) {
                     // Find the current campaign in the full list
                     const currentCampanha = campanhas.find(c => c.id === currentCampanhaId);
+                    console.log('MetaModal: Found current campanha in full list:', currentCampanha);
                     if (currentCampanha) {
                         return [...availableCampanhasData, currentCampanha];
                     }
@@ -102,8 +117,15 @@ export default function MetaModal({ isOpen, onClose, metaId, onSave }) {
             return availableCampanhasData;
         }
 
+        // If no available campaigns for the loja, but we're editing and have a campanha, include it
+        if (metaId && metaData && metaData.loja_campanha?.campanha_id) {
+            const currentCampanha = campanhas.find(c => c.id === metaData.loja_campanha.campanha_id);
+            console.log('MetaModal: No available campaigns, using current:', currentCampanha);
+            return currentCampanha ? [currentCampanha] : [];
+        }
+
         return [];
-    }, [availableCampanhasData, metaId, metaData, campanhas]);
+    }, [availableCampanhasData, metaId, metaData, campanhas, formData.loja_id]);
 
     // Process meta data when it's loaded
     useEffect(() => {
@@ -130,6 +152,7 @@ export default function MetaModal({ isOpen, onClose, metaId, onSave }) {
                 });
 
                 setFormData(formattedData);
+                console.log('MetaModal: FormData after setFormData:', formattedData);
                 setOriginalData(formattedData);
 
                 // Handle the valor field
@@ -214,7 +237,22 @@ export default function MetaModal({ isOpen, onClose, metaId, onSave }) {
                 setDisplayValueRealizado('0,00');
             }
         }
-    }, [isOpen, metaId, metaData]);
+    }, [isOpen, metaId, metaData, meta]);
+
+    // Ensure campanha_id is set when available campaigns are loaded
+    useEffect(() => {
+        if (metaId && metaData && availableCampanhas.length > 0) {
+            const expectedCampanhaId = metaData.loja_campanha?.campanha_id;
+            if (expectedCampanhaId && formData.campanha_id !== expectedCampanhaId) {
+                // Check if the expected campaign is in the available list
+                const campaignExists = availableCampanhas.some(c => c.id === expectedCampanhaId);
+                if (campaignExists) {
+                    console.log('MetaModal: Setting campanha_id from metaData:', expectedCampanhaId);
+                    setFormData(prev => ({ ...prev, campanha_id: expectedCampanhaId }));
+                }
+            }
+        }
+    }, [metaId, metaData, availableCampanhas, formData.campanha_id]);
 
     const hasDataChanged = useCallback(() => {
         if (!originalData) return true;
