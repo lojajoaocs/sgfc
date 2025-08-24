@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { BsGoogle } from "react-icons/bs";
 import { BsMicrosoft } from 'react-icons/bs';
 import logo from '../../assets/sgccs1.jpeg';
@@ -8,6 +9,7 @@ import Loading from '../../components/Loading';
 import { toast } from 'react-toastify';
 
 export default function LoginPage () {
+    const navigate = useNavigate();
     const [isLogin, setIsLogin] = useState(true);
     const [isLoading, setIsLoading] = useState(false);
     const [formData, setFormData] = useState({
@@ -50,21 +52,8 @@ export default function LoginPage () {
             localStorage.setItem('token', token);
             
             try {
-                // Force a page reload to ensure authentication state is properly loaded
-                console.log('Social login successful, reloading page for proper auth state...');
-                
-                // Trigger storage event to force usePermissions hook to reload
-                window.dispatchEvent(new StorageEvent('storage', {
-                    key: 'token',
-                    newValue: token
-                }));
-                
-                // Small delay to allow hooks to process, then redirect
-                setTimeout(() => {
-                    console.log('Attempting redirect to /admin...');
-                    // Force proper SPA routing by using window.location.replace
-                    window.location.replace(window.location.origin + '/admin');
-                }, 500);
+                console.log('Social login successful, redirecting to admin...');
+                navigate('/admin', { replace: true });
             } catch (error) {
                 console.error('Social login error:', error);
                 toast.error('Error processing login: ' + error.message, {
@@ -107,27 +96,9 @@ export default function LoginPage () {
             console.log('Success:', response.data);
             localStorage.setItem('token', response.data.token);
             
-            // Force a page reload to ensure authentication state is properly loaded
-            // This is more reliable than trying to sync states
             if (response.data.user) {
-                console.log('Login successful, reloading page for proper auth state...');
-                
-                // Trigger storage event to force usePermissions hook to reload
-                window.dispatchEvent(new StorageEvent('storage', {
-                    key: 'token',
-                    newValue: response.data.token
-                }));
-                
-                // Add debug logs
-                console.log('Token saved:', response.data.token);
-                console.log('Current URL before redirect:', window.location.href);
-                
-                // Small delay to allow hooks to process, then redirect
-                setTimeout(() => {
-                    console.log('Attempting redirect to /admin...');
-                    // Force proper SPA routing by using window.location.replace
-                    window.location.replace(window.location.origin + '/admin');
-                }, 500);
+                console.log('Login successful, redirecting to admin...');
+                navigate('/admin', { replace: true });
             }
 
         } catch (error) {

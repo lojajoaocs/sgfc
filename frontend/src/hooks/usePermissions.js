@@ -19,8 +19,6 @@ export const usePermissions = () => {
       const userCapacidades = response.data?.user?.capacidades || [];
       const capacidadesArray = capacidades(userCapacidades);
       
-      console.log('usePermissions: Admin check completed:', { isAdmin, user: !!user });
-      
       setPermissionState({
         isAdmin,
         capacidadesArray,
@@ -29,7 +27,6 @@ export const usePermissions = () => {
       });
     } catch (error) {
       console.error('Failed to check admin status:', error);
-      console.log('usePermissions: Setting user to null due to error');
       setPermissionState({
         isAdmin: false,
         capacidadesArray: [],
@@ -57,7 +54,6 @@ export const usePermissions = () => {
   useEffect(() => {
     const handleStorageChange = () => {
       const token = localStorage.getItem('token');
-      console.log('usePermissions: Storage change detected, token exists:', !!token);
       if (token) {
         checkAdminStatus();
       }
