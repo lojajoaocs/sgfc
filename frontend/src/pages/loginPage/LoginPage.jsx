@@ -61,8 +61,10 @@ export default function LoginPage () {
                 
                 // Small delay to allow hooks to process, then redirect
                 setTimeout(() => {
-                    window.location.href = '/admin';
-                }, 200);
+                    console.log('Attempting redirect to /admin...');
+                    // Force proper SPA routing by using window.location.replace
+                    window.location.replace(window.location.origin + '/admin');
+                }, 500);
             } catch (error) {
                 console.error('Social login error:', error);
                 toast.error('Error processing login: ' + error.message, {
@@ -123,7 +125,8 @@ export default function LoginPage () {
                 // Small delay to allow hooks to process, then redirect
                 setTimeout(() => {
                     console.log('Attempting redirect to /admin...');
-                    window.location.href = '/admin';
+                    // Force proper SPA routing by using window.location.replace
+                    window.location.replace(window.location.origin + '/admin');
                 }, 500);
             }
 

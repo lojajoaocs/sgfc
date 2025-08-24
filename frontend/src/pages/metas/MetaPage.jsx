@@ -465,7 +465,7 @@ export default function MetaPage() {
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                         {/* Basic Information */}
                         <div className="card bg-base-100 shadow-sm">
-                            <div className="card-body p-3">
+                            <div className="card-body p-2 sm:p-3">
                                 <h3 className="text-xs font-bold flex items-center gap-1 mb-1">
                                     <FaTable className="text-primary" size={10} />
                                     Informações Básicas
@@ -492,7 +492,7 @@ export default function MetaPage() {
 
                         {/* Progress Information */}
                         <div className="card bg-base-100 shadow-sm">
-                            <div className="card-body p-3">
+                            <div className="card-body p-2 sm:p-3">
                                 <h3 className="text-xs font-bold flex items-center gap-1 mb-1">
                                     <FaChartLine className="text-success" size={10} />
                                     Progresso
@@ -529,7 +529,7 @@ export default function MetaPage() {
 
                         {/* Achievement Thresholds */}
                         <div className="card bg-base-100 shadow-sm">
-                            <div className="card-body p-3">
+                            <div className="card-body p-2 sm:p-3">
                                 <h3 className="text-xs font-bold flex items-center gap-1 mb-1">
                                     <FaTrophy className="text-secondary" size={10} />
                                     Metas Adicionais
@@ -588,9 +588,9 @@ export default function MetaPage() {
     }), [expandedRowId, handleRowClick, getMetaStatus, handleEditMeta, openDeleteModal, checkPermission, calculateProgress]);
 
     return (
-        <div className="p-2 md:p-4 max-w-screen-lg mx-auto">
+        <div className="p-1 sm:p-2 md:p-4 w-full max-w-full overflow-x-hidden">
             {/* Period Filter Buttons */}
-            <div className="flex flex-wrap gap-2 justify-center mb-3">
+            <div className="flex flex-wrap gap-1 sm:gap-2 justify-center mb-2 sm:mb-3">
                 <button
                     className={`btn btn-xs ${periodFilter === 'current' ? 'btn-primary' : 'btn-outline'}`}
                     onClick={() => setPeriodFilter('current')}
@@ -612,34 +612,40 @@ export default function MetaPage() {
             </div>
             
             {/* Summary Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2 mb-4">
-                <div className="card bg-base-200 shadow-sm">
-                    <div className="card-body p-3">
+            <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-1 sm:gap-2 mb-2 sm:mb-4 auto-rows-fr">
+                <div className="card bg-base-200 shadow-sm min-h-0">
+                    <div className="card-body p-2 sm:p-3">
                         <div className="flex items-center gap-2">
                             <FaChartLine className="text-primary" />
-                            <h3 className="card-title text-sm">Total de Metas</h3>
+                            <h3 className="card-title text-xs sm:text-sm">
+                                <span className="hidden sm:inline">Total de </span>Metas
+                            </h3>
                         </div>
                         <p className={`${getResponsiveTextClass(formatCurrency(grandTotal.meta))} font-bold text-primary break-words leading-tight`}>
                             {formatCurrency(grandTotal.meta)}
                         </p>
                     </div>
                 </div>
-                <div className="card bg-base-200 shadow-sm">
-                    <div className="card-body p-3">
+                <div className="card bg-base-200 shadow-sm min-h-0">
+                    <div className="card-body p-2 sm:p-3">
                         <div className="flex items-center gap-2">
                             <FaChartLine className="text-success" />
-                            <h3 className="card-title text-sm">Total Realizado</h3>
+                            <h3 className="card-title text-xs sm:text-sm">
+                                <span className="hidden sm:inline">Total </span>Realizado
+                            </h3>
                         </div>
                         <p className={`${getResponsiveTextClass(formatCurrency(grandTotal.realizado))} font-bold text-success break-words leading-tight`}>
                             {formatCurrency(grandTotal.realizado)}
                         </p>
                     </div>
                 </div>
-                <div className="card bg-base-200 shadow-sm">
-                    <div className="card-body p-3">
+                <div className="card bg-base-200 shadow-sm min-h-0">
+                    <div className="card-body p-2 sm:p-3">
                         <div className="flex items-center gap-2">
                             <FaChartLine className="text-info" />
-                            <h3 className="card-title text-sm">Progresso Geral</h3>
+                            <h3 className="card-title text-xs sm:text-sm">
+                                <span className="hidden sm:inline">Progresso </span>Geral
+                            </h3>
                         </div>
                         <div className="flex items-center gap-2">
                             <progress
@@ -651,33 +657,35 @@ export default function MetaPage() {
                         </div>
                     </div>
                 </div>
-                <div className="card bg-base-200 shadow-sm">
-                    <div className="card-body p-3">
+                <div className="card bg-base-200 shadow-sm min-h-0">
+                    <div className="card-body p-2 sm:p-3">
                         <div className="flex items-center gap-2">
                             <FaCheck className="text-success" />
-                            <h3 className="card-title text-sm">Metas Atingidas</h3>
+                            <h3 className="card-title text-xs sm:text-sm">
+                                <span className="hidden sm:inline">Metas </span>Atingidas
+                            </h3>
                         </div>
                         <p className={`${getResponsiveTextClass(grandTotal.achievements.completa + grandTotal.achievements.desafio + grandTotal.achievements.super)} font-bold text-success break-words leading-tight`}>
                             {grandTotal.achievements.completa + grandTotal.achievements.desafio + grandTotal.achievements.super}
                         </p>
                     </div>
                 </div>
-                <div className="card bg-base-200 shadow-sm">
-                    <div className="card-body p-3">
+                <div className="card bg-base-200 shadow-sm min-h-0">
+                    <div className="card-body p-2 sm:p-3">
                         <div className="flex items-center gap-2">
                             <FaTrophy className="text-secondary" />
-                            <h3 className="card-title text-sm">Super Metas</h3>
+                            <h3 className="card-title text-xs sm:text-sm">Super Metas</h3>
                         </div>
                         <p className={`${getResponsiveTextClass(grandTotal.achievements.super)} font-bold text-secondary break-words leading-tight`}>
                             {grandTotal.achievements.super}
                         </p>
                     </div>
                 </div>
-                <div className="card bg-base-200 shadow-sm">
-                    <div className="card-body p-3">
+                <div className="card bg-base-200 shadow-sm min-h-0">
+                    <div className="card-body p-2 sm:p-3">
                         <div className="flex items-center gap-2">
                             <FaFire className="text-warning" />
-                            <h3 className="card-title text-sm">Desafios</h3>
+                            <h3 className="card-title text-xs sm:text-sm">Desafios</h3>
                         </div>
                         <p className={`${getResponsiveTextClass(grandTotal.achievements.desafio)} font-bold text-warning break-words leading-tight`}>
                             {grandTotal.achievements.desafio}
@@ -687,7 +695,7 @@ export default function MetaPage() {
             </div>
 
             {/* Export Buttons */}
-            <div className="flex justify-end mb-4">
+            <div className="flex justify-end mb-2 sm:mb-4">
                 <AdvancedExportButtons
                     data={filteredMetas}
                     fileName="metas"
