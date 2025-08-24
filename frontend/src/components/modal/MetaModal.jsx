@@ -118,7 +118,7 @@ export default function MetaModal({ isOpen, onClose, metaId, onSave }) {
                     loja_id: metaData.lojaCampanha?.loja_id || '',
                     campanha_id: metaData.lojaCampanha?.campanha_id || '',
                     desafio_percentual: metaData.desafio_percentual || 30,
-                    super_meta_percentual: metaData.super_meta_percentual || 50
+                    super_meta_percentual: metaData.super_meta_percentual || 30
                 };
 
                 setFormData(formattedData);
@@ -486,8 +486,8 @@ export default function MetaModal({ isOpen, onClose, metaId, onSave }) {
     const isLoading = isLoadingMeta || isSubmitting || isLoadingAvailableCampanhas;
 
     return (
-        <dialog open={isOpen} className="modal modal-bottom sm:modal-middle">
-            <div className="modal-box max-w-xl">
+        <dialog open={isOpen} className="modal modal-middle">
+            <div className="modal-box max-w-xl mx-4 my-8 max-h-[90vh] overflow-y-auto">
                 <div className="flex justify-between items-center mb-3">
                     <h3 className="text-lg font-bold">
                         {metaId ? 'Editar Meta' : 'Nova Meta'}
@@ -613,23 +613,6 @@ export default function MetaModal({ isOpen, onClose, metaId, onSave }) {
                                 {errors.valor_realizado && <span className="text-error text-xs mt-1">{errors.valor_realizado}</span>}
                             </div>
 
-                            {/* Desafio Percentual */}
-                            <div className="form-control">
-                                <label className="label py-1">
-                                    <span className="label-text text-xs">Percentual de Desafio (%)</span>
-                                </label>
-                                <input
-                                    type="number"
-                                    name="desafio_percentual"
-                                    value={formData.desafio_percentual}
-                                    onChange={handleChange}
-                                    min="0"
-                                    max="100"
-                                    className={`input input-bordered input-sm w-full ${errors.desafio_percentual ? 'input-error' : ''}`}
-                                />
-                                {errors.desafio_percentual && <span className="text-error text-xs mt-1">{errors.desafio_percentual}</span>}
-                            </div>
-
                             {/* Super Meta Percentual */}
                             <div className="form-control">
                                 <label className="label py-1">
@@ -645,6 +628,23 @@ export default function MetaModal({ isOpen, onClose, metaId, onSave }) {
                                     className={`input input-bordered input-sm w-full ${errors.super_meta_percentual ? 'input-error' : ''}`}
                                 />
                                 {errors.super_meta_percentual && <span className="text-error text-xs mt-1">{errors.super_meta_percentual}</span>}
+                            </div>
+
+                            {/* Desafio Percentual */}
+                            <div className="form-control">
+                                <label className="label py-1">
+                                    <span className="label-text text-xs">Percentual de Desafio (%)</span>
+                                </label>
+                                <input
+                                    type="number"
+                                    name="desafio_percentual"
+                                    value={formData.desafio_percentual}
+                                    onChange={handleChange}
+                                    min="0"
+                                    max="100"
+                                    className={`input input-bordered input-sm w-full ${errors.desafio_percentual ? 'input-error' : ''}`}
+                                />
+                                {errors.desafio_percentual && <span className="text-error text-xs mt-1">{errors.desafio_percentual}</span>}
                             </div>
 
                             {/* Data Inicial */}

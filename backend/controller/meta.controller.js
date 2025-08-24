@@ -131,7 +131,7 @@ export const createMeta = async (req, res, next) => {
         // Start a transaction to handle both LojaCampanha and Meta creation
         const result = await prisma.$transaction(async (prisma) => {
             // 1. Find or create the LojaCampanha record
-            let lojaCampanha = await prisma.lojaCampanha.findFirst({
+            let lojaCampanha = await prisma.loja_campanha.findFirst({
                 where: {
                     loja_id: loja_id,
                     campanha_id: campanha_id
@@ -139,7 +139,7 @@ export const createMeta = async (req, res, next) => {
             });
             
             if (!lojaCampanha) {
-                lojaCampanha = await prisma.lojaCampanha.create({
+                lojaCampanha = await prisma.loja_campanha.create({
                     data: {
                         loja_id: loja_id,
                         campanha_id: campanha_id

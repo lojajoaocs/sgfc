@@ -1,16 +1,13 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { BsGoogle } from "react-icons/bs";
 import { BsMicrosoft } from 'react-icons/bs';
 import logo from '../../assets/sgccs1.jpeg';
 import { instance } from '../../services/axios';
 
-import { userService } from '../../services/userService';
 import Loading from '../../components/Loading';
 import { toast } from 'react-toastify';
 
 export default function LoginPage () {
-    const navigate = useNavigate();
     const [isLogin, setIsLogin] = useState(true);
     const [isLoading, setIsLoading] = useState(false);
     const [formData, setFormData] = useState({
@@ -53,22 +50,9 @@ export default function LoginPage () {
             localStorage.setItem('token', token);
             
             try {
-                // Small delay to ensure token is set before making admin check
-                await new Promise(resolve => setTimeout(resolve, 100));
-                
-                const response = await userService.checkIsAdmin();
-                const userIsAdmin = response.data?.isAdmin || false;
-                
-                console.log('Social login admin check:', { userIsAdmin, response: response.data });
-                
-                // Use replace: true to prevent back navigation issues
-                if (userIsAdmin) {
-                    console.log('Social login: Redirecting to admin...');
-                    setTimeout(() => navigate('/admin', { replace: true }), 50);
-                } else {
-                    console.log('Social login: Redirecting to home...');
-                    setTimeout(() => navigate('/home', { replace: true }), 50);
-                }
+                // Force a page reload to ensure authentication state is properly loaded
+                console.log('Social login successful, reloading page for proper auth state...');
+                window.location.href = '/admin';
             } catch (error) {
                 console.error('Social login error:', error);
                 toast.error('Error processing login: ' + error.message, {
@@ -110,22 +94,12 @@ export default function LoginPage () {
             const response = await instance.post(`auth/${endpoint}`, formData);
             console.log('Success:', response.data);
             localStorage.setItem('token', response.data.token);
-
-            // Small delay to ensure token is set before making admin check
-            await new Promise(resolve => setTimeout(resolve, 100));
             
-            const adminResponse = await userService.checkIsAdmin();
-            const userIsAdmin = adminResponse.data?.isAdmin || false;
-            
-            console.log('Admin check result:', { userIsAdmin, response: adminResponse.data });
-
-            // Use replace: true to prevent back navigation issues
-            if (userIsAdmin) {
-                console.log('Redirecting to admin...');
-                setTimeout(() => navigate('/admin', { replace: true }), 50);
-            } else {
-                console.log('Redirecting to home...');
-                setTimeout(() => navigate('/home', { replace: true }), 50);
+            // Force a page reload to ensure authentication state is properly loaded
+            // This is more reliable than trying to sync states
+            if (response.data.user) {
+                console.log('Login successful, reloading page for proper auth state...');
+                window.location.href = '/admin';
             }
 
         } catch (error) {
@@ -150,7 +124,7 @@ export default function LoginPage () {
     return (
         <>
             {(isLoading) && (
-                <Loading />
+                <Loading overlay={true} />
             )}
 
             <div className=' bg-yellow-950'>

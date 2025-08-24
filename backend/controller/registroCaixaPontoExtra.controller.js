@@ -1,5 +1,6 @@
 import prisma from '../db/db.js';
 import { centsToMoney, stringToCentsBRL } from "../services/moneyToCents.service.js";
+import { updateMetasRealizadoForCaixa } from "../services/metaUpdate.service.js";
 
 export const getRegistroCaixaPontoExtra = async (req, res, next) => {
     const { id } = req.body;
@@ -88,6 +89,10 @@ export const createRegistroCaixaPontoExtra = async (req, res, next) => {
                 tipo_pagamento_id: tipo_pagamento_id
             }
         });
+
+        // Update meta valor_realizado if applicable
+        await updateMetasRealizadoForCaixa(pontoExtra.loja_id, dataRegistro);
+
         return res.status(201).json(newRegister);
     } catch (error) {
         next(error);

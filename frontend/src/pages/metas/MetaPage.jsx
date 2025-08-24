@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useMemo, useEffect } from 'react';
-import { FaPlus, FaChartLine, FaCalendarAlt, FaTrophy, FaCheck, FaTable } from 'react-icons/fa';
+import { FaPlus, FaChartLine, FaCalendarAlt, FaTrophy, FaCheck, FaTable, FaFire } from 'react-icons/fa';
 import Loading from '../../components/Loading';
 import MetaModal from '../../components/modal/MetaModal';
 import { useMetas } from '../../hooks/useMetas';
@@ -63,9 +63,52 @@ export default function MetaPage() {
 
     // State for expandable rows
     const [expandedRowId, setExpandedRowId] = useState(null);
+    
+    // State for period filter
+    const [periodFilter, setPeriodFilter] = useState('current'); // 'current', 'lastMonth', 'currentYear'
 
     // Determine if we're in a loading state
     const isLoading = isLoadingMetas || isLoadingLojas || isLoadingCampanhas;
+
+    // Filter metas by period
+    const metasFilteredByPeriod = useMemo(() => {
+        if (!filteredMetas) return [];
+        
+        const now = new Date();
+        const currentDate = now.toISOString().split('T')[0];
+        
+        return filteredMetas.filter(meta => {
+            const dataInicial = new Date(meta.data_inicial).toISOString().split('T')[0];
+            const dataFinal = new Date(meta.data_final).toISOString().split('T')[0];
+            
+            switch (periodFilter) {
+                case 'current':
+                    // Show metas where current date is within the period
+                    return currentDate >= dataInicial && currentDate <= dataFinal;
+                
+                case 'lastMonth':
+                    // Show metas from last month
+                    const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+                    const lastMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0);
+                    const lastMonthStart = lastMonth.toISOString().split('T')[0];
+                    const lastMonthEndStr = lastMonthEnd.toISOString().split('T')[0];
+                    
+                    // Meta period overlaps with last month
+                    return !(dataFinal < lastMonthStart || dataInicial > lastMonthEndStr);
+                
+                case 'currentYear':
+                    // Show metas from current year
+                    const yearStart = `${now.getFullYear()}-01-01`;
+                    const yearEnd = `${now.getFullYear()}-12-31`;
+                    
+                    // Meta period overlaps with current year
+                    return !(dataFinal < yearStart || dataInicial > yearEnd);
+                
+                default:
+                    return true;
+            }
+        });
+    }, [filteredMetas, periodFilter]);
 
     useEffect(() => {
         console.log("expandedRowId changed to:", expandedRowId);
@@ -233,7 +276,7 @@ export default function MetaPage() {
         let achievementCounts = { super: 0, desafio: 0, completa: 0 };
         let lojasWithMetas = new Set();
 
-        filteredMetas.forEach(meta => {
+        metasFilteredByPeriod.forEach(meta => {
             if (!meta.ativo) return;
 
             // Add loja to set
@@ -270,7 +313,7 @@ export default function MetaPage() {
             lojasCount: lojasWithMetas.size,
             progressPercentage: totalMeta > 0 ? (totalRealizado / totalMeta) * 100 : 0
         };
-    }, [filteredMetas, getMetaStatus]);
+    }, [metasFilteredByPeriod, getMetaStatus]);
 
     // Define columns for the EnhancedDataTable
     const columns = useMemo(() => [
@@ -534,8 +577,30 @@ export default function MetaPage() {
 
     return (
         <div className="p-2 md:p-4 max-w-screen-lg mx-auto">
+            {/* Period Filter Buttons */}
+            <div className="flex flex-wrap gap-2 justify-center mb-3">
+                <button
+                    className={`btn btn-xs ${periodFilter === 'current' ? 'btn-primary' : 'btn-outline'}`}
+                    onClick={() => setPeriodFilter('current')}
+                >
+                    Período Atual
+                </button>
+                <button
+                    className={`btn btn-xs ${periodFilter === 'lastMonth' ? 'btn-secondary' : 'btn-outline'}`}
+                    onClick={() => setPeriodFilter('lastMonth')}
+                >
+                    Mês Passado
+                </button>
+                <button
+                    className={`btn btn-xs ${periodFilter === 'currentYear' ? 'btn-accent' : 'btn-outline'}`}
+                    onClick={() => setPeriodFilter('currentYear')}
+                >
+                    Ano Atual
+                </button>
+            </div>
+            
             {/* Summary Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-2 mb-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2 mb-4">
                 <div className="card bg-base-200 shadow-sm">
                     <div className="card-body p-3">
                         <div className="flex items-center gap-2">
@@ -590,6 +655,15 @@ export default function MetaPage() {
                         <p className="text-2xl font-bold text-secondary">{grandTotal.achievements.super}</p>
                     </div>
                 </div>
+                <div className="card bg-base-200 shadow-sm">
+                    <div className="card-body p-3">
+                        <div className="flex items-center gap-2">
+                            <FaFire className="text-warning" />
+                            <h3 className="card-title text-sm">Desafios</h3>
+                        </div>
+                        <p className="text-2xl font-bold text-warning">{grandTotal.achievements.desafio}</p>
+                    </div>
+                </div>
             </div>
 
             {/* Export Buttons */}
@@ -604,6 +678,7 @@ export default function MetaPage() {
                     initialServerSide={true}
                     showOptions={true}
                     lojas={lojas}
+                    size="xs"
                 />
             </div>
 
@@ -628,6 +703,7 @@ export default function MetaPage() {
                         canCreate={checkPermission(['ADMIN', 'CREATE_META'])}
                         onCreateClick={handleNewMeta}
                         createButtonLabel="Nova Meta"
+                    className="btn-xs"
                         expandableConfig={expandableConfig}
                         searchPlaceholder="Buscar metas..."
                         containerWidth="w-full"

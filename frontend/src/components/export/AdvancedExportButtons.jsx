@@ -25,7 +25,9 @@ export default function AdvancedExportButtons({
     pontosExtra = [],
     vendasCorporativas = [],
     // For field exclusion
-    excludeFields = ['id', 'created_at', 'updated_at', 'deleted_at']
+    excludeFields = ['id', 'created_at', 'updated_at', 'deleted_at'],
+    // Button size
+    size = 'sm' // 'xs', 'sm', 'md', 'lg'
 }) {
 
     const [useServerSide, setUseServerSide] = useState(initialServerSide);
@@ -459,7 +461,7 @@ export default function AdvancedExportButtons({
             {showOptions ? (
                 <div className="flex gap-2">
                     <div className="dropdown dropdown-end">
-                        <label tabIndex={0} className="btn btn-sm btn-outline">
+                        <label tabIndex={0} className={`btn btn-${size} btn-outline`}>
                             <FaDownload className="mr-1" />
                             Exportar
                         </label>
@@ -488,7 +490,7 @@ export default function AdvancedExportButtons({
                 <div className="flex gap-2">
                     <button
                         onClick={handleExportExcel}
-                        className="btn btn-sm btn-outline"
+                        className={`btn btn-${size} btn-outline`}
                         disabled={disabled || isExporting}
                         title="Exportar para Excel"
                     >
@@ -498,7 +500,7 @@ export default function AdvancedExportButtons({
 
                     <button
                         onClick={handleExportPDF}
-                        className="btn btn-sm btn-outline"
+                        className={`btn btn-${size} btn-outline`}
                         disabled={disabled || isExporting}
                         title="Exportar para PDF"
                     >
@@ -509,7 +511,7 @@ export default function AdvancedExportButtons({
                     {useServerSide && (
                         <button
                             onClick={openFilterDialog}
-                            className="btn btn-sm btn-outline"
+                            className={`btn btn-${size} btn-outline`}
                             disabled={disabled || isExporting}
                             title="Filtros Avançados"
                         >

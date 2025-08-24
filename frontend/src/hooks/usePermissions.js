@@ -37,7 +37,30 @@ export const usePermissions = () => {
   }, []);
 
   useEffect(() => {
-    checkAdminStatus();
+    const token = localStorage.getItem('token');
+    if (token) {
+      checkAdminStatus();
+    } else {
+      setPermissionState({
+        isAdmin: false,
+        capacidadesArray: [],
+        isLoading: false,
+        user: null
+      });
+    }
+  }, [checkAdminStatus]);
+  
+  // Re-check permissions when token changes
+  useEffect(() => {
+    const handleStorageChange = () => {
+      const token = localStorage.getItem('token');
+      if (token) {
+        checkAdminStatus();
+      }
+    };
+    
+    window.addEventListener('storage', handleStorageChange);
+    return () => window.removeEventListener('storage', handleStorageChange);
   }, [checkAdminStatus]);
 
   const checkPermission = useCallback((requiredPermission = 'ADMIN') => {

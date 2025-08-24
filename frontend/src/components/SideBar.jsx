@@ -358,7 +358,7 @@ export default function Sidebar({ children, user }) {
 
   return (
     <div className="flex h-screen">
-      <div className={`fixed top-0 left-0 h-screen bg-base-200 text-white transition-all duration-300 ${isOpen ? 'w-60' : 'w-18'} shadow-lg`}>
+      <div className={`fixed top-0 left-0 h-full min-h-screen bg-base-200 text-white transition-all duration-300 ${isOpen ? 'w-60' : 'w-18'} shadow-lg flex flex-col z-40`}>
         {/* Toggle Button */}
         <button
           onClick={() => setIsOpen(!isOpen)}
@@ -397,7 +397,7 @@ export default function Sidebar({ children, user }) {
           )}
         </div>
         {/* Menu Items */}
-        <div className="py-4 overflow-y-auto">
+        <div className="py-4 overflow-y-auto flex-grow">
           {menuItems.map((item, index) => (
             <div key={index} className="relative group">
               {hasMenuPermission(item.permission) && (
@@ -484,7 +484,7 @@ export default function Sidebar({ children, user }) {
         </div>
 
         {/* Logout Button */}
-        <div className="absolute bottom-0 w-full border-t border-white pt-2">
+        <div className="border-t border-white pt-2 mt-auto">
           <div className="relative group">
             <button
               onClick={handleLogout}
@@ -506,7 +506,11 @@ export default function Sidebar({ children, user }) {
       </div>
 
       {/* Page Content */}
-      <div className="flex-1 p-4 ml-64 transition-all duration-300" style={{ marginLeft: isOpen ? '16rem' : '5rem' }}>
+      <div className={`flex-1 p-2 sm:p-4 transition-all duration-300 min-h-screen overflow-x-auto`} 
+           style={{ 
+             marginLeft: window.innerWidth >= 768 ? (isOpen ? '15rem' : '4.5rem') : '0.5rem',
+             paddingTop: window.innerWidth < 768 ? '1rem' : '1rem'
+           }}>
         {children}
       </div>
       {/* Modal with highest z-index and portal to root */}

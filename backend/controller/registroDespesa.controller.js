@@ -5,6 +5,7 @@ import path from 'path';
 import fs from 'fs';
 import { v4 as uuidv4 } from 'uuid';
 import { centsToMoney, stringToCentsBRL } from "../services/moneyToCents.service.js";
+import { updateMetasRealizadoForCaixa } from "../services/metaUpdate.service.js";
 
 // Helper functions for Cloudinary operations
 export const uploadToCloudinary = async (file) => {
@@ -98,6 +99,9 @@ export const createRegistroDespesa = async (req, res, next) => {
                 comprovante
             }
         });
+
+        // Update meta valor_realizado if applicable
+        await updateMetasRealizadoForCaixa(loja_id, dataRegistro);
 
         return res.status(201).json(newRegistro);
     } catch (error) {
