@@ -358,7 +358,7 @@ export default function Sidebar({ children, user }) {
 
   return (
     <div className="flex h-screen">
-      <div className={`fixed top-0 left-0 h-full min-h-screen bg-base-200 text-white transition-all duration-300 ${isOpen ? 'w-60' : 'w-18'} shadow-lg flex flex-col z-40`}>
+      <div className={`h-full min-h-screen bg-base-200 text-white transition-all duration-300 ${isOpen ? 'w-60' : 'w-18'} shadow-lg flex flex-col relative`}>
         {/* Toggle Button */}
         <button
           onClick={() => setIsOpen(!isOpen)}
@@ -506,11 +506,7 @@ export default function Sidebar({ children, user }) {
       </div>
 
       {/* Page Content */}
-      <div className={`flex-1 p-2 sm:p-4 transition-all duration-300 min-h-screen overflow-x-auto`} 
-           style={{ 
-             marginLeft: window.innerWidth >= 768 ? (isOpen ? '15rem' : '4.5rem') : '0.5rem',
-             paddingTop: window.innerWidth < 768 ? '1rem' : '1rem'
-           }}>
+      <div className="flex-1 p-2 sm:p-4 min-h-screen overflow-x-auto bg-base-100">
         {children}
       </div>
       {/* Modal with highest z-index and portal to root */}

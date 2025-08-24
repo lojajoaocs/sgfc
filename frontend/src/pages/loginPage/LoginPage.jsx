@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BsGoogle } from "react-icons/bs";
 import { BsMicrosoft } from 'react-icons/bs';
@@ -53,7 +53,10 @@ export default function LoginPage () {
             
             try {
                 console.log('Social login successful, redirecting to admin...');
-                navigate('/admin', { replace: true });
+                // Small delay to allow hooks to process the token
+                setTimeout(() => {
+                    navigate('/admin', { replace: true });
+                }, 100);
             } catch (error) {
                 console.error('Social login error:', error);
                 toast.error('Error processing login: ' + error.message, {
@@ -74,7 +77,7 @@ export default function LoginPage () {
     };
 
     // Check for token in URL when component mounts (for social login callback)
-    useState(() => {
+    useEffect(() => {
         const urlParams = new URLSearchParams(window.location.search);
         const token = urlParams.get('token');
         if (token) {
@@ -98,7 +101,10 @@ export default function LoginPage () {
             
             if (response.data.user) {
                 console.log('Login successful, redirecting to admin...');
-                navigate('/admin', { replace: true });
+                // Small delay to allow hooks to process the token
+                setTimeout(() => {
+                    navigate('/admin', { replace: true });
+                }, 100);
             }
 
         } catch (error) {
