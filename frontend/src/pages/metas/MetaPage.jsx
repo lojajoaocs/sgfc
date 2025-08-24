@@ -86,7 +86,7 @@ export default function MetaPage() {
                     // Show metas where current date is within the period
                     return currentDate >= dataInicial && currentDate <= dataFinal;
                 
-                case 'lastMonth':
+                case 'lastMonth': {
                     // Show metas from last month
                     const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
                     const lastMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0);
@@ -95,14 +95,16 @@ export default function MetaPage() {
                     
                     // Meta period overlaps with last month
                     return !(dataFinal < lastMonthStart || dataInicial > lastMonthEndStr);
+                }
                 
-                case 'currentYear':
+                case 'currentYear': {
                     // Show metas from current year
                     const yearStart = `${now.getFullYear()}-01-01`;
                     const yearEnd = `${now.getFullYear()}-12-31`;
                     
                     // Meta period overlaps with current year
                     return !(dataFinal < yearStart || dataInicial > yearEnd);
+                }
                 
                 default:
                     return true;
@@ -419,7 +421,7 @@ export default function MetaPage() {
         //isRowExpanded: (meta) => meta.id === expandedRowId,
         isRowExpanded: (meta) => {
             const isExpanded = meta.id === expandedRowId;
-            console.log("Checking if row is expanded:", meta.id, expandedRowId, isExpanded);
+            //console.log("Checking if row is expanded:", meta.id, expandedRowId, isExpanded);
             return isExpanded;
         },
         onRowClick: handleRowClick,

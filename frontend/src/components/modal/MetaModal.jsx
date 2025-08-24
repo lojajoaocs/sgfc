@@ -86,8 +86,8 @@ export default function MetaModal({ isOpen, onClose, metaId, onSave }) {
     const availableCampanhas = useMemo(() => {
         if (availableCampanhasData.length > 0) {
             // If editing an existing meta, also include the current campaign if not already included
-            if (metaId && metaData && metaData.lojaCampanha?.campanha_id) {
-                const currentCampanhaId = metaData.lojaCampanha.campanha_id;
+            if (metaId && metaData && metaData.loja_campanha?.campanha_id) {
+                const currentCampanhaId = metaData.loja_campanha.campanha_id;
                 const currentCampanhaIncluded = availableCampanhasData.some(c => c.id === currentCampanhaId);
 
                 if (!currentCampanhaIncluded) {
@@ -109,17 +109,25 @@ export default function MetaModal({ isOpen, onClose, metaId, onSave }) {
     useEffect(() => {
         if (isOpen) {
             if (metaId && metaData) {
+                console.log('MetaModal: Loading meta data:', metaData);
+                console.log('MetaModal: loja_campanha data:', metaData.loja_campanha);
+                
                 // Format dates for display
                 const formattedData = {
                     ...metaData,
                     data_inicial: metaData.data_inicial ? formatDateForDisplay(new Date(metaData.data_inicial)) : '',
                     data_final: metaData.data_final ? formatDateForDisplay(new Date(metaData.data_final)) : '',
-                    // Extract loja_id and campanha_id from lojaCampanha
-                    loja_id: metaData.lojaCampanha?.loja_id || '',
-                    campanha_id: metaData.lojaCampanha?.campanha_id || '',
+                    // Extract loja_id and campanha_id from loja_campanha (correct property name)
+                    loja_id: metaData.loja_campanha?.loja_id || '',
+                    campanha_id: metaData.loja_campanha?.campanha_id || '',
                     desafio_percentual: metaData.desafio_percentual || 30,
                     super_meta_percentual: metaData.super_meta_percentual || 30
                 };
+                
+                console.log('MetaModal: Formatted data:', { 
+                    loja_id: formattedData.loja_id, 
+                    campanha_id: formattedData.campanha_id 
+                });
 
                 setFormData(formattedData);
                 setOriginalData(formattedData);

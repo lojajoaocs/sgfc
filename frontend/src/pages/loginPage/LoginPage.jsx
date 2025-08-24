@@ -52,7 +52,17 @@ export default function LoginPage () {
             try {
                 // Force a page reload to ensure authentication state is properly loaded
                 console.log('Social login successful, reloading page for proper auth state...');
-                window.location.href = '/admin';
+                
+                // Trigger storage event to force usePermissions hook to reload
+                window.dispatchEvent(new StorageEvent('storage', {
+                    key: 'token',
+                    newValue: token
+                }));
+                
+                // Small delay to allow hooks to process, then redirect
+                setTimeout(() => {
+                    window.location.href = '/admin';
+                }, 200);
             } catch (error) {
                 console.error('Social login error:', error);
                 toast.error('Error processing login: ' + error.message, {
@@ -99,7 +109,22 @@ export default function LoginPage () {
             // This is more reliable than trying to sync states
             if (response.data.user) {
                 console.log('Login successful, reloading page for proper auth state...');
-                window.location.href = '/admin';
+                
+                // Trigger storage event to force usePermissions hook to reload
+                window.dispatchEvent(new StorageEvent('storage', {
+                    key: 'token',
+                    newValue: response.data.token
+                }));
+                
+                // Add debug logs
+                console.log('Token saved:', response.data.token);
+                console.log('Current URL before redirect:', window.location.href);
+                
+                // Small delay to allow hooks to process, then redirect
+                setTimeout(() => {
+                    console.log('Attempting redirect to /admin...');
+                    window.location.href = '/admin';
+                }, 500);
             }
 
         } catch (error) {

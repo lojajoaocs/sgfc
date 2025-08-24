@@ -69,6 +69,7 @@ const TokenValidationProvider = ({ children }) => {
       setLastChecked(now);
 
       if (!valid && location.pathname !== '/') {
+        console.log('TokenValidationProvider: Invalid token detected, redirecting to login');
         navigate('/', { replace: true });
       }
 
@@ -116,6 +117,7 @@ const ProtectedRoute = ({ children, requiredPermission = [] }) => {
 
     // If not loading and no user, redirect to login
     if (!isLoading && !user) {
+      console.log('ProtectedRoute: No user found, redirecting to login. isLoading:', isLoading, 'user:', user);
       navigate('/', { replace: true });
     }
 
@@ -138,6 +140,7 @@ const ProtectedRoute = ({ children, requiredPermission = [] }) => {
   }
 
   if (!user) {
+    console.log('ProtectedRoute render: No user found, navigating to login. user:', user);
     return <Navigate to="/" replace />;
   }
 

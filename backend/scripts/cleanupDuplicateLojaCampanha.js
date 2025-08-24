@@ -20,7 +20,7 @@ async function cleanupDuplicateLojaCampanha() {
       console.log(`Processing combination: loja_id=${combo.loja_id}, campanha_id=${combo.campanha_id}`);
       
       // Get all records for this combination
-      const records = await prisma.lojaCampanha.findMany({
+      const records = await prisma.loja_campanha.findMany({
         where: {
           loja_id: combo.loja_id,
           campanha_id: combo.campanha_id
@@ -57,7 +57,7 @@ async function cleanupDuplicateLojaCampanha() {
         }
         
         // Delete the duplicate record
-        await prisma.lojaCampanha.delete({
+        await prisma.loja_campanha.delete({
           where: {
             id: record.id
           }

@@ -342,7 +342,7 @@ export const updateMeta = async (req, res, next) => {
                     
                 if (needsNewLojaCampanha) {
                     // Check if the association already exists
-                    let lojaCampanha = await prisma.lojaCampanha.findFirst({
+                    let lojaCampanha = await prisma.loja_campanha.findFirst({
                         where: {
                             loja_id: loja_id,
                             campanha_id: campanha_id
@@ -351,7 +351,7 @@ export const updateMeta = async (req, res, next) => {
                     
                     // If not, create a new LojaCampanha record
                     if (!lojaCampanha) {
-                        lojaCampanha = await prisma.lojaCampanha.create({
+                        lojaCampanha = await prisma.loja_campanha.create({
                             data: {
                                 loja_id: loja_id,
                                 campanha_id: campanha_id

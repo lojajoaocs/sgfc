@@ -6,7 +6,7 @@ import prisma from "../db/db.js";
 export const getLojaCampanha = async (req, res, next) => {
     const { id } = req.body;
     try {
-        const lojaCampanha = await prisma.lojaCampanha.findUnique({
+        const lojaCampanha = await prisma.loja_campanha.findUnique({
             where: {
                 id: id
             },
@@ -35,7 +35,7 @@ export const createLojaCampanha = async (req, res, next) => {
         const { loja_id, campanha_id } = req.body;
         
         // Check if the association already exists
-        const existingAssociation = await prisma.lojaCampanha.findFirst({
+        const existingAssociation = await prisma.loja_campanha.findFirst({
             where: {
                 loja_id: loja_id,
                 campanha_id: campanha_id
@@ -50,7 +50,7 @@ export const createLojaCampanha = async (req, res, next) => {
         }
         
         // Create the new association
-        const newLojaCampanha = await prisma.lojaCampanha.create({
+        const newLojaCampanha = await prisma.loja_campanha.create({
             data: {
                 loja_id: loja_id,
                 campanha_id: campanha_id
@@ -74,7 +74,7 @@ export const deleteLojaCampanha = async (req, res, next) => {
     try {
         const { id } = req.body;
         
-        const lojaCampanha = await prisma.lojaCampanha.delete({
+        const lojaCampanha = await prisma.loja_campanha.delete({
             where: {
                 id: id
             }
@@ -95,7 +95,7 @@ export const deleteLojaCampanha = async (req, res, next) => {
  */
 export const getAllLojaCampanha = async (req, res, next) => {
     try {
-        const lojaCampanhas = await prisma.lojaCampanha.findMany({
+        const lojaCampanhas = await prisma.loja_campanha.findMany({
             include: {
                 loja: true,
                 campanha: true,
@@ -120,7 +120,7 @@ export const getLojaCampanhasByLoja = async (req, res, next) => {
     try {
         const { loja_id } = req.body;
         
-        const lojaCampanhas = await prisma.lojaCampanha.findMany({
+        const lojaCampanhas = await prisma.loja_campanha.findMany({
             where: {
                 loja_id: loja_id
             },
@@ -143,7 +143,7 @@ export const getLojaCampanhasByCampanha = async (req, res, next) => {
     try {
         const { campanha_id } = req.body;
         
-        const lojaCampanhas = await prisma.lojaCampanha.findMany({
+        const lojaCampanhas = await prisma.loja_campanha.findMany({
             where: {
                 campanha_id: campanha_id
             },
@@ -167,7 +167,7 @@ export const updateLojaCampanha = async (req, res, next) => {
         const { id, ...updateData } = req.body;
         
         // Find the LojaCampanha to ensure it exists
-        const existingLojaCampanha = await prisma.lojaCampanha.findUnique({
+        const existingLojaCampanha = await prisma.loja_campanha.findUnique({
             where: {
                 id: id
             }
@@ -178,7 +178,7 @@ export const updateLojaCampanha = async (req, res, next) => {
         }
         
         // Update the LojaCampanha
-        const updatedLojaCampanha = await prisma.lojaCampanha.update({
+        const updatedLojaCampanha = await prisma.loja_campanha.update({
             where: {
                 id: id
             },
@@ -203,7 +203,7 @@ export const deleteAllLojaCampanhasByLoja = async (req, res, next) => {
     try {
         const { loja_id } = req.body;
         
-        const deletedCount = await prisma.lojaCampanha.deleteMany({
+        const deletedCount = await prisma.loja_campanha.deleteMany({
             where: {
                 loja_id: loja_id
             }
@@ -224,7 +224,7 @@ export const deleteAllLojaCampanhasByCampanha = async (req, res, next) => {
     try {
         const { campanha_id } = req.body;
         
-        const deletedCount = await prisma.lojaCampanha.deleteMany({
+        const deletedCount = await prisma.loja_campanha.deleteMany({
             where: {
                 campanha_id: campanha_id
             }
@@ -245,7 +245,7 @@ export const deleteLojaCampanhaByIds = async (req, res, next) => {
     try {
         const { loja_id, campanha_id } = req.body;
         
-        const lojaCampanha = await prisma.lojaCampanha.findFirst({
+        const lojaCampanha = await prisma.loja_campanha.findFirst({
             where: {
                 loja_id: loja_id,
                 campanha_id: campanha_id
@@ -256,7 +256,7 @@ export const deleteLojaCampanhaByIds = async (req, res, next) => {
             return res.status(404).json({ error: "Association not found" });
         }
         
-        await prisma.lojaCampanha.delete({
+        await prisma.loja_campanha.delete({
             where: {
                 id: lojaCampanha.id
             }
