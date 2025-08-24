@@ -258,7 +258,7 @@ export default function MetaPage() {
         }
 
         // Remove the Math.min(100, ...) to allow progress to exceed 100%
-        return Math.round((realizedValue / targetValue) * 100);
+        return (realizedValue / targetValue) * 100;
     }, []);
 
     // Determine status based on progress and percentages
@@ -266,13 +266,13 @@ export default function MetaPage() {
         const progress = calculateProgress(meta);
 
         // Calculate the threshold values based on percentages
-        const desafioThreshold = 100 + (meta.desafio_percentual || 30);
-        const superMetaThreshold = 100 + (meta.super_meta_percentual || 50);
+        const superMetaThreshold = 100 + (meta.super_meta_percentual || 30);
+        const desafioThreshold = superMetaThreshold + (meta.desafio_percentual || 30);
 
-        if (progress >= superMetaThreshold) {
-            return { status: 'super', label: 'Super Meta', color: 'text-accent' };
-        } else if (progress >= desafioThreshold) {
+        if (progress >= desafioThreshold) {
             return { status: 'desafio', label: 'Desafio', color: 'text-secondary' };
+        } else if (progress >= superMetaThreshold) {
+            return { status: 'super', label: 'Super', color: 'text-accent' };
         } else if (progress >= 100) {
             return { status: 'completa', label: 'Completa', color: 'text-success' };
         } else {
@@ -303,8 +303,8 @@ export default function MetaPage() {
             if (!meta.ativo) return;
 
             // Add loja to set
-            if (meta.lojaCampanha?.loja_id) {
-                lojasWithMetas.add(meta.lojaCampanha.loja_id);
+            if (meta.loja_campanha?.loja_id) {
+                lojasWithMetas.add(meta.loja_campanha.loja_id);
             }
 
             // Convert values to numbers if they're strings
@@ -353,7 +353,7 @@ export default function MetaPage() {
         {
             header: 'Loja',
             accessor: 'loja',
-            render: (meta) => meta.lojaCampanha?.loja?.nome || 'N/A'
+            render: (meta) => meta.loja_campanha?.loja?.nome || 'N/A'
         },
         {
             header: 'Valor Meta',
@@ -399,7 +399,7 @@ export default function MetaPage() {
                             value={Math.min(100, progress)}
                             max="100"
                         ></progress>
-                        <span className="text-xs">{progress}%</span>
+                        <span className="text-xs">{progress.toFixed(1)}%</span>
                     </div>
                 );
             }
@@ -411,14 +411,14 @@ export default function MetaPage() {
             render: (meta) => {
                 const status = getMetaStatus(meta);
                 return (
-                    <span className={`badge badge-sm ${status.status === 'super'
+                    <span className={`badge badge-xs ${status.status === 'super'
                         ? 'badge-secondary'
                         : status.status === 'desafio'
                             ? 'badge-info'
                             : status.status === 'completa'
                                 ? 'badge-success'
                                 : 'badge-primary'
-                        }`}>
+                        } whitespace-nowrap`}>
                         {status.label}
                     </span>
                 );
@@ -447,9 +447,8 @@ export default function MetaPage() {
         },
         onRowClick: handleRowClick,
         renderExpandedContent: (meta) => {
-            // Calculate percentage for this meta
+            // Calculate values for this meta (used for desafio/super meta calculations)
             let valorMeta = 0;
-            let valorRealizado = 0;
 
             if (typeof meta.valor === 'number') {
                 valorMeta = meta.valor;
@@ -457,13 +456,7 @@ export default function MetaPage() {
                 valorMeta = parseFloat(meta.valor.replace(/\./g, '').replace(',', '.')) || 0;
             }
 
-            if (typeof meta.valor_realizado === 'number') {
-                valorRealizado = meta.valor_realizado;
-            } else if (typeof meta.valor_realizado === 'string') {
-                valorRealizado = parseFloat(meta.valor_realizado.replace(/\./g, '').replace(',', '.')) || 0;
-            }
-
-            const percentage = valorMeta > 0 ? (valorRealizado / valorMeta) * 100 : 0;
+            const percentage = calculateProgress(meta);
             const status = getMetaStatus(meta);
 
             return (
@@ -481,15 +474,11 @@ export default function MetaPage() {
                                 <div className="space-y-1 text-xs">
                                     <div className="flex justify-between">
                                         <span className="text-gray-500">Campanha:</span>
-                                        <span className="font-medium">{meta.lojaCampanha?.campanha?.nome || 'N/A'}</span>
+                                        <span className="font-medium">{meta.loja_campanha?.campanha?.nome || 'N/A'}</span>
                                     </div>
                                     <div className="flex justify-between">
                                         <span className="text-gray-500">Loja:</span>
-                                        <span className="font-medium">{meta.lojaCampanha?.loja?.nome || 'N/A'}</span>
-                                    </div>
-                                    <div className="flex justify-between">
-                                        <span className="text-gray-500">Tipo:</span>
-                                        <span className="font-medium">{meta.tipo || 'N/A'}</span>
+                                        <span className="font-medium">{meta.loja_campanha?.loja?.nome || 'N/A'}</span>
                                     </div>
                                     <div className="flex justify-between">
                                         <span className="text-gray-500">Criado em:</span>
@@ -548,16 +537,16 @@ export default function MetaPage() {
                                 <div className="divider my-0.5"></div>
                                 <div className="space-y-1 text-xs">
                                     <div className="flex justify-between">
-                                        <span className="text-gray-500">Desafio:</span>
-                                        <span className="font-medium">
-                                            {meta.desafio_percentual || 30}% ({(valorMeta * (1 + (meta.desafio_percentual || 30) / 100)).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })})
-                                         </span>
-                                    </div>
-                                    <div className="flex justify-between">
                                         <span className="text-gray-500">Super Meta:</span>
                                         <span className="font-medium">
-                                            {meta.super_meta_percentual || 50}% ({(valorMeta * (1 + (meta.super_meta_percentual || 50) / 100)).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })})
-                                         </span>
+                                            {meta.super_meta_percentual || 30}% ({(valorMeta * (1 + (meta.super_meta_percentual || 30) / 100)).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })})
+                                        </span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                        <span className="text-gray-500">Desafio:</span>
+                                        <span className="font-medium">
+                                            {meta.desafio_percentual || 30}% ({(valorMeta * (1 + (meta.super_meta_percentual || 30) / 100) * (1 + (meta.desafio_percentual || 30) / 100)).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })})
+                                        </span>
                                     </div>
                                     <div className="flex justify-between">
                                         <span className="text-gray-500">Período:</span>
@@ -596,7 +585,7 @@ export default function MetaPage() {
                 </div>
             );
         }
-    }), [expandedRowId, handleRowClick, getMetaStatus, handleEditMeta, openDeleteModal, checkPermission]);
+    }), [expandedRowId, handleRowClick, getMetaStatus, handleEditMeta, openDeleteModal, checkPermission, calculateProgress]);
 
     return (
         <div className="p-2 md:p-4 max-w-screen-lg mx-auto">

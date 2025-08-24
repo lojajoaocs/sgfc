@@ -67,7 +67,7 @@ export default function MetaModal({ isOpen, onClose, metaId, meta, onSave }) {
         valor: 0,
         valor_realizado: 0,
         desafio_percentual: 30,
-        super_meta_percentual: 50,
+        super_meta_percentual: 30,
         data_inicial: formatDateForDisplay(new Date()),
         data_final: formatDateForDisplay(new Date()),
         ativo: true,
@@ -148,7 +148,9 @@ export default function MetaModal({ isOpen, onClose, metaId, meta, onSave }) {
                 
                 console.log('MetaModal: Formatted data:', { 
                     loja_id: formattedData.loja_id, 
-                    campanha_id: formattedData.campanha_id 
+                    campanha_id: formattedData.campanha_id,
+                    desafio_percentual: formattedData.desafio_percentual,
+                    super_meta_percentual: formattedData.super_meta_percentual
                 });
 
                 setFormData(formattedData);
