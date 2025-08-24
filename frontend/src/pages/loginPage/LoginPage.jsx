@@ -51,12 +51,12 @@ export default function LoginPage () {
             
             try {
                 // Force a page reload to ensure authentication state is properly loaded
-                // This is more reliable than trying to sync states
                 console.log('Social login successful, reloading page for proper auth state...');
                 
-                // Use window.location.replace to avoid adding to browser history
-                // and ensure we reload from the correct origin
-                window.location.replace(window.location.origin + '/admin');
+                // Use a small delay to ensure token is saved, then reload
+                setTimeout(() => {
+                    window.location.href = '/admin';
+                }, 100);
             } catch (error) {
                 console.error('Social login error:', error);
                 toast.error('Error processing login: ' + error.message, {
@@ -99,14 +99,13 @@ export default function LoginPage () {
             console.log('Success:', response.data);
             localStorage.setItem('token', response.data.token);
             
-            // Force a page reload to ensure authentication state is properly loaded
-            // This is more reliable than trying to sync states
             if (response.data.user) {
                 console.log('Login successful, reloading page for proper auth state...');
                 
-                // Use window.location.replace to avoid adding to browser history
-                // and ensure we reload from the correct origin
-                window.location.replace(window.location.origin + '/admin');
+                // Use a small delay to ensure token is saved, then reload
+                setTimeout(() => {
+                    window.location.href = '/admin';
+                }, 100);
             }
 
         } catch (error) {
