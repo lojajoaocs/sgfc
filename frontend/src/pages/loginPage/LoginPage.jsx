@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState } from 'react';
 import { BsGoogle } from "react-icons/bs";
 import { BsMicrosoft } from 'react-icons/bs';
 import logo from '../../assets/sgccs1.jpeg';
@@ -44,7 +44,7 @@ export default function LoginPage () {
     };
 
     // This function will be called when the OAuth provider redirects back to your app
-    const handleSocialLoginCallback = useCallback(async (token) => {
+    const handleSocialLoginCallback = async (token) => {
         if (token && !isLoading) {
             setIsLoading(true);
             localStorage.setItem('token', token);
@@ -52,11 +52,7 @@ export default function LoginPage () {
             try {
                 // Force a page reload to ensure authentication state is properly loaded
                 console.log('Social login successful, reloading page for proper auth state...');
-                
-                // Use a small delay to ensure token is saved, then reload
-                setTimeout(() => {
-                    window.location.href = '/admin';
-                }, 100);
+                window.location.href = '/admin';
             } catch (error) {
                 console.error('Social login error:', error);
                 toast.error('Error processing login: ' + error.message, {
@@ -74,16 +70,16 @@ export default function LoginPage () {
                 setIsLoading(false);
             }
         }
-    }, [isLoading]);
+    };
 
     // Check for token in URL when component mounts (for social login callback)
-    useEffect(() => {
+    useState(() => {
         const urlParams = new URLSearchParams(window.location.search);
         const token = urlParams.get('token');
         if (token) {
             handleSocialLoginCallback(token);
         }
-    }, [handleSocialLoginCallback]);
+    }, []);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -99,13 +95,11 @@ export default function LoginPage () {
             console.log('Success:', response.data);
             localStorage.setItem('token', response.data.token);
             
+            // Force a page reload to ensure authentication state is properly loaded
+            // This is more reliable than trying to sync states
             if (response.data.user) {
                 console.log('Login successful, reloading page for proper auth state...');
-                
-                // Use a small delay to ensure token is saved, then reload
-                setTimeout(() => {
-                    window.location.href = '/admin';
-                }, 100);
+                window.location.href = '/admin';
             }
 
         } catch (error) {
