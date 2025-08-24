@@ -27,19 +27,21 @@ export default function LoginPage () {
     //const apiBaseUrl = import.meta.env.VITE_BASE_URL_API;
 
     const handleGoogleLogin = () => {
-        setIsLoading(true);
-        // Use the environment variable correctly
-        const apiBaseUrl = import.meta.env.VITE_BASE_URL_API || 'http://localhost:5000/api/';
-        // Remove the trailing slash if it exists and then add the path
-        const baseUrl = apiBaseUrl.endsWith('/') ? apiBaseUrl.slice(0, -1) : apiBaseUrl;
+    if (isLoading) return; // Prevent double clicks
+    setIsLoading(true);
+    // Use the environment variable correctly
+    const apiBaseUrl = import.meta.env.VITE_BASE_URL_API || 'http://localhost:5000/api/';
+    // Remove the trailing slash if it exists and then add the path
+    const baseUrl = apiBaseUrl.endsWith('/') ? apiBaseUrl.slice(0, -1) : apiBaseUrl;
         window.location.href = `${baseUrl}/ga/auth/google`;
     };
-    
+
     const handleMicrosoftLogin = () => {
-        setIsLoading(true);
-        // Use the environment variable correctly
-        const apiBaseUrl = import.meta.env.VITE_BASE_URL_API || 'http://localhost:5000/api/';
-        // Remove the trailing slash if it exists and then add the path
+    if (isLoading) return; // Prevent double clicks
+    setIsLoading(true);
+    // Use the environment variable correctly
+    const apiBaseUrl = import.meta.env.VITE_BASE_URL_API || 'http://localhost:5000/api/';
+    // Remove the trailing slash if it exists and then add the path
         const baseUrl = apiBaseUrl.endsWith('/') ? apiBaseUrl.slice(0, -1) : apiBaseUrl;
         window.location.href = `${baseUrl}/ma/auth/microsoft`;
     };
@@ -57,10 +59,15 @@ export default function LoginPage () {
                 const response = await userService.checkIsAdmin();
                 const userIsAdmin = response.data?.isAdmin || false;
                 
+                console.log('Social login admin check:', { userIsAdmin, response: response.data });
+                
+                // Use replace: true to prevent back navigation issues
                 if (userIsAdmin) {
-                    navigate('/admin');
+                    console.log('Social login: Redirecting to admin...');
+                    setTimeout(() => navigate('/admin', { replace: true }), 50);
                 } else {
-                    navigate('/home');
+                    console.log('Social login: Redirecting to home...');
+                    setTimeout(() => navigate('/home', { replace: true }), 50);
                 }
             } catch (error) {
                 console.error('Social login error:', error);
@@ -109,11 +116,16 @@ export default function LoginPage () {
             
             const adminResponse = await userService.checkIsAdmin();
             const userIsAdmin = adminResponse.data?.isAdmin || false;
+            
+            console.log('Admin check result:', { userIsAdmin, response: adminResponse.data });
 
+            // Use replace: true to prevent back navigation issues
             if (userIsAdmin) {
-                navigate('/admin');
+                console.log('Redirecting to admin...');
+                setTimeout(() => navigate('/admin', { replace: true }), 50);
             } else {
-                navigate('/home');
+                console.log('Redirecting to home...');
+                setTimeout(() => navigate('/home', { replace: true }), 50);
             }
 
         } catch (error) {

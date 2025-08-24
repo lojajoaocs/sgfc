@@ -1,10 +1,33 @@
 import prisma from '../db/db.js';
 import { centsToMoneyBRL } from "../services/moneyToCents.service.js";
 
-// Helper function to handle BigInt serialization
-BigInt.prototype.toJSON = function () {
-    const int = Number.parseInt(this.toString());
-    return int ?? this.toString();
+// Helper function to safely convert BigInt to Number
+const safeBigIntToNumber = (value) => {
+    if (typeof value === 'bigint') {
+        const num = Number(value);
+        return num > Number.MAX_SAFE_INTEGER ? value.toString() : num;
+    }
+    return value;
+};
+
+// Helper function to recursively convert BigInt in objects
+const convertBigIntInObject = (obj) => {
+    if (obj === null || obj === undefined) return obj;
+    if (typeof obj === 'bigint') return safeBigIntToNumber(obj);
+    if (Array.isArray(obj)) return obj.map(convertBigIntInObject);
+    if (typeof obj === 'object') {
+        const converted = {};
+        for (const [key, value] of Object.entries(obj)) {
+            converted[key] = convertBigIntInObject(value);
+        }
+        return converted;
+    }
+    return obj;
+};
+
+// Helper function to safely send JSON response with BigInt conversion
+const sendJsonResponse = (res, statusCode, data) => {
+    return res.status(statusCode).json(convertBigIntInObject(data));
 };
 
 /**
@@ -219,10 +242,13 @@ export const getRecentActivity = async (req, res, next) => {
         // Take only the 15 most recent activities
         const recentActivities = activities.slice(0, 15);
 
-        return res.status(200).json(recentActivities);
+        return sendJsonResponse(res, 200, recentActivities);
     } catch (error) {
         console.error('Error in getRecentActivity:', error);
-        next(error);
+        return res.status(500).json({
+            error: 'Failed to fetch recent activity',
+            message: process.env.NODE_ENV === 'production' ? 'Internal server error' : error.message
+        });
     }
 };
 
@@ -368,10 +394,13 @@ export const getFinancialSummary = async (req, res, next) => {
             }
         };
 
-        return res.status(200).json(summary);
+        return sendJsonResponse(res, 200, summary);
     } catch (error) {
         console.error('Error in getFinancialSummary:', error);
-        next(error);
+        return res.status(500).json({
+            error: 'Failed to fetch financial summary',
+            message: process.env.NODE_ENV === 'production' ? 'Internal server error' : error.message
+        });
     }
 };
 
