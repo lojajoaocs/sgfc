@@ -12,7 +12,7 @@ router.get('/', (req, res) => {
 
 router.get('/auth/microsoft', passport.authenticate('microsoft'));
 
-router.get('/auth/microsoft/callback', passport.authenticate('microsoft', {
+router.get('/callback', passport.authenticate('microsoft', {
   failureRedirect: "/api/ma/failure",
 }),
   async (req, res) => {
@@ -42,7 +42,8 @@ router.get('/auth/microsoft/callback', passport.authenticate('microsoft', {
       });
 
       // Redirect to frontend with token
-      res.redirect(`${process.env.CLIENT_URL}/callback?token=${token}`);
+      const frontendUrl = process.env.CLIENT_URL || "https://sistemagfc-1.onrender.com";
+      res.redirect(`${frontendUrl}/?token=${token}`);
     } catch (error) {
       next(error);
     };

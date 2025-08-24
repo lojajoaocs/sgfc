@@ -12,7 +12,7 @@ router.get('/', (req, res) => {
 
 router.get('/auth/google', passport.authenticate('google'));
 
-router.get('/auth/google/callback', passport.authenticate('google', {
+router.get('/callback', passport.authenticate('google', {
   failureRedirect: "/api/ga/failure",
 }),
   async (req, res, next) => {
@@ -42,7 +42,8 @@ router.get('/auth/google/callback', passport.authenticate('google', {
       });
 
       // Redirect to frontend with token
-      res.redirect(`${process.env.CLIENT_URL}/callback?token=${token}`);
+      const frontendUrl = process.env.CLIENT_URL || "https://sistemagfc-1.onrender.com";
+      res.redirect(`${frontendUrl}/?token=${token}`);
     } catch (error) {
       next(error);
     };

@@ -6,11 +6,13 @@ dotenv.config();
 
 passport.use(new GoogleStrategy(
     {
-        clientID:process.env.GOOGLE_CLIENT_ID,
-        clientSecret:process.env.GOOGLE_CLIENT_SECRET,
-        callbackURL:"http://localhost:5000/api/ga/auth/google/callback",
-        passReqToCallback:true,
-        scope:['profile',"email"]
+        clientID: process.env.GOOGLE_CLIENT_ID,
+        clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+        callbackURL: process.env.NODE_ENV === 'production' 
+            ? "https://sistemagfc.onrender.com/api/ga/callback"
+            : "http://localhost:5000/api/ga/callback",
+        passReqToCallback: true,
+        scope: ['profile', 'email']
     },
     function (request, accessToken, refreshToken, profile, done){
         //return done(err,profile)
