@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { BsGoogle } from "react-icons/bs";
 import { BsMicrosoft } from 'react-icons/bs';
 import logo from '../../assets/sgccs1.jpeg';
@@ -44,15 +44,19 @@ export default function LoginPage () {
     };
 
     // This function will be called when the OAuth provider redirects back to your app
-    const handleSocialLoginCallback = async (token) => {
+    const handleSocialLoginCallback = useCallback(async (token) => {
         if (token && !isLoading) {
             setIsLoading(true);
             localStorage.setItem('token', token);
             
             try {
                 // Force a page reload to ensure authentication state is properly loaded
+                // This is more reliable than trying to sync states
                 console.log('Social login successful, reloading page for proper auth state...');
-                window.location.href = '/admin';
+                
+                // Use window.location.replace to avoid adding to browser history
+                // and ensure we reload from the correct origin
+                window.location.replace(window.location.origin + '/admin');
             } catch (error) {
                 console.error('Social login error:', error);
                 toast.error('Error processing login: ' + error.message, {
@@ -70,16 +74,16 @@ export default function LoginPage () {
                 setIsLoading(false);
             }
         }
-    };
+    }, [isLoading]);
 
     // Check for token in URL when component mounts (for social login callback)
-    useState(() => {
+    useEffect(() => {
         const urlParams = new URLSearchParams(window.location.search);
         const token = urlParams.get('token');
         if (token) {
             handleSocialLoginCallback(token);
         }
-    }, []);
+    }, [handleSocialLoginCallback]);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -99,7 +103,10 @@ export default function LoginPage () {
             // This is more reliable than trying to sync states
             if (response.data.user) {
                 console.log('Login successful, reloading page for proper auth state...');
-                window.location.href = '/admin';
+                
+                // Use window.location.replace to avoid adding to browser history
+                // and ensure we reload from the correct origin
+                window.location.replace(window.location.origin + '/admin');
             }
 
         } catch (error) {
