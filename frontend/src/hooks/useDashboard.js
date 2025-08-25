@@ -110,16 +110,6 @@ export const useDashboardOptimized = (options = {}) => {
     }
   });
 
-  // Process activities with relative time
-  const processedActivities = useMemo(() => {
-    if (!dashboardData?.recentActivities) return [];
-    
-    return dashboardData.recentActivities.map(activity => ({
-      ...activity,
-      relativeTime: formatRelativeTime(activity.date)
-    }));
-  }, [dashboardData?.recentActivities]);
-
   // Format relative time for activities
   const formatRelativeTime = (date) => {
     const now = new Date();
@@ -137,6 +127,16 @@ export const useDashboardOptimized = (options = {}) => {
 
     return activityDate.toLocaleDateString('pt-BR');
   };
+
+  // Process activities with relative time
+  const processedActivities = useMemo(() => {
+    if (!dashboardData?.recentActivities) return [];
+    
+    return dashboardData.recentActivities.map(activity => ({
+      ...activity,
+      relativeTime: formatRelativeTime(activity.date)
+    }));
+  }, [dashboardData?.recentActivities]);
 
   return {
     // Data - extracted from comprehensive response

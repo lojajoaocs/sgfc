@@ -99,7 +99,7 @@ export const login = async (req, res, next) => {
 
       if (user.ativo === false) {
          async () => await prisma.$disconnect();
-         return res.status(400).json({ error: "User is inactive" });
+         return res.status(400).json({ error: "Usuário esta inativo" });
       }
 
       const isPasswordCorrect = await bcrypt.compare(password, user?.password || "");
@@ -112,6 +112,12 @@ export const login = async (req, res, next) => {
       //req.user = user;
       //const token = generateTokenAndSetCookie(user,res);
       user.password = undefined; // Remove o password do usuario antes de enviar a resposta;
+      
+      // Check if user is admin
+      console.log('User capacidades:', user.capacidades?.map(c => c.codigo));
+      const isAdmin = user.capacidades?.some(cap => cap.codigo === 'ADMIN')|| false;
+      console.log('Is Admin:', isAdmin);
+      
       const token = generateToken(user.id);
       res.cookie('jwt', token, {
          httpOnly: true,
@@ -124,8 +130,14 @@ export const login = async (req, res, next) => {
             id: user.id,
             username: user.username,
             email: user.email,
-            ativo: user.ativo
-         }
+            fullName: user.fullName,
+            ativo: user.ativo,
+            profile_img: user.profile_img,
+            capacidades: user.capacidades,
+            colaboradores: user.colaboradores
+         },
+         isAdmin: isAdmin,
+         redirectTo: isAdmin ? '/admin' : '/home'
       });
 
    } catch (error) {

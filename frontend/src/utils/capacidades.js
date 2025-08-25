@@ -1,14 +1,15 @@
 export function capacidades(capacidades) {
     let capacidadesArray = [];
 
-    if(!capacidades.length > 0) {
+    if(!capacidades || capacidades.length === 0) {
         return capacidadesArray;
     }
 
-    if (capacidades || capacidades !== null || capacidades !== undefined) {
-        capacidades.forEach((capacidadeItem) => {
-                capacidadesArray.push(capacidadeItem.codigo);
-        })
-    }
+    capacidades.forEach((capacidadeItem) => {
+        if (capacidadeItem && capacidadeItem.codigo) {
+            capacidadesArray.push(capacidadeItem.codigo);
+        }
+    });
+    
     return capacidadesArray;
 }

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BsGoogle } from "react-icons/bs";
 import { BsMicrosoft } from 'react-icons/bs';
@@ -46,19 +46,24 @@ export default function LoginPage () {
     };
 
     // This function will be called when the OAuth provider redirects back to your app
-    const handleSocialLoginCallback = async (token) => {
+    const handleSocialLoginCallback = useCallback(async (token, isAdmin, redirectTo) => {
         if (token && !isLoading) {
             setIsLoading(true);
             localStorage.setItem('token', token);
             
             try {
-                console.log('Social login successful, redirecting to admin...');
-                // For social login, we need to fetch user data first
+                console.log('Social login successful, redirecting to:', redirectTo);
+                // For social login, we now have admin info from URL params
+                // Still fetch user data to get complete profile
                 const userResponse = await instance.get('user/current');
                 window.dispatchEvent(new CustomEvent('user-logged-in', { 
-                    detail: userResponse.data 
+                    detail: {
+                        user: userResponse.data,
+                        isAdmin: isAdmin,
+                        redirectTo: redirectTo
+                    }
                 }));
-                navigate('/admin', { replace: true });
+                navigate(redirectTo, { replace: true });
             } catch (error) {
                 console.error('Social login error:', error);
                 toast.error('Error processing login: ' + error.message, {
@@ -76,16 +81,34 @@ export default function LoginPage () {
                 setIsLoading(false);
             }
         }
-    };
+    }, [isLoading, navigate]);
 
     // Check for token in URL when component mounts (for social login callback)
     useEffect(() => {
         const urlParams = new URLSearchParams(window.location.search);
         const token = urlParams.get('token');
-        if (token) {
-            handleSocialLoginCallback(token);
+        const error = urlParams.get('error');
+        const isAdmin = urlParams.get('isAdmin') === 'true';
+        const redirectTo = urlParams.get('redirectTo') || '/home';
+        
+        if (error) {
+            toast.error(error, {
+                position: "top-center",
+                autoClose: 5000,
+                hideProgressBar: false,
+                closeOnClick: true,
+                pauseOnHover: true,
+                draggable: true,
+                progress: undefined,
+                theme: "light",
+                className: "bg-red-500 text-white font-bold py-2 px-4 rounded-full"
+            });
+            // Clean URL
+            window.history.replaceState({}, document.title, window.location.pathname);
+        } else if (token) {
+            handleSocialLoginCallback(token, isAdmin, redirectTo);
         }
-    }, []);
+    }, [handleSocialLoginCallback]);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -102,12 +125,16 @@ export default function LoginPage () {
             localStorage.setItem('token', response.data.token);
             
             if (response.data.user) {
-                console.log('Login successful, redirecting to admin...');
-                // Dispatch event to notify that user is logged in (synchronous)
+                console.log('Login successful, redirecting to:', response.data.redirectTo);
+                // Dispatch event to notify that user is logged in with complete data
                 window.dispatchEvent(new CustomEvent('user-logged-in', { 
-                    detail: response.data.user 
+                    detail: {
+                        user: response.data.user,
+                        isAdmin: response.data.isAdmin,
+                        redirectTo: response.data.redirectTo
+                    }
                 }));
-                navigate('/admin', { replace: true });
+                navigate(response.data.redirectTo || '/home', { replace: true });
             }
 
         } catch (error) {

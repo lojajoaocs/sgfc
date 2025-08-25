@@ -10,14 +10,25 @@ export const usePermissions = () => {
     isLoading: true,
     user: null
   });
+  const [dataFromEvent, setDataFromEvent] = useState(false);
 
   const checkAdminStatus = useCallback(async () => {
     try {
+      console.log('usePermissions - checkAdminStatus called');
       const response = await userService.checkIsAdmin();
       const isAdmin = response.data?.isAdmin || false;
       const user = response.data?.user || null;
       const userCapacidades = response.data?.user?.capacidades || [];
+      console.log('Raw userCapacidades:', userCapacidades);
       const capacidadesArray = capacidades(userCapacidades);
+      
+      console.log('usePermissions - checkAdminStatus result:', { 
+        user: !!user, 
+        userId: user?.id,
+        isAdmin, 
+        capacidadesArray: capacidadesArray,
+        rawCapacidades: userCapacidades
+      });
       
       setPermissionState({
         isAdmin,
@@ -39,11 +50,23 @@ export const usePermissions = () => {
   useEffect(() => {
     // Listen for login event to avoid redundant API call
     const handleUserLoggedIn = (event) => {
-      const user = event.detail;
+      const loginData = event.detail;
+      
+      // Handle different data structures (backward compatibility)
+      const user = loginData.user || loginData;
+      const isAdmin = loginData.isAdmin !== undefined ? loginData.isAdmin : 
+        (user?.capacidades?.some(cap => cap.codigo === 'ADMIN') || false);
       const userCapacidades = user?.capacidades || [];
       const capacidadesArray = capacidades(userCapacidades);
-      const isAdmin = capacidadesArray.some(cap => cap.nome === 'ADMIN');
       
+      console.log('usePermissions - handleUserLoggedIn:', { 
+        user: !!user, 
+        userId: user?.id,
+        isAdmin, 
+        capacidadesArray: capacidadesArray
+      });
+      
+      setDataFromEvent(true);
       setPermissionState({
         isAdmin,
         capacidadesArray,
@@ -54,11 +77,11 @@ export const usePermissions = () => {
 
     window.addEventListener('user-logged-in', handleUserLoggedIn);
 
-    // Initial check
+    // Initial check - only if we haven't received data from login event
     const token = localStorage.getItem('token');
-    if (token) {
+    if (token && !dataFromEvent) {
       checkAdminStatus();
-    } else {
+    } else if (!token) {
       setPermissionState({
         isAdmin: false,
         capacidadesArray: [],
@@ -70,7 +93,7 @@ export const usePermissions = () => {
     return () => {
       window.removeEventListener('user-logged-in', handleUserLoggedIn);
     };
-  }, [checkAdminStatus]);
+  }, [checkAdminStatus, dataFromEvent]);
   
   // Re-check permissions when token changes
   useEffect(() => {

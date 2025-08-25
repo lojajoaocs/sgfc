@@ -56,12 +56,20 @@ const TokenContext = createContext(null);
 const TokenValidationProvider = ({ children }) => {
   const [isValid, setIsValid] = useState(null);
   const [lastChecked, setLastChecked] = useState(0);
+  const [justLoggedIn, setJustLoggedIn] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
 
   // Function to check token validity with throttling
   const checkTokenValidity = useCallback(() => {
     const now = Date.now();
+    
+    // Skip validation immediately after login to avoid race condition
+    if (justLoggedIn) {
+      console.log('TokenValidation - skipping check, just logged in');
+      return true;
+    }
+    
     // Only check if we haven't checked in the last 30 seconds
     if (now - lastChecked > 30000 || isValid === null) {
       const valid = isTokenValid();
@@ -69,13 +77,32 @@ const TokenValidationProvider = ({ children }) => {
       setLastChecked(now);
 
       if (!valid && location.pathname !== '/') {
+        console.log('TokenValidation - invalid token, redirecting to /');
         navigate('/', { replace: true });
       }
 
       return valid;
     }
     return isValid;
-  }, [isValid, lastChecked, location.pathname, navigate]);
+  }, [isValid, lastChecked, location.pathname, navigate, justLoggedIn]);
+
+  // Listen for login event to skip immediate validation
+  useEffect(() => {
+    const handleUserLoggedIn = () => {
+      console.log('TokenValidation - user logged in, setting justLoggedIn flag');
+      setJustLoggedIn(true);
+      setIsValid(true);
+      
+      // Reset the flag after a short delay
+      setTimeout(() => {
+        console.log('TokenValidation - resetting justLoggedIn flag');
+        setJustLoggedIn(false);
+      }, 500);
+    };
+
+    window.addEventListener('user-logged-in', handleUserLoggedIn);
+    return () => window.removeEventListener('user-logged-in', handleUserLoggedIn);
+  }, []);
 
   // Check token on mount and path change
   useEffect(() => {
@@ -105,24 +132,37 @@ const ProtectedRoute = ({ children, requiredPermission = [] }) => {
   const { isValid, checkTokenValidity } = useTokenValidation();
 
   useEffect(() => {
+    console.log('ProtectedRoute effect:', { 
+      isLoading, 
+      user: !!user, 
+      userId: user?.id,
+      isValid, 
+      requiredPermission,
+      path: window.location.pathname 
+    });
+
     // Call checkTokenValidity to ensure token is checked when component mounts
     const tokenIsValid = checkTokenValidity();
 
     // If token is invalid, redirect to login
     if (!tokenIsValid) {
+      console.log('Token invalid, redirecting to /');
       navigate('/', { replace: true });
       return;
     }
 
     // If not loading and no user, redirect to login
     if (!isLoading && !user) {
+      console.log('Not loading and no user, redirecting to /');
       navigate('/', { replace: true });
     }
 
     // If user exists but doesn't have required permission, redirect to home
     if (!isLoading && user && requiredPermission.length > 0) {
       const hasPermission = checkPermission(requiredPermission);
+      console.log('Permission check:', { hasPermission, requiredPermission });
       if (!hasPermission) {
+        console.log('No permission, redirecting to /home');
         navigate('/home', { replace: true });
       }
     }
