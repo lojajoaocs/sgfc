@@ -9,14 +9,15 @@ Sistema completo de gestão integrado para controle financeiro e comercial, com 
 
 ## ✨ Principais Funcionalidades
 
-- 📊 **Dashboard Analytics Avançado** - Métricas em tempo real com filtros dinâmicos
-- 🏪 **Gestão Multi-Lojas** - Controle de performance por unidade
+- 📊 **Dashboard Analytics Avançado** - Métricas em tempo real com filtros dinâmicos e gráficos comparativos
+- 🏪 **Gestão Multi-Lojas** - Controle de performance por unidade com suporte a funcionários multi-loja
 - 📍 **Pontos Extras & Vendas Corporativas** - Gestão de canais alternativos
-- 🎯 **Sistema de Metas** - Acompanhamento e gamificação
+- 🎯 **Sistema de Metas Avançado** - Acompanhamento, gamificação e análise por campanha
 - 💰 **Controle Financeiro** - Receitas, despesas e fluxo de caixa
-- 👥 **Gestão de Usuários** - Permissões por capacidade e função
+- 👥 **Gestão de Usuários** - Permissões por capacidade, visualização de campanhas ativas
 - 📱 **Interface Responsiva** - Otimizada para todos os dispositivos
-- ⚡ **Performance Otimizada** - Índices de banco e queries otimizadas
+- ⚡ **Performance Otimizada** - Índices de banco e queries simplificadas
+- 🔍 **Rastreamento Preciso** - Vendas órfãs incluídas automaticamente nos cálculos
 
 ## 📋 Índice
 - [Funcionalidades Detalhadas](#funcionalidades-detalhadas)
@@ -36,8 +37,11 @@ Sistema completo de gestão integrado para controle financeiro e comercial, com 
 - **Métricas Consolidadas**: Receita, despesas, lucro e margem por período
 - **Filtros Dinâmicos**: Por mês, ano, loja específica ou período personalizado
 - **Visualizações Interativas**: Gráficos de linha, barras e pizza com Chart.js
-- **Análise Comparativa**: Tendências vs. período anterior
-- **Atividade Recente**: Timeline de operações com toggle expansível
+- **Análise Comparativa**: Tendências vs. período anterior com múltiplos anos
+- **Gráficos de Vendas por Loja**: Comparação anual incluindo vendas órfãs
+- **Análise por Campanha**: Status detalhado de metas individuais vs campanhas
+- **Valores por Dia**: Gráfico temporal de vendas diárias por colaborador
+- **Top Performers**: Ranking de vendedores por período
 
 ### 🏪 Gestão de Lojas
 - **Performance Individual**: Métricas detalhadas por unidade
@@ -51,14 +55,17 @@ Sistema completo de gestão integrado para controle financeiro e comercial, com 
 - **Visualização Agrupada**: Cards por loja com expansão individual
 - **Funcionários Dedicados**: Associação de colaboradores específicos
 
-### 🎯 Sistema de Metas
+### 🎯 Sistema de Metas Avançado
 - **Metas Individuais**: Acompanhamento por colaborador com status dinâmico
-- **Histórico de Vendas**: Rastreamento diário de vendas por meta individual
+- **Histórico de Vendas**: Rastreamento diário de vendas por meta individual com `loja_id`
 - **Controle de Integridade**: Validação automática vs receita real da loja
+- **Vendas Órfãs**: Vendas sem meta vinculada incluídas automaticamente nos cálculos
+- **Multi-Loja Support**: Funcionários podem trabalhar em múltiplas lojas
 - **Metas de Loja**: Objetivos por unidade
-- **Campanhas**: Agrupamento de metas por período/evento
-- **Gamificação**: Progresso visual com 4 níveis (Pendente, Meta, Super, Desafio)
-- **Sistema Hierárquico**: Meta (100%) → Super (+30%) → Desafio (+30% sobre Super = 169%)
+- **Campanhas**: Agrupamento de metas por período/evento com análise detalhada
+- **Gamificação**: Progresso visual com 5 níveis (Em Progresso, Próxima, Meta Atingida, Super Meta, Desafio)
+- **Sistema Hierárquico**: Meta (100%) → Super Meta (+30%) → Desafio (+30% sobre Super)
+- **Análise por Campanha**: Status individual de cada colaborador com vendas vinculadas vs órfãs
 
 ### 💰 Controle Financeiro
 - **Registros de Caixa**: Entradas categorizadas por tipo de pagamento
@@ -71,15 +78,20 @@ Sistema completo de gestão integrado para controle financeiro e comercial, com 
 - **Controle de Vendas**: Permissões para inserir/visualizar histórico por loja/usuário
 - **Funções Hierárquicas**: Níveis de acesso (Admin, Gerente, Operador)
 - **Multi-Loja**: Usuários podem ter acesso a múltiplas unidades
+- **Campanhas Ativas**: Visualização das campanhas do usuário no card expansivo
+- **Controle de Status**: Verificação de integridade entre metas e campanhas
 - **Autenticação Segura**: JWT + OAuth (Google/Microsoft) com redirecionamento inteligente
 
 ## 📈 Sistema de Vendas Individuais
 
 ### 🎯 Histórico de Vendas Diárias
-- **Rastreamento Individual**: Cada venda registrada com data, valor e descrição
+- **Rastreamento Individual**: Cada venda registrada com data, valor, descrição e **loja_id**
 - **Validação de Integridade**: Soma das vendas não pode exceder receita real da loja
 - **Interface Hierárquica**: Agrupamento por loja → colaborador → vendas
 - **Edição Granular**: Adicionar, editar ou remover vendas específicas
+- **Multi-Loja**: Funcionários podem registrar vendas em diferentes lojas
+- **Vendas Órfãs**: Vendas sem meta vinculada incluídas nos totais por loja
+- **Controle Preciso**: Campo `loja_id` obrigatório para rastreamento exato
 
 ### 🔒 Controle de Permissões de Vendas
 - **`INSERIR_ALL_HISTORICO_VENDAS`**: Inserir vendas para qualquer usuário
@@ -89,15 +101,17 @@ Sistema completo de gestão integrado para controle financeiro e comercial, com 
 
 ### 🎮 Sistema de Níveis de Meta
 ```
-📊 Estrutura Hierárquica:
+📊 Estrutura Hierárquica Atualizada:
 ┌─────────────────────────────────────┐
-│ 🥇 DESAFIO (169%)                   │ ← Super + 30%
+│ 🎯 DESAFIO                          │ ← Super Meta + 30%
 ├─────────────────────────────────────┤
-│ 🥈 SUPER (130%)                     │ ← Meta + 30%  
+│ 🏆 SUPER META                       │ ← Meta + 30%  
 ├─────────────────────────────────────┤
-│ 🥉 META (100%)                      │ ← Objetivo base
+│ ✅ META ATINGIDA (100%)             │ ← Objetivo base
 ├─────────────────────────────────────┤
-│ ⏳ PENDENTE (<100%)                 │ ← Em progresso
+│ 🟡 PRÓXIMA (≥80%)                   │ ← Quase atingindo
+├─────────────────────────────────────┤
+│ 🔴 EM PROGRESSO (<80%)              │ ← Em desenvolvimento
 └─────────────────────────────────────┘
 ```
 
@@ -281,8 +295,9 @@ SistemaGFC/
 #### 🎯 **Sistema de Metas**
 - `metas`: Metas organizacionais
 - `metas_individuais`: Metas por colaborador
-- `meta_individual_venda`: **NOVO** - Histórico diário de vendas por meta
+- `meta_individual_venda`: **ATUALIZADO** - Histórico diário de vendas com `loja_id` obrigatório
 - `campanhas`: Agrupamento de metas por evento
+- `loja_campanha`: Relação entre lojas e campanhas
 
 #### 👥 **Gestão de Usuários**
 - `usuarios`: Cadastro de usuários
@@ -381,14 +396,15 @@ O sistema inclui **16 índices otimizados** para queries do dashboard:
 - `GET /api/metas/:id/progresso` - Progresso da meta
 
 ### 📈 Metas & Vendas Individuais
-- `GET /api/meta-individual/all` - Listar metas individuais
+- `GET /api/meta-individual/all` - Listar metas individuais com relações completas
 - `POST /api/meta-individual/create` - Criar meta individual  
 - `PUT /api/meta-individual/update/id` - Atualizar meta individual
-- `GET /api/meta-individual/available-revenue` - **NOVO** - Receita disponível para distribuição
-- `GET /api/meta-individual/:metaIndividualId/vendas` - **NOVO** - Histórico de vendas
-- `POST /api/meta-individual/:metaIndividualId/vendas` - **NOVO** - Adicionar venda
-- `PUT /api/meta-individual/vendas/:vendaId` - **NOVO** - Editar venda
-- `DELETE /api/meta-individual/vendas/:vendaId` - **NOVO** - Remover venda
+- `GET /api/meta-individual/available-revenue` - Receita disponível para distribuição
+- `GET /api/meta-individual/:metaIndividualId/vendas` - Histórico de vendas
+- `POST /api/meta-individual/:metaIndividualId/vendas` - Adicionar venda com `loja_id`
+- `PUT /api/meta-individual/vendas/:vendaId` - Editar venda com `loja_id`
+- `DELETE /api/meta-individual/vendas/:vendaId` - Remover venda
+- `GET /api/meta-individual-venda/all` - **ATUALIZADO** - Todas as vendas com relação `loja`
 
 ## 🖥️ Frontend
 
@@ -412,13 +428,15 @@ O sistema inclui **16 índices otimizados** para queries do dashboard:
 - `useAdminDashboard.js` - Dados do dashboard administrativo
 - `useDashboard.js` - Dados do dashboard do usuário
 - `useExtraPointsPerformance.js` - Performance de pontos extras
-- `useMetaIndividualVendas.js` - **NOVO** - Gestão de vendas diárias
-- `useMetaIndividualValidation.js` - **NOVO** - Validação de integridade
+- `useMetaIndividualVendas.js` - **ATUALIZADO** - Gestão de vendas diárias com multi-loja
+- `useHistoricoVendasIndividuais.js` - **NOVO** - Hook para histórico completo de vendas
+- `useMetaIndividualValidation.js` - Validação de integridade
 - `useLojas.js` - Gestão de lojas
 
 #### 🎭 **Modais**
 - `MetaIndividualModal.jsx` - Gestão de metas (valor realizado read-only)
-- `HistoricoVendasIndividualModal.jsx` - **NOVO** - Inserção de vendas com controle de integridade  
+- `HistoricoVendasIndividualModal.jsx` - **ATUALIZADO** - Inserção de vendas com `loja_id` obrigatório
+- `HistoricoVendasMultiplaModal.jsx` - **ATUALIZADO** - Entrada múltipla com controle de loja
 - `MetaModal.jsx` - Gestão de metas organizacionais
 - Outros modais de CRUD
 
@@ -611,6 +629,26 @@ node check-tables.js       # Verificar estrutura do banco
 
 ## 🆕 Melhorias Recentes
 
+### 🏪 **Sistema Multi-Loja Avançado** 
+- **Campo `loja_id` Obrigatório**: Cada venda individual agora tem loja específica
+- **Funcionários Multi-Loja**: Suporte completo a colaboradores em múltiplas unidades
+- **Vendas Órfãs Incluídas**: Cálculos automáticos incluem vendas sem meta vinculada
+- **Dashboard Otimizado**: Gráficos usam `loja_id` direto em vez de navegação complexa
+- **Rastreamento Preciso**: Identificação exata de onde cada venda foi realizada
+
+### 📊 **Dashboard de Vendas Aprimorado**
+- **Análise por Campanha**: Status detalhado de cada colaborador com meta individual
+- **Sistema de Status Avançado**: 🎯 Desafio, 🏆 Super Meta, ✅ Meta Atingida, 🟡 Próxima, 🔴 Em Progresso
+- **Gráficos Simplificados**: Lógica otimizada usando `v.loja_id` diretamente
+- **Vendas Vinculadas vs Órfãs**: Separação clara em "Análise por Campanha"
+- **Interface Compacta**: Cards menores e informações mais organizadas
+
+### 👥 **UsersList com Campanhas**
+- **Card Campanhas Ativas**: Mostra campanhas válidas do usuário
+- **Controle de Integridade**: Aviso quando meta individual > campanha vencida
+- **Botões de Ação Removidos**: Interface mais limpa focada na visualização
+- **Status Visual**: Badges coloridos para status das campanhas
+
 ### 🔐 **Sistema de Capacidades Modernizado**
 - **Estrutura Reorganizada**: 105 capacidades organizadas em 13 tipos funcionais
 - **Ordenação Inteligente**: ADMIN sempre aparece primeiro nos modais
@@ -628,6 +666,9 @@ node check-tables.js       # Verificar estrutura do banco
 ### 🗄️ **Banco de Dados**
 - **Schema Consolidado**: Migração de múltiplos arquivos para schema único
 - **Prisma v6.14.0**: Atualização para versão mais recente
+- **Campo `loja_id` Obrigatório**: Adicionado à tabela `meta_individual_venda`
+- **Relações Aprimoradas**: `meta_individual_venda` → `loja` com índice otimizado
+- **Includes Completos**: Backend retorna `loja_campanha.campanha` nas metas individuais
 - **Seeders Seguros**: `seed:production` preserva 100% dos dados existentes
 - **Novos Tipos de Pagamento**: `VALE_PRESENTE` e `CARTAO_CREDITO_PARCELADO` adicionados
 - **Categorias Expandidas**: Dinheiro, Boleto, Vale Presente, bandeiras de cartão

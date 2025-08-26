@@ -93,6 +93,7 @@ app.use(passport.session());
 app.use(cors({
   origin: [
     process.env.CLIENT_URL,
+    "https://sgfcitapema.onrender.com",
     "https://sistemagfc-1.onrender.com",
     "http://localhost:3000",
     "http://localhost:3001"
@@ -109,10 +110,17 @@ app.use(cors({
 app.use((req, res, next) => {
   const allowedOrigins = [
     process.env.CLIENT_URL,
+    "https://sgfcitapema.onrender.com",
     "https://sistemagfc-1.onrender.com",
     "http://localhost:3000",
     "http://localhost:3001"
   ].filter(Boolean);
+  
+  // Debug CORS in production
+  if (process.env.NODE_ENV === 'production') {
+    console.log('CORS - Allowed Origins:', allowedOrigins);
+    console.log('CORS - Request Origin:', origin);
+  }
   
   const origin = req.headers.origin;
   if (allowedOrigins.includes(origin)) {
