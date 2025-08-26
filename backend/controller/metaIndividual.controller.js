@@ -308,7 +308,16 @@ export const getAllMetaIndividual = async (req, res, next) => {
         const metaIndividual = await prisma.meta_individual.findMany({
             relationLoadStrategy: "join",
             include: {
-                meta: true,
+                meta: {
+                    include: {
+                        loja_campanha: {
+                            include: {
+                                campanha: true,
+                                loja: true
+                            }
+                        }
+                    }
+                },
                 colaborador: true,
             }
         });
@@ -341,7 +350,16 @@ export const getAllMetaIndividualByUser = async (req, res, next) => {
             },
             relationLoadStrategy: "join",
             include: {
-                meta: true,
+                meta: {
+                    include: {
+                        loja_campanha: {
+                            include: {
+                                campanha: true,
+                                loja: true
+                            }
+                        }
+                    }
+                },
                 colaborador: true,
             }
         });

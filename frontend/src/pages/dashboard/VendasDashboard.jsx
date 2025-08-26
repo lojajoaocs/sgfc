@@ -524,23 +524,10 @@ export default function VendasDashboard() {
                                                 label: `${loja.nome} (${new Date().getFullYear()})`,
                                                 data: Array(12).fill(0).map((_, month) => {
                                                     return vendas?.filter(v => {
-                                                        const vDate = new Date(v.data_venda);
-                                                        if (vDate.getFullYear() !== new Date().getFullYear() || vDate.getMonth() !== month) {
-                                                            return false;
-                                                        }
-                                                        
-                                                        // Check if it's a sale with meta_individual
-                                                        if (v.meta_individual?.meta?.loja_campanha?.loja_id === loja.id) {
-                                                            return true;
-                                                        }
-                                                        
-                                                        // Check if it's an orphan sale (no meta_individual but has colaborador)
-                                                        if (!v.meta_individual && v.colaborador_id) {
-                                                            const colaborador = colaboradores?.find(c => c.id === v.colaborador_id);
-                                                            return colaborador?.colaboradores?.some(col => col.loja_id === loja.id);
-                                                        }
-                                                        
-                                                        return false;
+                                                    const vDate = new Date(v.data_venda);
+                                                    return vDate.getFullYear() === new Date().getFullYear() &&
+                                                       vDate.getMonth() === month &&
+                                                           v.loja_id === loja.id;
                                                     }).reduce((sum, v) => {
                                                         const valor = typeof v.valor === 'string' 
                                                             ? parseFloat(v.valor.replace(/[^\d,]/g, '').replace(',', '.')) 
@@ -569,22 +556,9 @@ export default function VendasDashboard() {
                                         data: Array(12).fill(0).map((_, month) => {
                                             return vendas?.filter(v => {
                                                 const vDate = new Date(v.data_venda);
-                                                if (vDate.getFullYear() !== (new Date().getFullYear() - 1) || vDate.getMonth() !== month) {
-                                                    return false;
-                                                }
-                                                
-                                                // Check if it's a sale with meta_individual
-                                                if (v.meta_individual?.meta?.loja_campanha?.loja_id === loja.id) {
-                                                    return true;
-                                                }
-                                                
-                                                // Check if it's an orphan sale (no meta_individual but has colaborador)
-                                                if (!v.meta_individual && v.colaborador_id) {
-                                                    const colaborador = colaboradores?.find(c => c.id === v.colaborador_id);
-                                                    return colaborador?.colaboradores?.some(col => col.loja_id === loja.id);
-                                                }
-                                                
-                                                return false;
+                                                return vDate.getFullYear() === (new Date().getFullYear() - 1) &&
+                                                       vDate.getMonth() === month &&
+                                                       v.loja_id === loja.id;
                                     }).reduce((sum, v) => {
                                         const valor = typeof v.valor === 'string' 
                                             ? parseFloat(v.valor.replace(/[^\d,]/g, '').replace(',', '.')) 
@@ -613,22 +587,9 @@ export default function VendasDashboard() {
                                         data: Array(12).fill(0).map((_, month) => {
                                             return vendas?.filter(v => {
                                                 const vDate = new Date(v.data_venda);
-                                                if (vDate.getFullYear() !== (new Date().getFullYear() - 2) || vDate.getMonth() !== month) {
-                                                    return false;
-                                                }
-                                                
-                                                // Check if it's a sale with meta_individual
-                                                if (v.meta_individual?.meta?.loja_campanha?.loja_id === loja.id) {
-                                                    return true;
-                                                }
-                                                
-                                                // Check if it's an orphan sale (no meta_individual but has colaborador)
-                                                if (!v.meta_individual && v.colaborador_id) {
-                                                    const colaborador = colaboradores?.find(c => c.id === v.colaborador_id);
-                                                    return colaborador?.colaboradores?.some(col => col.loja_id === loja.id);
-                                                }
-                                                
-                                                return false;
+                                                return vDate.getFullYear() === (new Date().getFullYear() - 2) &&
+                                                       vDate.getMonth() === month &&
+                                                       v.loja_id === loja.id;
                                     }).reduce((sum, v) => {
                                         const valor = typeof v.valor === 'string' 
                                             ? parseFloat(v.valor.replace(/[^\d,]/g, '').replace(',', '.')) 
@@ -712,22 +673,9 @@ export default function VendasDashboard() {
                                                 data: Array(12).fill(0).map((_, month) => {
                                                     return vendas?.filter(v => {
                                                         const vDate = new Date(v.data_venda);
-                                                        if (vDate.getFullYear() !== new Date().getFullYear() || vDate.getMonth() !== month) {
-                                                            return false;
-                                                        }
-                                                        
-                                                        // Check if it's a sale with meta_individual
-                                                        if (v.meta_individual?.meta?.loja_campanha?.loja_id === lojaId) {
-                                                            return true;
-                                                        }
-                                                        
-                                                        // Check if it's an orphan sale (no meta_individual but has colaborador)
-                                                        if (!v.meta_individual && v.colaborador_id) {
-                                                            const colaborador = colaboradores?.find(c => c.id === v.colaborador_id);
-                                                            return colaborador?.colaboradores?.some(col => col.loja_id === lojaId);
-                                                        }
-                                                        
-                                                        return false;
+                                                        return vDate.getFullYear() === new Date().getFullYear() &&
+                                                               vDate.getMonth() === month &&
+                                                               v.loja_id === lojaId;
                                                     }).reduce((sum, v) => {
                                                         const valor = typeof v.valor === 'string' 
                                                             ? parseFloat(v.valor.replace(/[^\d,]/g, '').replace(',', '.')) 
@@ -751,23 +699,10 @@ export default function VendasDashboard() {
                                                 data: Array(12).fill(0).map((_, month) => {
                                                     return vendas?.filter(v => {
                                                     const vDate = new Date(v.data_venda);
-                                                    if (vDate.getFullYear() !== (new Date().getFullYear() - 1) || vDate.getMonth() !== month) {
-                                                    return false;
-                                                    }
-                                                        
-                                                    // Check if it's a sale with meta_individual
-                                                    if (v.meta_individual?.meta?.loja_campanha?.loja_id === lojaId) {
-                                                    return true;
-                                                    }
-                                                        
-                                                         // Check if it's an orphan sale (no meta_individual but has colaborador)
-                                                         if (!v.meta_individual && v.colaborador_id) {
-                                                             const colaborador = colaboradores?.find(c => c.id === v.colaborador_id);
-                                                             return colaborador?.colaboradores?.some(col => col.loja_id === lojaId);
-                                                         }
-                                                         
-                                                         return false;
-                                                     }).reduce((sum, v) => {
+                                                    return vDate.getFullYear() === (new Date().getFullYear() - 1) &&
+                                                       vDate.getMonth() === month &&
+                                                           v.loja_id === lojaId;
+                                                    }).reduce((sum, v) => {
                                                          const valor = typeof v.valor === 'string' 
                                                              ? parseFloat(v.valor.replace(/[^\d,]/g, '').replace(',', '.')) 
                                                              : (typeof v.valor === 'number' ? v.valor : 0);
@@ -857,27 +792,7 @@ export default function VendasDashboard() {
                             mi.meta?.loja_campanha?.loja_id === campaignAnalysisLoja
                         ).map(mi => mi.colaborador_id) || [];
                         
-                        console.log('DEBUG Campaign Analysis:', {
-                            campaignAnalysisCampanha,
-                            campaignAnalysisLoja,
-                            totalMetasIndividuais: metasIndividuais?.length,
-                            colaboradoresWithMeta,
-                            metasForCampaign: metasIndividuais?.filter(mi => 
-                                mi.meta?.loja_campanha?.campanha_id === campaignAnalysisCampanha &&
-                                mi.meta?.loja_campanha?.loja_id === campaignAnalysisLoja
-                            ),
-                            allMetasStructure: metasIndividuais?.map(mi => ({
-                                id: mi.id,
-                                colaborador_id: mi.colaborador_id,
-                                meta_id: mi.meta_id,
-                                metaStructure: mi.meta ? {
-                                    id: mi.meta.id,
-                                    nome: mi.meta.nome,
-                                    loja_campanha_id: mi.meta.loja_campanha_id,
-                                    loja_campanha: mi.meta.loja_campanha
-                                } : null
-                            }))
-                        });
+
 
                         // Get all colaboradores for selected store (includes those with and without meta)
                         const storeColaboradores = colaboradores?.filter(user => 
@@ -892,23 +807,9 @@ export default function VendasDashboard() {
                                 const vendaDate = new Date(v.data_venda);
                                 const userId = v.meta_individual?.colaborador_id || v.colaborador_id;
                                 
-                                // Check if sale belongs to this colaborador and is in campaign period
-                                if (userId !== colaborador.id || vendaDate < campaignStart || vendaDate > campaignEnd) {
-                                    return false;
-                                }
-                                
-                                // Check if it's a sale with meta_individual for this loja
-                                if (v.meta_individual?.meta?.loja_campanha?.loja_id === campaignAnalysisLoja) {
-                                    return true;
-                                }
-                                
-                                // Check if it's an orphan sale for this loja (through colaborador)
-                                if (!v.meta_individual && v.colaborador_id) {
-                                    const colaboradorData = colaboradores?.find(c => c.id === v.colaborador_id);
-                                    return colaboradorData?.colaboradores?.some(col => col.loja_id === campaignAnalysisLoja);
-                                }
-                                
-                                return false;
+                                return userId === colaborador.id &&
+                                       v.loja_id === campaignAnalysisLoja &&
+                                       vendaDate >= campaignStart && vendaDate <= campaignEnd;
                             }) || [];
 
                             // Separate linked and unlinked sales
@@ -950,15 +851,7 @@ export default function VendasDashboard() {
                                 );
                             }
                             
-                            // Debug logging
-                            if (colaborador.username && colaborador.username.includes('debug')) {
-                                console.log('DEBUG - Colaborador:', colaborador.username, {
-                                    metaIndividual,
-                                    campaignAnalysisCampanha,
-                                    campaignAnalysisLoja,
-                                    metasIndividuais: metasIndividuais?.length
-                                });
-                            }
+
                             
                             const metaValue = metaIndividual ? (
                                 typeof metaIndividual.valor_meta === 'string' 

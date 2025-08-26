@@ -633,7 +633,9 @@ export default function HistoricoVendasMultiplaModal({
                     valor: venda.valor,
                     data_venda: formatDateForBackend(venda.data),
                     observacoes: venda.observacoes,
-                    meta_individual_id: venda.meta_individual_id
+                    meta_individual_id: venda.meta_individual_id,
+                    colaborador_id: venda.colaborador_id,
+                    loja_id: baseFormData.loja_id
                 };
 
                 await createVenda(vendaData);

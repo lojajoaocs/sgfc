@@ -43,6 +43,13 @@ export const getAllVendasIndividuais = async (req, res, next) => {
     try {
         const vendas = await prisma.meta_individual_venda.findMany({
             include: {
+                // Include loja directly from the sale
+                loja: {
+                    select: {
+                        id: true,
+                        nome: true
+                    }
+                },
                 // Include colaborador directly for orphan sales
                 colaborador: {
                     select: {
@@ -107,7 +114,7 @@ export const createMetaIndividualVenda = async (req, res, next) => {
     try {
         console.log('🔥 FUNÇÃO createMetaIndividualVenda EXECUTANDO!!! 🔥');
         console.log('🎯 Body recebido:', req.body);
-        const { meta_individual_id, colaborador_id, data_venda, valor, descricao } = req.body;
+        const { meta_individual_id, colaborador_id, loja_id, data_venda, valor, descricao } = req.body;
         let dataRegistro = new Date(`${data_venda}T00:00:00-03:00`);
         // Convert valor to cents
         const valorCents = typeof valor === 'string' ? stringToCentsBRL(valor) : valor;
@@ -119,6 +126,7 @@ export const createMetaIndividualVenda = async (req, res, next) => {
                 data: {
                     colaborador_id,
                     meta_individual_id: null,
+                    loja_id,
                     data_venda: dataRegistro,
                     valor: valorCents,
                     descricao
@@ -164,6 +172,7 @@ export const createMetaIndividualVenda = async (req, res, next) => {
                 data: {
                     colaborador_id,
                     meta_individual_id: meta_individual_id,
+                    loja_id,
                     data_venda: new Date(data_venda),
                     valor: valorCents,
                     descricao: descricao
@@ -198,7 +207,7 @@ export const addMetaIndividualVenda = createMetaIndividualVenda;
 export const updateMetaIndividualVenda = async (req, res, next) => {
     try {
         const { vendaId } = req.params;
-        const { data_venda, valor, descricao } = req.body;
+        const { data_venda, valor, descricao, loja_id } = req.body;
 
         // Get the current sale and meta individual
         const currentVenda = await prisma.meta_individual_venda.findUnique({
@@ -239,7 +248,8 @@ export const updateMetaIndividualVenda = async (req, res, next) => {
                 data: {
                     data_venda: new Date(data_venda),
                     valor: valorCents,
-                    descricao: descricao
+                    descricao: descricao,
+                    ...(loja_id && { loja_id })
                 }
             });
 

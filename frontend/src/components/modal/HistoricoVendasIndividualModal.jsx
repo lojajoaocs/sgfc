@@ -66,7 +66,7 @@ export default function HistoricoVendasIndividualModal({
                 setFormData({
                     meta_individual_id: vendaData.meta_individual_id || 'orphan',
                     colaborador_id: vendaData.meta_individual?.colaborador_id || vendaData.colaborador_id || currentUser?.id || '',
-                    loja_id: vendaData.meta_individual?.meta?.loja_campanha?.loja?.id || currentUser?.colaboradores?.[0]?.loja_id || '',
+                    loja_id: vendaData.loja_id || vendaData.meta_individual?.meta?.loja_campanha?.loja?.id || currentUser?.colaboradores?.[0]?.loja_id || '',
                     data_venda: vendaData.data_venda?.split('T')[0] || new Date().toISOString().split('T')[0],
                     valor: vendaData.valor || '',
                     descricao: vendaData.descricao || ''
@@ -185,6 +185,7 @@ export default function HistoricoVendasIndividualModal({
             const vendaData = {
                 meta_individual_id: formData.meta_individual_id === 'orphan' ? null : formData.meta_individual_id,
                 colaborador_id: formData.colaborador_id,
+                loja_id: formData.loja_id,
                 data_venda: formData.data_venda,
                 valor: formData.valor.replace(/[^\d,]/g, '').replace(',', '.'),
                 descricao: formData.descricao || null

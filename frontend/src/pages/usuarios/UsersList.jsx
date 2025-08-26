@@ -1,9 +1,10 @@
 import React, { useState, useCallback, useMemo } from 'react';
-import { FaPlus, FaUserAlt, FaStore, FaUserTag, FaEye, FaUsers, FaDownload } from 'react-icons/fa';
+import { FaPlus, FaUserAlt, FaStore, FaUserTag, FaEye, FaUsers, FaDownload, FaTrophy } from 'react-icons/fa';
 import Loading from '../../components/Loading';
 import UserModal from '../../components/modal/UserProfileModal';
 import useUsuarios from '../../hooks/useUsuarios';
 import { useLojas } from '../../hooks/useLojas';
+import { useMetasIndividuais } from '../../hooks/useMetasIndividuais';
 import { usePermissions } from '../../hooks/usePermissions';
 import { toast } from 'react-toastify';
 import ComprovanteModal from '../../components/modal/ComprovanteModal';
@@ -37,6 +38,9 @@ export default function UserList() {
 
     // Add lojas hook
     const { lojas, isLoading: isLoadingLojas } = useLojas();
+
+    // Add metas individuais hook
+    const { metasIndividuais } = useMetasIndividuais();
 
     // Get permissions
     const { checkPermission } = usePermissions();
@@ -419,6 +423,102 @@ export default function UserList() {
                             </div>
                         )}
 
+                        {/* Campanhas - Base: campanha válida + status das ocorrências */}
+                        {(() => {
+                            const now = new Date();
+                            
+                            // Get all metas individuais for this user
+                            const userMetasIndividuais = metasIndividuais?.filter(mi => 
+                                mi.colaborador_id === user.id && mi.ativo
+                            ) || [];
+
+                            const campanhasData = [];
+
+                            userMetasIndividuais.forEach(mi => {
+                                const campanha = mi.meta?.loja_campanha?.campanha;
+                                
+                                if (campanha) {
+                                    const campanhaInicial = new Date(campanha.data_inicial);
+                                    const campanhaFinal = new Date(campanha.data_final);
+                                    const metaIndividualFinal = new Date(mi.data_final);
+                                    const metaLojaFinal = new Date(mi.meta.data_final);
+                                    
+                                    // Only show if campaign is currently valid
+                                    if (campanhaInicial <= now && campanhaFinal >= now) {
+                                        // Check if already added this campaign
+                                        let existingCampanha = campanhasData.find(c => c.id === campanha.id);
+                                        
+                                        if (!existingCampanha) {
+                                            existingCampanha = {
+                                                id: campanha.id,
+                                                nome: campanha.nome,
+                                                metasIndividuais: [],
+                                                metasLoja: []
+                                            };
+                                            campanhasData.push(existingCampanha);
+                                        }
+                                        
+                                        // Check meta individual status
+                                        const metaIndividualStatus = metaIndividualFinal >= now ? 'válida' : 'vencida';
+                                        const metaIndividualColor = metaIndividualFinal >= now ? 'badge-success' : 'badge-error';
+                                        
+                                        // Check meta da loja status  
+                                        const metaLojaStatus = metaLojaFinal >= now ? 'válida' : 'vencida';
+                                        const metaLojaColor = metaLojaFinal >= now ? 'badge-success' : 'badge-error';
+                                        
+                                        existingCampanha.metasIndividuais.push({
+                                            status: metaIndividualStatus,
+                                            color: metaIndividualColor
+                                        });
+                                        
+                                        existingCampanha.metasLoja.push({
+                                            status: metaLojaStatus,
+                                            color: metaLojaColor
+                                        });
+                                    }
+                                }
+                            });
+
+                            return campanhasData.length > 0 ? (
+                                <div className="card bg-base-100 shadow-sm">
+                                    <div className="card-body p-2">
+                                        <h3 className="text-2xs font-bold flex items-center gap-1 mb-0.5">
+                                            <FaTrophy className="text-warning" size={10} />
+                                            Campanhas Ativas
+                                        </h3>
+                                        <div className="divider my-0.5"></div>
+                                        
+                                        <div className="space-y-2">
+                                            {campanhasData.map((campanha) => (
+                                                <div key={campanha.id} className="space-y-1">
+                                                    {/* Campaign Badge */}
+                                                    <div>
+                                                        <span className="badge badge-xs badge-success">{campanha.nome}</span>
+                                                    </div>
+                                                    
+                                                    {/* Status das ocorrências */}
+                                                    <div className="text-xs space-y-0.5">
+                                                        <div className="flex items-center gap-1">
+                                                            <span className="text-gray-600">Meta Individual:</span>
+                                                            <span className={`badge badge-xs ${campanha.metasIndividuais[0]?.color}`}>
+                                                                {campanha.metasIndividuais[0]?.status}
+                                                            </span>
+                                                        </div>
+                                                        <div className="flex items-center gap-1">
+                                                            <span className="text-gray-600">Meta da Loja:</span>
+                                                            <span className={`badge badge-xs ${campanha.metasLoja[0]?.color}`}>
+                                                                {campanha.metasLoja[0]?.status}
+                                                            </span>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                </div>
+                            ) : null;
+                        })()} 
+
                         {/* Show a message if no data in any category */}
                         {(!user.colaboradores || user.colaboradores.length === 0) &&
                             (!user.vendasCorporativasColaboradores || user.vendasCorporativasColaboradores.length === 0) &&
@@ -429,6 +529,8 @@ export default function UserList() {
                                 </div>
                             )}
                     </div>
+
+
 
                     {/* User Details - With improved alignment and badges */}
                     <div className="mt-2">
@@ -485,37 +587,11 @@ export default function UserList() {
                         </div>
                     </div>
 
-                    {/* Actions section */}
-                    <div className="flex justify-end gap-2 pt-1.5 border-t border-base-300">
-                        {(user.id === currentUser?.id ? canEditSelf : canEditOthers) && (
-                            <button
-                                onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleEditClick(user);
-                                }}
-                                className="btn btn-xs btn-primary"
-                            >
-                                Editar
-                            </button>
-                        )}
 
-                        {canDelete && (
-                            <button
-                                onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleDeleteClick(user);
-                                }}
-                                className="btn btn-xs btn-error"
-                                disabled={isDeleting}
-                            >
-                                Excluir
-                            </button>
-                        )}
-                    </div>
                 </div>
             );
         }
-    }), [handleRowClick, expandedRowId, currentUser?.id, canEditSelf, canEditOthers, canDelete, isDeleting, lojas, handleEditClick, handleDeleteClick]);
+    }), [handleRowClick, expandedRowId, lojas, metasIndividuais]);
 
     return (
         <div className="flex flex-col items-center justify-center mt-4 my-4">

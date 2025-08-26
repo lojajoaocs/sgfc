@@ -408,6 +408,16 @@ export default function HistoricoVendasIndividualPage() {
             )
         },
         {
+            header: 'Loja',
+            accessor: 'loja.nome',
+            className: 'text-center min-w-[80px] max-w-[100px]',
+            render: (venda) => (
+                <div className="text-xs">
+                    <div className="truncate">{venda.loja?.nome || 'N/A'}</div>
+                </div>
+            )
+        },
+        {
             header: 'Meta',
             accessor: 'meta_individual.meta.nome',
             className: 'text-center min-w-[90px] max-w-[110px]',
@@ -480,7 +490,7 @@ export default function HistoricoVendasIndividualPage() {
                                     <div className="flex justify-between">
                                         <span className="text-gray-500">Loja:</span>
                                         <span className="font-medium">
-                                            {venda.meta_individual?.meta?.loja_campanha?.loja?.nome || 'N/A'}
+                                            {venda.loja?.nome || venda.meta_individual?.meta?.loja_campanha?.loja?.nome || 'N/A'}
                                         </span>
                                     </div>
                                     <div className="flex justify-between">

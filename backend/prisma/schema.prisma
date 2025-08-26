@@ -159,6 +159,7 @@ model loja {
     colaboradores                       loja_funcionario[]
     pontosExtras                        ponto_extra[]
     vendasCorporativas                  venda_corporativa[]
+    vendasIndividuais                   meta_individual_venda[]
     registrosCaixas                     registro_caixa[]
     registrosDespesas                   registro_despesa[]
     registrosCaixasPontosExtras         registro_caixa_ponto_extra[]
@@ -251,12 +252,15 @@ model meta_individual_venda {
     created_at          DateTime @default(now())
     updated_at          DateTime @updatedAt
     colaborador_id      String?  // Added to track sales without meta assignment
+    loja_id             String   // Store where the sale was made
 
     meta_individual meta_individual? @relation(fields: [meta_individual_id], references: [id], onUpdate: Cascade, onDelete: SetNull)
     colaborador     user?            @relation(fields: [colaborador_id], references: [id], onUpdate: Cascade, onDelete: SetNull)
+    loja            loja             @relation(fields: [loja_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
 
     @@index([meta_individual_id, data_venda], name: "meta_individual_venda_meta_individual_id_data_venda_idx")
     @@index([colaborador_id, data_venda], name: "meta_individual_venda_colaborador_id_data_venda_idx")
+    @@index([loja_id, data_venda], name: "meta_individual_venda_loja_id_data_venda_idx")
     @@index([data_venda, valor], name: "meta_individual_venda_orphan_sales_idx")
 }
 
