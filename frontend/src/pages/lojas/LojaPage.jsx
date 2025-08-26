@@ -289,14 +289,15 @@ export default function LojaPage() {
               <div className="overflow-x-auto">
                 <table className="table table-xs table-compact">
                   <thead>
-                    <tr className="text-xs">
-                      <th className="py-1 min-w-[30]"></th>
-                      <th className="py-1">Nome</th>
-                      <th className="py-1">Início</th>
-                      <th className="py-1">Fim</th>
-                      <th className="py-1">Descrição</th>
+                  <tr className="text-xs">
+                  <th className="py-1 min-w-[30]"></th>
+                  <th className="py-1">Nome</th>
+                  <th className="py-1">Início</th>
+                  <th className="py-1">Fim</th>
+                  <th className="py-1">Status</th>
+                    <th className="py-1">Descrição</th>
                     </tr>
-                  </thead>
+                           </thead>
                   <tbody>
                     {activeCampanhas.map(campanha => {
                       // Safely format dates to prevent "Invalid Date" display
@@ -314,6 +315,13 @@ export default function LojaPage() {
                       const inicioFormatted = formatDate(campanha.data_inicial);
                       const fimFormatted = formatDate(campanha.data_final);
 
+                      // Check if campaign is expired (considering timezone)
+                      const now = new Date();
+                      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+                      const campaignEndDate = new Date(campanha.data_final);
+                      const campaignEnd = new Date(campaignEndDate.getFullYear(), campaignEndDate.getMonth(), campaignEndDate.getDate());
+                      const isExpired = campaignEnd < today;
+
                       return (
                         <tr key={campanha.id} className="hover text-xs">
                           <td className="py-1">
@@ -322,6 +330,14 @@ export default function LojaPage() {
                           <td className="py-1 font-medium">{campanha.nome}</td>
                           <td className="py-1">{inicioFormatted}</td>
                           <td className="py-1">{fimFormatted}</td>
+                          <td className="py-1">
+                            <div className="flex gap-1">
+                              <span className="badge badge-success badge-xs">Ativa</span>
+                              {isExpired && (
+                                <span className="bg-yellow-100 text-yellow-700 badge badge-xs">Vencida</span>
+                              )}
+                            </div>
+                          </td>
                           <td className="py-1 truncate max-w-[150px]">{campanha.descricao || 'N/A'}</td>
                         </tr>
                       );

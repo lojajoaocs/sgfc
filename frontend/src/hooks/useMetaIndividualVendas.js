@@ -161,6 +161,35 @@ export const useCreateVendaIndividual = () => {
 };
 
 /**
+ * Hook específico para atualizar venda individual
+ */
+export const useUpdateVendaIndividual = () => {
+    const queryClient = useQueryClient();
+    
+    const updateVendaMutation = useMutation({
+        mutationFn: async ({ vendaId, vendaData }) => {
+            const response = await instance.put(`meta-individual-venda/vendas/${vendaId}`, vendaData);
+            return response.data;
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['meta-individual-vendas'] });
+            queryClient.invalidateQueries({ queryKey: ['all-vendas-individuais'] });
+            queryClient.invalidateQueries({ queryKey: ['metasIndividuais'] });
+            toast.success('Venda atualizada com sucesso!');
+        },
+        onError: (error) => {
+            const errorMessage = error.response?.data?.message || 'Erro ao atualizar venda';
+            toast.error(errorMessage, errorToastObject);
+        }
+    });
+    
+    return {
+        updateVenda: updateVendaMutation.mutateAsync,
+        isUpdating: updateVendaMutation.isPending
+    };
+};
+
+/**
  * Hook para buscar todas as vendas individuais com filtros (para a página de histórico)
  */
 export const useHistoricoVendasIndividuais = () => {

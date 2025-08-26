@@ -1,7 +1,8 @@
 import React, { useState, useCallback, useMemo } from 'react';
 import { FaPlus, FaFilter, FaEdit, FaTrash, FaCalendarAlt, FaMoneyBillWave, FaStore, FaUser, FaChartLine } from 'react-icons/fa';
 import Loading from '../../components/Loading';
-import HistoricoVendasIndividualModal from '../../components/modal/HistoricoVendasIndividualModalSimple';
+import HistoricoVendasIndividualModal from '../../components/modal/HistoricoVendasIndividualModal';
+import HistoricoVendasMultiplaModal from '../../components/modal/HistoricoVendasMultiplaModal';
 import { usePermissions } from '../../hooks/usePermissions';
 import { useHistoricoVendasIndividuais } from '../../hooks/useMetaIndividualVendas';
 import { useMetasIndividuais } from '../../hooks/useMetasIndividuais';
@@ -16,7 +17,6 @@ import AdvancedExportButtons from '../../components/export/AdvancedExportButtons
 export default function HistoricoVendasIndividualPage() {
     // Custom hooks for data and state management
     const {
-        vendas,
         filteredVendas,
         isLoading,
         searchField,
@@ -28,7 +28,6 @@ export default function HistoricoVendasIndividualPage() {
         setSelectedColaborador,
         setSelectedLoja,
         deleteVenda,
-        error
     } = useHistoricoVendasIndividuais();
 
     const { metasIndividuais } = useMetasIndividuais();
@@ -46,6 +45,7 @@ export default function HistoricoVendasIndividualPage() {
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [selectedVendaId, setSelectedVendaId] = useState(null);
     const [selectedVendaData, setSelectedVendaData] = useState(null);
+    const [isMultipleModalOpen, setIsMultipleModalOpen] = useState(false);
 
     // State for expandable rows
     const [expandAll, setExpandAll] = useState(false);
@@ -100,6 +100,11 @@ export default function HistoricoVendasIndividualPage() {
 
     const canViewAllStores = useMemo(() =>
         checkPermission(['ADMIN', 'VIEW_ALL_STORES_HISTORICO_VENDAS']),
+        [checkPermission]
+    );
+
+    const canMultipleEntry = useMemo(() =>
+        checkPermission(['ADMIN', 'INSERIR_MULTIPLO_HISTORICO_VENDAS']),
         [checkPermission]
     );
 
@@ -252,6 +257,16 @@ export default function HistoricoVendasIndividualPage() {
         setIsModalOpen(true);
     }, [canCreateVenda]);
 
+    // Multiple entry handler with permission check
+    const handleMultipleEntry = useCallback(() => {
+        if (!canMultipleEntry) {
+            toast.warning('Você não tem permissão para inserir múltiplas vendas');
+            return;
+        }
+
+        setIsMultipleModalOpen(true);
+    }, [canMultipleEntry]);
+
     // Edit venda handler with permission check
     const handleEditVenda = useCallback((venda) => {
         // Check if this is the user's own venda or if they have permission to edit others
@@ -276,6 +291,14 @@ export default function HistoricoVendasIndividualPage() {
         setIsModalOpen(false);
         setSelectedVendaId(null);
         setSelectedVendaData(null);
+    }, []);
+
+    const handleCloseMultipleModal = useCallback((shouldRefresh = false) => {
+        setIsMultipleModalOpen(false);
+        if (shouldRefresh) {
+            // Trigger refetch if needed
+            window.location.reload();
+        }
     }, []);
 
     const handleSearchChange = (e) => {
@@ -530,6 +553,15 @@ export default function HistoricoVendasIndividualPage() {
                     >
                         <FaPlus size={10} className="mr-1" /> Nova Venda
                     </button>
+
+                    {canMultipleEntry && (
+                        <button
+                            onClick={handleMultipleEntry}
+                            className="btn btn-xs btn-secondary btn-outline"
+                        >
+                            <FaPlus size={10} className="mr-1" /> Entrada Múltipla
+                        </button>
+                    )}
 
                     <button
                         onClick={() => setShowFilters(!showFilters)}
@@ -804,6 +836,16 @@ export default function HistoricoVendasIndividualPage() {
                 currentUser={currentUser}
                 canInsertForAll={hasFullAccess}
                 canInsertAllLojas={canViewAllStores}
+                colaboradores={colaboradores}
+                lojas={lojas}
+                metasIndividuais={metasIndividuais}
+            />
+
+            {/* Multiple Entry Modal */}
+            <HistoricoVendasMultiplaModal
+                isOpen={isMultipleModalOpen}
+                onClose={handleCloseMultipleModal}
+                currentUser={currentUser}
                 colaboradores={colaboradores}
                 lojas={lojas}
                 metasIndividuais={metasIndividuais}

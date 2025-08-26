@@ -153,6 +153,7 @@ export default async function capacidadeSeed() {
             // === HISTÓRICO DE VENDAS INDIVIDUAIS ===
             { codigo: "INSERIR_ALL_HISTORICO_VENDAS", descricao: "Inserir Histórico de Vendas de Qualquer Usuário", tipo: "CADASTROS_METAS" },
             { codigo: "INSERIR_ALL_HISTORICO_VENDAS_LOJAS", descricao: "Inserir Histórico de Vendas em Todas as Lojas", tipo: "CADASTROS_METAS" },
+            { codigo: "INSERIR_MULTIPLO_HISTORICO_VENDAS", descricao: "Inserir Múltiplos Históricos de Vendas", tipo: "CADASTROS_METAS" },
             { codigo: "VIEW_ALL_USERS_HISTORICO_VENDA_INDIVIDUAL", descricao: "Ver Histórico de Vendas de Todos os Usuários da Loja", tipo: "CADASTROS_METAS" },
             { codigo: "VIEW_ALL_USERS_LOJAS_HISTORICO_VENDA_INDIVIDUAL", descricao: "Ver Histórico de Vendas de Todos os Usuários de Todas as Lojas", tipo: "CADASTROS_METAS" },
             

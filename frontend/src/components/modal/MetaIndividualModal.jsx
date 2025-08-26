@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { FaTimes, FaSave, FaStore, FaMoneyBillWave, FaChartPie, FaExclamationTriangle, FaLink } from 'react-icons/fa';
+import { FaTimes, FaSave, FaStore, FaMoneyBillWave, FaChartPie, FaExclamationTriangle, FaLink, FaPlus } from 'react-icons/fa';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { errorToastObject } from '../../utils/toastObject';
@@ -13,8 +13,11 @@ import {
 } from '../../utils/formattDateCurrency';
 import { useMetasIndividuais } from '../../hooks/useMetasIndividuais';
 import { useMetas } from '../../hooks/useMetas';
+import { useLojas } from '../../hooks/useLojas';
+import { usePermissions } from '../../hooks/usePermissions';
 import { haveMetaIndividualRecordsChanged } from '../../utils/recordComparison';
 import OrphanSalesLinkingModal from './OrphanSalesLinkingModal';
+import MetaModal from './MetaModal';
 
 export default function MetaIndividualModal({
     isOpen,
@@ -29,6 +32,17 @@ export default function MetaIndividualModal({
     canEditOthers
 }) {
     const navigate = useNavigate();
+    const { lojas } = useLojas();
+    const { checkPermission } = usePermissions();
+    
+    // Permission checks
+    const canViewAllStores = checkPermission(['ADMIN', 'ALL_LOJAS_METAS_INDIVIDUAIS']);
+    
+    // State for store filter
+    const [selectedLoja, setSelectedLoja] = useState('');
+    
+
+    
     // Create a function to get the initial state - this ensures dates are always fresh
     const getInitialFormState = useCallback(() => ({
         id: '',
@@ -53,6 +67,9 @@ export default function MetaIndividualModal({
     // Orphan sales linking states
     const [showOrphanSalesModal, setShowOrphanSalesModal] = useState(false);
     const [savedMetaIndividual, setSavedMetaIndividual] = useState(null);
+    
+    // State for MetaModal
+    const [isMetaModalOpen, setIsMetaModalOpen] = useState(false);
 
     // Use ref to prevent infinite loops
     const isInitialMount = useRef(true);
@@ -106,16 +123,25 @@ export default function MetaIndividualModal({
         return isOwnMeta ? canEditSelf : canEditOthers;
     }, [metaIndividualData, currentUser, canEditSelf, canEditOthers]);
 
-    // Function to filter available colaboradores based on meta_id
+    // Function to filter available colaboradores based on meta_id and store
     const filterAvailableColaboradores = useCallback((metaId, currentColaboradorId = null) => {
+        let baseColaboradores = colaboradores;
+        
+        // Filter by selected store if one is selected
+        if (selectedLoja) {
+            baseColaboradores = colaboradores.filter(colaborador => 
+                colaborador.colaboradores?.some(col => col.loja_id === selectedLoja)
+            );
+        }
+        
         if (!metaId) {
             // If user doesn't have permission to edit others, only show themselves
             if (!canEditOthers && currentUser) {
-                setAvailableColaboradores(colaboradores.filter(c => c.id === currentUser.id));
+                setAvailableColaboradores(baseColaboradores.filter(c => c.id === currentUser.id));
                 return;
             }
 
-            setAvailableColaboradores(colaboradores);
+            setAvailableColaboradores(baseColaboradores);
             return;
         }
 
@@ -125,7 +151,7 @@ export default function MetaIndividualModal({
             .map(meta => meta.colaborador_id);
 
         // Filter out colaboradores who already have this meta, but include the current one if editing
-        let available = colaboradores.filter(colaborador =>
+        let available = baseColaboradores.filter(colaborador =>
             !assignedColaboradorIds.includes(colaborador.id) ||
             colaborador.id === currentColaboradorId
         );
@@ -136,7 +162,19 @@ export default function MetaIndividualModal({
         }
 
         setAvailableColaboradores(available);
-    }, [colaboradores, metasIndividuais, metaIndividualId, canEditOthers, currentUser]);
+    }, [colaboradores, metasIndividuais, metaIndividualId, canEditOthers, currentUser, selectedLoja]);
+
+    // Update available colaboradores when store selection changes
+    useEffect(() => {
+        if (isOpen) {
+            filterAvailableColaboradores(formData.meta_id, formData.colaborador_id);
+        }
+    }, [selectedLoja, isOpen, filterAvailableColaboradores, formData.meta_id, formData.colaborador_id]);
+
+    // Handle Meta Modal - open modal instead of navigating
+    const handleOpenMetaModal = useCallback(() => {
+        setIsMetaModalOpen(true);
+    }, []);
 
     // Initialize form when modal opens or metaIndividualId changes
     useEffect(() => {
@@ -631,7 +669,7 @@ export default function MetaIndividualModal({
 
     return (
         <dialog open={isOpen} className="modal modal-middle">
-            <div className="modal-box max-w-xs mx-4 my-8 max-h-[90vh] overflow-y-auto">
+            <div className="modal-box max-w-md mx-4 my-8 max-h-[90vh] overflow-y-auto">
                 <div className="p-3">
                     <div className="flex justify-between items-center mb-3">
                         <h3 className="text-base font-bold">
@@ -649,6 +687,27 @@ export default function MetaIndividualModal({
                         <Loading />
                     ) : (
                         <form onSubmit={handleSubmit} className="space-y-2">
+                            {/* Loja Filter - Show if user can view all stores */}
+                            {canViewAllStores && (
+                                <div className="form-control">
+                                    <label className="label py-0">
+                                        <span className="label-text text-xs">Loja</span>
+                                    </label>
+                                    <select
+                                        value={selectedLoja}
+                                        onChange={(e) => setSelectedLoja(e.target.value)}
+                                        className="select select-bordered select-xs w-full"
+                                    >
+                                        <option value="">Todas as Lojas</option>
+                                        {lojas.map(loja => (
+                                            <option key={loja.id} value={loja.id}>
+                                                {loja.nome}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                            )}
+
                             {/* Meta */}
                             <div className="form-control">
                                 <label className="label py-0">
@@ -666,6 +725,17 @@ export default function MetaIndividualModal({
                                     ))}
                                 </select>
                                 {errors.meta_id && <span className="text-error text-xs mt-1">{errors.meta_id}</span>}
+                                
+                                {/* Nova Meta Button */}
+                                <button
+                                    type="button"
+                                    onClick={handleOpenMetaModal}
+                                    className="btn btn-xs btn-soft btn-primary"
+                                    title="Criar nova meta"
+                                >
+                                    <FaPlus size={8} />
+                                    Nova Meta
+                                </button>
                             </div>
 
                             {/* Colaborador */}
@@ -872,6 +942,21 @@ export default function MetaIndividualModal({
                     metaIndividual={savedMetaIndividual}
                     colaboradorId={formData.colaborador_id}
                     onLinkingComplete={handleOrphanSalesLinked}
+                />
+            )}
+            
+            {/* MetaModal */}
+            {isMetaModalOpen && (
+                <MetaModal
+                    isOpen={isMetaModalOpen}
+                    onClose={() => setIsMetaModalOpen(false)}
+                    metaId={null}
+                    meta={null}
+                    onSave={() => {
+                        setIsMetaModalOpen(false);
+                        toast.success('Meta criada com sucesso!');
+                        // Optionally refresh metas list here
+                    }}
                 />
             )}
         </dialog>

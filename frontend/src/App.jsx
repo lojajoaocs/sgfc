@@ -40,6 +40,7 @@ const RegistroCaixaVendaCorporativaPage = lazy(() => import("./pages/registrosCa
 const RegistroCaixaVendaCorporativaSistemaPage = lazy(() => import("./pages/registrosCaixaVendaCorporativa/RegistroCaixaVendaCorporativaSistemaPage"));
 const MegaMenuPage = lazy(() => import("./pages/MegaMenuPage"));
 const HistoricoVendasIndividualPage = lazy(() => import("./pages/historicoVendasIndividual/HistoricoVendasIndividualPage"));
+const VendasDashboard = lazy(() => import("./pages/dashboard/VendasDashboard"));
 
 // Error Boundary Component
 const ErrorBoundary = ({ children }) => {
@@ -231,6 +232,11 @@ export default function App() {
               <Route path="historico-vendas-individual" element={
                 <ProtectedRoute requiredPermission={['VIEW_ALL_USERS_HISTORICO_VENDA_INDIVIDUAL', 'ADMIN']}>
                   <HistoricoVendasIndividualPage />
+                </ProtectedRoute>
+              } />
+              <Route path="dashboard-vendas" element={
+                <ProtectedRoute requiredPermission={['ADMIN']}>
+                  <VendasDashboard />
                 </ProtectedRoute>
               } />
               <Route path="tipos-despesas" element={

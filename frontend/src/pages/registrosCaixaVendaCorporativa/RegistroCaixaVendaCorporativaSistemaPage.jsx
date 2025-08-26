@@ -1,5 +1,8 @@
 import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react';
-import { FaEdit, FaFilter, FaSync, FaRobot, FaExchangeAlt, FaChevronDown, FaChevronUp, FaBuilding, FaTrash } from 'react-icons/fa';
+import {
+    FaEdit, FaFilter, FaSync, FaRobot, FaExchangeAlt, FaChevronDown, FaChevronUp,
+    FaBuilding, FaTrash, FaMoneyBill, FaCreditCard, FaMoneyBillWave, FaCalendarAlt
+} from 'react-icons/fa';
 import Loading from '../../components/Loading';
 import RegistroCaixaVendaCorporativaModal from '../../components/modal/RegistroCaixaVendaCorporativaModal';
 import ReconciliationModal from '../../components/modal/ReconciliationModal';
@@ -9,13 +12,18 @@ import { useTipoPagamento } from '../../hooks/useTipoPagamento';
 import { useCategoriaPagamento } from '../../hooks/useCategoriaPagamento';
 import { useVendaCorporativa } from '../../hooks/useVendaCorporativa';
 import { usePermissions } from '../../hooks/usePermissions';
-import { calculateDateSummaries, formatCurrency, getDateRangeForFilter } from '../../utils/formattDateCurrency';
+import {
+    calculateDateSummaries,
+    formatCurrency,
+    getDateRangeForFilter,
+    parseCurrencyValue,
+    formatDateWithSlashes
+} from '../../utils/formattDateCurrency';
 import { useDebounce } from '../../hooks/useDebounce';
 import { toast } from 'react-toastify';
-
-// Import the components
+import AdvancedExportButtons from '../../components/export/AdvancedExportButtons';
+import EnhancedDataTable from '../../components/common/EnhancedDataTable';
 import DateFilterButtons from '../../components/filters/DateFilterButtons';
-import SummaryCards from '../../components/summary/SummaryCards';
 import FiltersPanel from '../../components/filters/FiltersPanel';
 
 export default function RegistroCaixaVendaCorporativaSistemaPage() {
@@ -49,6 +57,7 @@ export default function RegistroCaixaVendaCorporativaSistemaPage() {
     const [dateFilter, setDateFilter] = useState('');
     const [searchInputValue, setSearchInputValue] = useState('');
     const [selectedCategoria, setSelectedCategoria] = useState('');
+    const [selectedYears, setSelectedYears] = useState([new Date().getFullYear()]); // Year filter state
 
     // UI state
     const [expandedGroups, setExpandedGroups] = useState({});
@@ -70,6 +79,37 @@ export default function RegistroCaixaVendaCorporativaSistemaPage() {
 
     // Check if user can manage system records
     const canManageSystem = checkPermission(['ADMIN', 'GERENCIAR_SISTEMA']);
+
+    // Permission checks for VendaCorporativa
+    const hasFullAccess = useMemo(() =>
+        checkPermission(['ADMIN', 'ALL-REGISTROS-CAIXAS-VENDA-CORPORATIVA']),
+        [checkPermission]
+    );
+
+    const canViewSummaries = useMemo(() =>
+        hasFullAccess || checkPermission(['SUMMARIES-REGISTRO-CAIXA-VENDA-CORPORATIVA', 'ALL-SUMMARIES']),
+        [hasFullAccess, checkPermission]
+    );
+
+    const canCreate = useMemo(() =>
+        hasFullAccess || checkPermission(['ADD-REGISTRO-CAIXA-VENDA-CORPORATIVA']),
+        [hasFullAccess, checkPermission]
+    );
+
+    const canEdit = useMemo(() =>
+        hasFullAccess || checkPermission(['EDIT-REGISTRO-CAIXA-VENDA-CORPORATIVA']),
+        [hasFullAccess, checkPermission]
+    );
+
+    const canDelete = useMemo(() =>
+        hasFullAccess || checkPermission(['DELETE-REGISTRO-CAIXA-VENDA-CORPORATIVA']),
+        [hasFullAccess, checkPermission]
+    );
+
+    const canExport = useMemo(() =>
+        hasFullAccess || checkPermission(['EXPORT-REGISTRO-CAIXA-VENDA-CORPORATIVA']),
+        [hasFullAccess, checkPermission]
+    );
 
     // Helper function to set last 30 days date range
     const setLast30DaysRange = useCallback(() => {
@@ -276,6 +316,37 @@ export default function RegistroCaixaVendaCorporativaSistemaPage() {
         setAdditionalRecords([]);
     }, []);
 
+    // Year filter handler
+    const handleYearToggle = useCallback((year) => {
+        if (year === 'all') {
+            const currentYear = new Date().getFullYear();
+            setSelectedYears([currentYear, currentYear - 1, currentYear - 2, currentYear - 3]);
+            // Clear date filters when selecting multiple years
+            setDateFilter('');
+            setStartDate('');
+            setEndDate('');
+        } else {
+            setSelectedYears(prev => {
+                const newYears = prev.includes(year)
+                    ? prev.length > 1 ? prev.filter(y => y !== year) : prev
+                    : [...prev, year].sort((a, b) => b - a);
+
+                // Clear date filters if selecting multiple years or non-current year
+                if (newYears.length > 1 || !newYears.includes(new Date().getFullYear())) {
+                    setDateFilter('');
+                    setStartDate('');
+                    setEndDate('');
+                }
+
+                return newYears;
+            });
+        }
+
+        // Reset the all stores loaded flag and additional records when year filter changes
+        setHasLoadedAllStores(false);
+        setAdditionalRecords([]);
+    }, []);
+
     // Load initial data when component mounts
     useEffect(() => {
         const fetchInitialData = async () => {
@@ -302,7 +373,7 @@ export default function RegistroCaixaVendaCorporativaSistemaPage() {
             setHasLoadedAllStores(false);
             setAdditionalRecords([]);
         }
-    }, [selectedLoja, selectedVendaCorporativa, selectedTipo, selectedCategoria, startDate, endDate, validateFilters, loadSystemRecords]);
+    }, [selectedLoja, selectedVendaCorporativa, selectedTipo, selectedCategoria, startDate, endDate, selectedYears, validateFilters, loadSystemRecords]);
 
     // Handle reconciliation
     const handleReconcile = useCallback(async () => {
@@ -485,10 +556,13 @@ export default function RegistroCaixaVendaCorporativaSistemaPage() {
         setSelectedCategoria('');
         setSelectedLoja('');
         setSelectedVendaCorporativa('');
-        setLast30DaysRange(); // Use 30 days instead of current month
+        setSelectedYears([new Date().getFullYear()]); // Reset to current year
+        setDateFilter('');
+        setStartDate('');
+        setEndDate('');
         setHasLoadedAllStores(false); // Reset all stores loaded flag
         setAdditionalRecords([]); // Clear additional records
-    }, [setLast30DaysRange]);
+    }, []);
 
     // Combine system records with additional records
     const allRecords = useMemo(() => {
@@ -512,6 +586,22 @@ export default function RegistroCaixaVendaCorporativaSistemaPage() {
             );
         }
 
+        // Apply date filter ONLY if both dates are provided and no specific years are selected
+        // If years are specifically selected, skip date range filter to avoid conflicts
+        if (startDate && endDate && selectedYears.length === 1 && selectedYears.includes(new Date().getFullYear())) {
+            // Only apply date filter if just current year is selected (normal date filtering)
+            filtered = filtered.filter(registro => {
+                const registroDate = new Date(registro.data).toISOString().split('T')[0];
+                return registroDate >= startDate && registroDate <= endDate;
+            });
+        } else if (selectedYears.length > 0) {
+            // Apply year filter when multiple years or specific years are selected
+            filtered = filtered.filter(registro => {
+                const registroYear = new Date(registro.data).getFullYear();
+                return selectedYears.includes(registroYear);
+            });
+        }
+
         // Apply tipo filter if selected
         if (selectedTipo) {
             filtered = filtered.filter(registro =>
@@ -530,14 +620,8 @@ export default function RegistroCaixaVendaCorporativaSistemaPage() {
 
         // Group by date and venda corporativa
         const grouped = filtered.reduce((acc, registro) => {
-            // Extract just the date part from the ISO string
-            const datePart = registro.data.split('T')[0];
-
-            // Create a date object with noon time to avoid timezone issues
-            const dateObj = new Date(`${datePart}T12:00:00`);
-
-            // Format the date for display using the browser's locale
-            const date = dateObj.toLocaleDateString('pt-BR');
+            // Format the date using utility function
+            const date = formatDateWithSlashes(registro.data);
 
             const vendaCorporativaId = registro.venda_corporativa_id || registro.vendaCorporativa?.id;
             const vendaCorporativaNome = registro.vendaCorporativa?.nome ||
@@ -571,27 +655,20 @@ export default function RegistroCaixaVendaCorporativaSistemaPage() {
         // Sort by date (newest first)
         return Object.values(grouped).sort((a, b) => {
             // Parse dates for comparison - use the first registro's data
-            const dateA = new Date(a.registros[0].data.split('T')[0] + 'T12:00:00');
-            const dateB = new Date(b.registros[0].data.split('T')[0] + 'T12:00:00');
+            const dateA = new Date(a.registros[0].data);
+            const dateB = new Date(b.registros[0].data);
             return dateB - dateA;
         });
-    }, [allRecords, searchQuery, selectedTipo, selectedCategoria, vendasCorporativas, lojas]);
+    }, [allRecords, searchQuery, selectedTipo, selectedCategoria, selectedYears, startDate, endDate, vendasCorporativas, lojas]);
 
     // Calculate totals for each group
     const groupTotals = useMemo(() => {
         if (!groupedData || groupedData.length === 0) return [];
 
         return groupedData.map(group => {
-            // Calculate total with proper decimal handling
+            // Calculate total with proper decimal handling using utility function
             const total = group.registros.reduce((sum, registro) => {
-                // Handle both string and number values for valor
-                let valorAsNumber = 0;
-                if (typeof registro.valor === 'string') {
-                    valorAsNumber = parseFloat(registro.valor.replace(/\./g, '').replace(',', '.')) || 0;
-                } else {
-                    valorAsNumber = registro.valor || 0;
-                }
-
+                const valorAsNumber = parseCurrencyValue(registro.valor);
                 // Convert to cents to avoid floating point issues
                 const valorInCents = Math.round(valorAsNumber * 100);
                 return sum + valorInCents;
@@ -676,7 +753,54 @@ export default function RegistroCaixaVendaCorporativaSistemaPage() {
             </h2>
 
             {/* Summary Cards */}
-            <SummaryCards summaryData={summaryData} isIncome={true} />
+            {canViewSummaries && (
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-3 mb-4">
+                    <div className="card bg-gradient-to-r from-green-50 to-green-100 shadow-sm">
+                        <div className="card-body p-3">
+                            <div className="flex items-center justify-between">
+                                <div>
+                                    <p className="text-xs text-green-700 font-medium">Hoje</p>
+                                    <p className="text-lg font-bold text-green-800">{formatCurrency(summaryData.today.total || 0)}</p>
+                                </div>
+                                <FaMoneyBillWave className="text-2xl text-green-600" />
+                            </div>
+                        </div>
+                    </div>
+                    <div className="card bg-gradient-to-r from-blue-50 to-blue-100 shadow-sm">
+                        <div className="card-body p-3">
+                            <div className="flex items-center justify-between">
+                                <div>
+                                    <p className="text-xs text-blue-700 font-medium">Esta Semana</p>
+                                    <p className="text-lg font-bold text-blue-800">{formatCurrency(summaryData.thisWeek.total || 0)}</p>
+                                </div>
+                                <FaCalendarAlt className="text-2xl text-blue-600" />
+                            </div>
+                        </div>
+                    </div>
+                    <div className="card bg-gradient-to-r from-purple-50 to-purple-100 shadow-sm">
+                        <div className="card-body p-3">
+                            <div className="flex items-center justify-between">
+                                <div>
+                                    <p className="text-xs text-purple-700 font-medium">Este Mês</p>
+                                    <p className="text-lg font-bold text-purple-800">{formatCurrency(summaryData.thisMonth.total || 0)}</p>
+                                </div>
+                                <FaCreditCard className="text-2xl text-purple-600" />
+                            </div>
+                        </div>
+                    </div>
+                    <div className="card bg-gradient-to-r from-orange-50 to-orange-100 shadow-sm">
+                        <div className="card-body p-3">
+                            <div className="flex items-center justify-between">
+                                <div>
+                                    <p className="text-xs text-orange-700 font-medium">Este Ano</p>
+                                    <p className="text-lg font-bold text-orange-800">{formatCurrency(summaryData.thisYear.total || 0)}</p>
+                                </div>
+                                <FaMoneyBill className="text-2xl text-orange-600" />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {/* Action Buttons */}
             <div className="w-full max-w-6xl mb-4">
@@ -736,35 +860,155 @@ export default function RegistroCaixaVendaCorporativaSistemaPage() {
                 onChange={handleDateFilterChange}
             />
 
+            {/* Year Filter Buttons */}
+            <div className="flex flex-wrap gap-1 justify-center mb-2">
+                {(() => {
+                    const currentYear = new Date().getFullYear();
+                    const years = [currentYear, currentYear - 1, currentYear - 2, currentYear - 3];
+                    return years.map((year, index) => (
+                        <button
+                            key={year}
+                            className={`btn btn-xs ${selectedYears.includes(year)
+                                    ? index === 0 ? 'btn-primary' :
+                                        index === 1 ? 'btn-secondary' :
+                                            index === 2 ? 'btn-accent' : 'btn-info'
+                                    : 'btn-outline btn-xs'
+                                }`}
+                            onClick={() => handleYearToggle(year)}
+                        >
+                            {year}
+                        </button>
+                    ));
+                })()}
+                <button
+                    className={`btn btn-xs ${selectedYears.length > 1 ? 'btn-warning' : 'btn-outline'
+                        }`}
+                    onClick={() => handleYearToggle('all')}
+                >
+                    Todos os Anos
+                </button>
+            </div>
+
             {/* Filters Panel */}
             {showFilters && (
-                <FiltersPanel
-                    dateFilter={dateFilter}
-                    startDate={startDate}
-                    endDate={endDate}
-                    selectedLoja={selectedLoja}
-                    selectedTipo={selectedTipo}
-                    selectedCategoria={selectedCategoria}
-                    lojas={lojas}
-                    tiposPagamento={tiposPagamento}
-                    categoriasPagamento={categoriasPagamento}
-                    searchValue={searchInputValue}
-                    onStartDateChange={setStartDate}
-                    onEndDateChange={setEndDate}
-                    onLojaChange={setSelectedLoja}
-                    onTipoChange={(value) => {
-                        setSelectedTipo(value);
-                        setSelectedCategoria(''); // Reset categoria when tipo changes
-                    }}
-                    onCategoriaChange={setSelectedCategoria}
-                    onSearchChange={handleSearchChange}
-                    onResetFilters={resetFilters}
-                    pageName="caixa-venda-corporativa-sistema"
-                    // Additional props for venda corporativa
-                    vendasCorporativas={vendasCorporativas}
-                    selectedVendaCorporativa={selectedVendaCorporativa}
-                    onVendaCorporativaChange={setSelectedVendaCorporativa}
-                />
+                <div className="bg-base-200 p-2 rounded-lg mb-3">
+                    <div className="flex justify-between items-center mb-1">
+                        <h3 className="text-sm font-medium">Filtros</h3>
+                        <button className="btn btn-xs btn-ghost" onClick={resetFilters}>
+                            <FaFilter className="mr-1" /> Limpar
+                        </button>
+                    </div>
+
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                        {dateFilter === 'custom' && (
+                            <>
+                                <div className="form-control">
+                                    <label className="label py-0">
+                                        <span className="label-text text-xs">Data Inicial</span>
+                                    </label>
+                                    <input
+                                        type="date"
+                                        className="input input-bordered input-xs md:input-sm w-full"
+                                        value={startDate}
+                                        onChange={(e) => setStartDate(e.target.value)}
+                                    />
+                                </div>
+
+                                <div className="form-control">
+                                    <label className="label py-0">
+                                        <span className="label-text text-xs">Data Final</span>
+                                    </label>
+                                    <input
+                                        type="date"
+                                        className="input input-bordered input-xs md:input-sm w-full"
+                                        value={endDate}
+                                        onChange={(e) => setEndDate(e.target.value)}
+                                    />
+                                </div>
+                            </>
+                        )}
+
+                        <div className="form-control">
+                            <label className="label py-0">
+                                <span className="label-text text-xs">Loja</span>
+                            </label>
+                            <select
+                                className="select select-bordered select-xs md:select-sm w-full"
+                                value={selectedLoja}
+                                onChange={(e) => setSelectedLoja(e.target.value)}
+                            >
+                                <option value="">Todas</option>
+                                {lojas.map(loja => (
+                                    <option key={loja.id} value={loja.id}>{loja.nome}</option>
+                                ))}
+                            </select>
+                        </div>
+
+                        <div className="form-control">
+                            <label className="label py-0">
+                                <span className="label-text text-xs">Venda Corporativa</span>
+                            </label>
+                            <select
+                                className="select select-bordered select-xs md:select-sm w-full"
+                                value={selectedVendaCorporativa}
+                                onChange={(e) => setSelectedVendaCorporativa(e.target.value)}
+                            >
+                                <option value="">Todas</option>
+                                {vendasCorporativas.map(venda => (
+                                    <option key={venda.id} value={venda.id}>{venda.nome}</option>
+                                ))}
+                            </select>
+                        </div>
+
+                        <div className="form-control">
+                            <label className="label py-0">
+                                <span className="label-text text-xs">Tipo de Pagamento</span>
+                            </label>
+                            <select
+                                className="select select-bordered select-xs md:select-sm w-full"
+                                value={selectedTipo}
+                                onChange={(e) => {
+                                    setSelectedTipo(e.target.value);
+                                    setSelectedCategoria(''); // Reset categoria when tipo changes
+                                }}
+                            >
+                                <option value="">Todos</option>
+                                {tiposPagamento.map(tipo => (
+                                    <option key={tipo.id} value={tipo.id}>{tipo.nome}</option>
+                                ))}
+                            </select>
+                        </div>
+
+                        <div className="form-control">
+                            <label className="label py-0">
+                                <span className="label-text text-xs">Categoria de Pagamento</span>
+                            </label>
+                            <select
+                                className="select select-bordered select-xs md:select-sm w-full"
+                                value={selectedCategoria}
+                                onChange={(e) => setSelectedCategoria(e.target.value)}
+                            >
+                                <option value="">Todas</option>
+                                {categoriasPagamento.map(categoria => (
+                                    <option key={categoria.id} value={categoria.id}>{categoria.nome}</option>
+                                ))}
+                            </select>
+                        </div>
+
+                        <div className="form-control">
+                            <label className="label py-0">
+                                <span className="label-text text-xs">Buscar</span>
+                            </label>
+                            <input
+                                type="text"
+                                className="input input-bordered input-xs md:input-sm w-full"
+                                placeholder="Descrição, tipo..."
+                                value={searchInputValue}
+                                onChange={(e) => handleSearchChange(e.target.value)}
+                            />
+                        </div>
+                    </div>
+                </div>
             )}
 
             {/* System Records Info Card */}
@@ -804,18 +1048,20 @@ export default function RegistroCaixaVendaCorporativaSistemaPage() {
             </div>
 
             {/* Results Summary */}
-            <div className="card bg-base-200 shadow-sm mb-4">
-                <div className="card-body p-3">
-                    <div className="flex justify-between items-center">
-                        <h3 className="text-sm font-medium">Resultados</h3>
-                        <div className="text-sm">
-                            <span className="font-bold">{groupTotals.length}</span> grupos |
-                            <span className="font-bold ml-1">{groupTotals.reduce((sum, group) => sum + group.registros.length, 0)}</span> registros |
-                            <span className="font-bold ml-1 text-primary">{formatCurrency(grandTotal)}</span>
+            {canViewSummaries && (
+                <div className="card bg-base-200 shadow-sm mb-4">
+                    <div className="card-body p-3">
+                        <div className="flex justify-between items-center">
+                            <h3 className="text-sm font-medium">Resultados</h3>
+                            <div className="text-sm">
+                                <span className="font-bold">{groupTotals.length}</span> grupos |
+                                <span className="font-bold ml-1">{groupTotals.reduce((sum, group) => sum + group.registros.length, 0)}</span> registros |
+                                <span className="font-bold ml-1 text-primary">{formatCurrency(grandTotal)}</span>
+                            </div>
                         </div>
                     </div>
                 </div>
-            </div>
+            )}
 
             {/* Main Content */}
             {isLoadingSystem || isLoadingAllStores ? (

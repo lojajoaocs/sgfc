@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   FaBars, FaSignOutAlt, FaHome, FaTools, FaUsers, FaChartBar,
   FaCog, FaChevronDown, FaChevronRight, FaFile, FaRegUser, FaSignInAlt, FaFileAlt,
-  FaCashRegister, FaBookmark
+  FaCashRegister, FaBookmark, FaRobot
 } from 'react-icons/fa';
 import { GiExpense } from "react-icons/gi";
 
@@ -192,28 +192,28 @@ export default function Sidebar({ children, user }) {
       submenu: [
         {
           title: 'Sales Report',
-          path: '/reports/sales',
+          path: '',
           permission: 'VIEW-MENU-REPORTS-SALES'
         },
-        {
+        /*{
           title: 'Analytics',
-          path: '/reports/analytics',
+          path: '',
           permission: 'VIEW-MENU-REPORTS-ANALYTICS'
-        }
+        }*/
       ]
     },
-    {
+    /*{
       title: 'Estatísticas',
       icon: <FaChartBar className="w-5 h-5" />,
       path: '/statistics',
       permission: 'VIEW-MENU-STATISTICS'
     },
-    {
+    /*{
       title: 'Settings',
       icon: <FaTools className="w-5 h-5" />,
       path: '/settings',
       permission: 'VIEW-MENU-SETTINGS'
-    },
+    },*/
     {
       title: 'Cadastros',
       icon: <FaFileAlt className="w-5 h-5" />,
@@ -304,6 +304,28 @@ export default function Sidebar({ children, user }) {
       ]
     },
     {
+      title: 'Sistema',
+      icon: <FaRobot className="w-5 h-5" />,
+      permission: 'GERENCIAR_SISTEMA',
+      submenu: [
+        {
+          title: 'Caixa',
+          path: '/home/registros-caixas-sistema',
+          permission: 'GERENCIAR_SISTEMA'
+        },
+        {
+          title: 'Ponto Extra',
+          path: '/home/registros-caixas-pe-sistema',
+          permission: 'GERENCIAR_SISTEMA'
+        },
+        {
+          title: 'VCG',
+          path: '/home/registros-caixas-vcg-sistema',
+          permission: 'GERENCIAR_SISTEMA'
+        },
+      ]
+    },
+    {
       title: 'Despesas',
       icon: <GiExpense className="w-5 h-5" />,
       permission: 'VIEW-MENU-DESPESAS',
@@ -330,6 +352,11 @@ export default function Sidebar({ children, user }) {
       icon: <FaBookmark className="w-5 h-5" />,
       permission: 'VIEW-MENU-VI',
       submenu: [
+        {
+          title: 'Dashboard',
+          path: '/home/dashboard-vendas',
+          permission: 'ADMIN'
+        },
         {
           title: 'Venda Individual',
           path: '/home/historico-vendas-individual',
@@ -380,7 +407,7 @@ export default function Sidebar({ children, user }) {
         </button>
 
         {/* User Profile Section */}
-        <div className="flex flex-col items-center pt-8 pb-6 border-b border-white">
+        <div className="flex flex-col items-center pt-8 pb-3 border-b border-white">
           <div className="relative" onClick={openModal}>
             <div className="w-16 h-16 rounded-full bg-white overflow-hidden cursor-pointer hover:opacity-80 transition-opacity">
               <img
@@ -395,7 +422,7 @@ export default function Sidebar({ children, user }) {
           </div>
 
           {isOpen && (
-            <div className="mt-4 text-center" onClick={openModal}>
+            <div className="mt-2 text-center" onClick={openModal}>
               <p className="text-sm font-semibold cursor-pointer hover:text-gray-500 rounded transition-colors mb-0.5">
                 {userDetails?.username || userDetails?.fullName || ''}
               </p>
@@ -409,7 +436,7 @@ export default function Sidebar({ children, user }) {
           )}
         </div>
         {/* Menu Items */}
-        <div className="py-4 overflow-y-auto flex-grow">
+        <div className="py-1overflow-y-auto flex-grow">
           {menuItems.map((item, index) => (
             <div key={index} className="relative group">
               {hasMenuPermission(item.permission) && (
@@ -496,18 +523,18 @@ export default function Sidebar({ children, user }) {
         </div>
 
         {/* Logout Button */}
-        <div className="border-t border-white pt-2 mt-auto">
+        <div className="border-t border-white pt-2 mt-2">
           <div className="relative group">
             <button
               onClick={handleLogout}
-              className="flex items-center w-full px-4 py-3 hover:bg-white hover:text-yellow-950 rounded transition-colors"
+              className="flex items-center w-full px-4 py-2 hover:bg-white hover:text-yellow-950 rounded transition-colors"
             >
               <div className="flex items-center relative">
                 <FaSignOutAlt className="w-5 h-5" />
                 {isOpen ? (
                   <span className="ml-3">Logout</span>
                 ) : (
-                  <span className="absolute -top-4 left-0 text-[9px] text-white whitespace-nowrap pointer-events-none z-50 font-medium text-left">
+                  <span className="absolute -top-2 left-0 text-[9px] text-white whitespace-nowrap pointer-events-none z-50 font-medium text-left">
                     Logout
                   </span>
                 )}

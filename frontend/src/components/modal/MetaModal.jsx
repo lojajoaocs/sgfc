@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { toast } from 'react-toastify';
-import { FaTimes, FaSave } from 'react-icons/fa';
+import { FaTimes, FaSave, FaPlus, FaExclamationTriangle } from 'react-icons/fa';
 import Loading from '../Loading';
 import { formatCurrencyInput, formatDateForBackend, formatDateForDisplay, formatDateForDateInput } from '../../utils/formattDateCurrency';
 import { errorToastObject, successToastObject } from '../../utils/toastObject';
@@ -8,6 +8,8 @@ import { useMetas } from '../../hooks/useMetas';
 import { useLojas } from '../../hooks/useLojas';
 import { useCampanhas } from '../../hooks/useCampanhas';
 import { haveMetaRecordsChanged } from '../../utils/recordComparison';
+import CampanhaModal from './CampanhaModal';
+import { usePermissions } from '../../hooks/usePermissions';
 
 // Function to remove accents and convert to uppercase
 const normalizeText = (text) => {
@@ -44,8 +46,9 @@ const ToastWithConfirmation = ({ closeToast, onConfirm }) => (
 export default function MetaModal({ isOpen, onClose, metaId, meta, onSave }) {
     // Use hooks for data
     const { lojas } = useLojas();
-    const { campanhas } = useCampanhas();
+    const { campanhas, refetchCampanhas } = useCampanhas();
     const { useMetaById, createMeta, updateMeta, metas } = useMetas();
+    const { checkPermission } = usePermissions();
 
     // Fetch meta details using the hook if metaId is provided and meta prop is not available
     const {
@@ -80,6 +83,32 @@ export default function MetaModal({ isOpen, onClose, metaId, meta, onSave }) {
     const [displayValue, setDisplayValue] = useState('');
     const [displayValueRealizado, setDisplayValueRealizado] = useState('');
     const [originalData, setOriginalData] = useState(null);
+    
+    // State for CampanhaModal
+    const [isCampanhaModalOpen, setIsCampanhaModalOpen] = useState(false);
+    
+    // State for campaign filter
+    const [showAllCampaigns, setShowAllCampaigns] = useState(false);
+    
+    // Get linked campaigns for the selected store
+    const linkedCampaigns = useMemo(() => {
+        if (!formData.loja_id || !metas) return [];
+        
+        // Get all metas for this store and extract unique campaigns
+        const storeMetas = metas.filter(meta => 
+            meta.loja_campanha?.loja_id === formData.loja_id
+        );
+        
+        const uniqueCampaigns = storeMetas.reduce((acc, meta) => {
+            const campanha = meta.loja_campanha?.campanha;
+            if (campanha && !acc.find(c => c.id === campanha.id)) {
+                acc.push(campanha);
+            }
+            return acc;
+        }, []);
+        
+        return uniqueCampaigns;
+    }, [formData.loja_id, metas]);
 
     // Use the availableCampanhasForLoja hook when loja_id changes
     // For editing, use the loja_id from metaData if available, otherwise use formData
@@ -95,6 +124,8 @@ export default function MetaModal({ isOpen, onClose, metaId, meta, onSave }) {
         console.log('MetaModal: availableCampanhasData:', availableCampanhasData);
         console.log('MetaModal: formData.loja_id:', formData.loja_id);
         
+        let campaigns = [];
+        
         if (availableCampanhasData.length > 0) {
             // If editing an existing meta, also include the current campaign if not already included
             if (metaId && metaData && metaData.loja_campanha?.campanha_id) {
@@ -109,23 +140,40 @@ export default function MetaModal({ isOpen, onClose, metaId, meta, onSave }) {
                     const currentCampanha = campanhas.find(c => c.id === currentCampanhaId);
                     console.log('MetaModal: Found current campanha in full list:', currentCampanha);
                     if (currentCampanha) {
-                        return [...availableCampanhasData, currentCampanha];
+                        campaigns = [...availableCampanhasData, currentCampanha];
+                    } else {
+                        campaigns = availableCampanhasData;
                     }
+                } else {
+                    campaigns = availableCampanhasData;
                 }
+            } else {
+                campaigns = availableCampanhasData;
             }
-
-            return availableCampanhasData;
-        }
-
-        // If no available campaigns for the loja, but we're editing and have a campanha, include it
-        if (metaId && metaData && metaData.loja_campanha?.campanha_id) {
+        } else if (metaId && metaData && metaData.loja_campanha?.campanha_id) {
+            // If no available campaigns for the loja, but we're editing and have a campanha, include it
             const currentCampanha = campanhas.find(c => c.id === metaData.loja_campanha.campanha_id);
             console.log('MetaModal: No available campaigns, using current:', currentCampanha);
-            return currentCampanha ? [currentCampanha] : [];
+            campaigns = currentCampanha ? [currentCampanha] : [];
         }
 
-        return [];
-    }, [availableCampanhasData, metaId, metaData, campanhas, formData.loja_id]);
+        // Apply 3-month filter if not showing all campaigns
+        if (!showAllCampaigns && campaigns.length > 0) {
+            const now = new Date();
+            const threeMonthsBefore = new Date(now.getFullYear(), now.getMonth() - 3, 1);
+            const threeMonthsAfter = new Date(now.getFullYear(), now.getMonth() + 3, 31);
+
+            campaigns = campaigns.filter(campanha => {
+                const campaignStart = new Date(campanha.data_inicial);
+                const campaignEnd = new Date(campanha.data_final);
+                
+                // Show campaigns that overlap with the 6-month window (3 before + 3 after)
+                return !(campaignEnd < threeMonthsBefore || campaignStart > threeMonthsAfter);
+            });
+        }
+
+        return campaigns;
+    }, [availableCampanhasData, metaId, metaData, campanhas, formData.loja_id, showAllCampaigns]);
 
     // Process meta data when it's loaded
     useEffect(() => {
@@ -390,6 +438,26 @@ export default function MetaModal({ isOpen, onClose, metaId, meta, onSave }) {
             }
         }
     };
+
+    // Handle opening CampanhaModal
+    const handleNovaCampanha = () => {
+        setIsCampanhaModalOpen(true);
+    };
+
+    // Handle closing CampanhaModal
+    const handleCloseCampanhaModal = () => {
+        setIsCampanhaModalOpen(false);
+    };
+
+    // Handle saving new campanha
+    const handleSaveCampanha = () => {
+        // Refresh campanhas list
+        refetchCampanhas();
+        setIsCampanhaModalOpen(false);
+        // Show success message
+        toast.success('Campanha criada com sucesso! Agora você pode selecioná-la na lista.');
+    };
+
     const validateForm = () => {
         const newErrors = {};
 
@@ -535,7 +603,7 @@ export default function MetaModal({ isOpen, onClose, metaId, meta, onSave }) {
 
     return (
         <dialog open={isOpen} className="modal modal-middle">
-            <div className="modal-box max-w-xl mx-4 my-8 max-h-[90vh] overflow-y-auto">
+            <div className="modal-box max-w-md mx-4 my-8 max-h-[90vh] overflow-y-auto">
                 <div className="flex justify-between items-center mb-3">
                     <h3 className="text-lg font-bold">
                         {metaId ? 'Editar Meta' : 'Nova Meta'}
@@ -608,6 +676,22 @@ export default function MetaModal({ isOpen, onClose, metaId, meta, onSave }) {
                                 <label className="label py-1">
                                     <span className="label-text text-xs">Campanha*</span>
                                 </label>
+                                
+                                {/* Campaign Filter Checkboxes */}
+                                {formData.loja_id && availableCampanhasData.length > 0 && !metaId && (
+                                    <div className="flex gap-2 my-1.5">
+                                        <label className="label cursor-pointer justify-start gap-1 py-0">
+                                            <input
+                                                type="checkbox"
+                                                checked={showAllCampaigns}
+                                                onChange={(e) => setShowAllCampaigns(e.target.checked)}
+                                                className="checkbox checkbox-xs checkbox-primary"
+                                            />
+                                            <span className="label-text text-xs">Todas</span>
+                                        </label>
+                                    </div>
+                                )}
+                                
                                 <select
                                     name="campanha_id"
                                     value={formData.campanha_id}
@@ -621,13 +705,61 @@ export default function MetaModal({ isOpen, onClose, metaId, meta, onSave }) {
                                     ))}
                                 </select>
                                 {errors.campanha_id && <span className="text-error text-xs mt-1">{errors.campanha_id}</span>}
+                                
+                                {/* Nova Campanha Button */}
+                                <div className="mt-1">
+                                    <button
+                                        type="button"
+                                        onClick={handleNovaCampanha}
+                                        className="btn btn-xs btn-soft btn-primary"
+                                        title="Criar nova campanha"
+                                        disabled={!checkPermission(['ADMIN', 'CREATE_CAMPANHA'])}
+                                    >
+                                        <FaPlus size={8} />
+                                        Nova Campanha
+                                    </button>
+                                </div>
                             </div>
+
+                            {/* Warning when no campaigns available - Full width */}
+                            {formData.loja_id && availableCampanhas.length === 0 && !metaId && (
+                                <div className="col-span-full">
+                                    <div className="bg-base-200 rounded-lg p-2">
+                                        <div className="w-full">
+                                            <div className="text-xs mb-1 flex items-center gap-2">
+                                                <FaExclamationTriangle className="text-yellow-200" size={20} />
+                                                <span className="text-yellow-200 text-xs bg-base-200">Todas as campanhas foram vinculadas, nenhuma campanha disponível</span>
+                                            </div>
+                                            {linkedCampaigns.length > 0 && (
+                                                <div className="text-xs">
+                                                    <div className="mb-1 text-xs text-white">Campanhas vinculadas a esta loja:</div>
+                                                    <div className="flex flex-wrap gap-1">
+                                                        {linkedCampaigns.map(campanha => (
+                                                            <span key={campanha.id} className="bg-base-200 px-1 py-0.5 rounded text-xs border text-white">
+                                                                {campanha.nome}
+                                                            </span>
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
 
                             {/* Valor */}
                             <div className="form-control">
                                 <label className="label py-1">
                                     <span className="label-text text-xs">Valor Meta*</span>
                                 </label>
+                                
+                                {/* Spacer to align with checkbox when visible */}
+                                {formData.loja_id && availableCampanhasData.length > 0 && !metaId && (
+                                    <div className="mb-1">
+                                        <div className="h-6"></div>
+                                    </div>
+                                )}
+                                
                                 <div className="relative">
                                     <span className="absolute left-2 top-1/2 transform -translate-y-1/2 text-xs">R$</span>
                                     <input
@@ -640,6 +772,11 @@ export default function MetaModal({ isOpen, onClose, metaId, meta, onSave }) {
                                     />
                                 </div>
                                 {errors.valor && <span className="text-error text-xs mt-1">{errors.valor}</span>}
+                                
+                                {/* Spacer to align with campaign field button */}
+                                <div className="mt-1">
+                                    <div className="h-6"></div>
+                                </div>
                             </div>
 
                             {/* Valor Realizado */}
@@ -764,6 +901,16 @@ export default function MetaModal({ isOpen, onClose, metaId, meta, onSave }) {
             <form method="dialog" className="modal-backdrop">
                 <button onClick={handleClose}>close</button>
             </form>
+
+            {/* CampanhaModal */}
+            <CampanhaModal
+                isOpen={isCampanhaModalOpen}
+                onClose={handleCloseCampanhaModal}
+                campanha={null} // Always null for new campanha
+                onSave={handleSaveCampanha}
+                canCreate={checkPermission(['ADMIN', 'CREATE_CAMPANHA'])}
+                canEdit={false} // Not editing, only creating
+            />
         </dialog>
     );
 }
