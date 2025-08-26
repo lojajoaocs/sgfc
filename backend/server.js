@@ -93,8 +93,8 @@ app.use(passport.session());
 app.use(cors({
   origin: [
     process.env.CLIENT_URL,
+    "https://sistemagfc-1.onrender.com",    
     "https://sgfcitapema.onrender.com",
-    "https://sistemagfc-1.onrender.com",
     "http://localhost:3000",
     "http://localhost:3001"
   ].filter(Boolean), // Remove undefined values
@@ -110,13 +110,13 @@ app.use(cors({
 app.use((req, res, next) => {
   const allowedOrigins = [
     process.env.CLIENT_URL,
-    "https://sgfcitapema.onrender.com",
     "https://sistemagfc-1.onrender.com",
+    "https://sgfcitapema.onrender.com",
     "http://localhost:3000",
     "http://localhost:3001"
   ].filter(Boolean);
-  
-  // Debug CORS in production
+
+   // Debug CORS in production
   if (process.env.NODE_ENV === 'production') {
     console.log('CORS - Allowed Origins:', allowedOrigins);
     console.log('CORS - Request Origin:', origin);
@@ -266,7 +266,7 @@ const startServer = async () => {
     app.listen(PORT, () => {
       console.log(`🚀 API Server running on port ${PORT}`);
       console.log(`📁 Environment: ${process.env.NODE_ENV || 'development'}`);
-      console.log(`🌐 CORS Origin: ${process.env.CLIENT_URL || 'https://sistemagfc.onrender.com'}`);
+      console.log(`🌐 CORS Origin: ${process.env.CLIENT_URL || 'https://sistemagfc.onrender.com' || "https://sgfcitapema.onrender.com"}`);
       console.log(`🔗 Health check: http://localhost:${PORT}/api/health`);
       console.log(`🎯 API-only mode: Frontend should be deployed separately`);
     });
