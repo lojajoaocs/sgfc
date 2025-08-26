@@ -274,12 +274,6 @@ const startServer = async () => {
   }
 };
 
- // Debug CORS in production
-  if (process.env.NODE_ENV === 'production') {
-    console.log('CORS - Allowed Origins:', allowedOrigins);
-    console.log('CORS - Request Origin:', origin);
-  }
-
 // Handle uncaught exceptions
 process.on('uncaughtException', (error) => {
   console.error('💥 Uncaught Exception:', error);
