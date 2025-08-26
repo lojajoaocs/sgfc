@@ -148,6 +148,14 @@ export default async function capacidadeSeed() {
             { codigo: "CREATE_META_INDIVIDUAL", descricao: "Criar Metas Individuais", tipo: "CADASTROS_METAS" },
             { codigo: "EDIT_META_INDIVIDUAL", descricao: "Editar Metas Individuais", tipo: "CADASTROS_METAS" },
             { codigo: "ALL-META-INDIVIDUAL-EDIT", descricao: "Editar Todas as Metas Individuais", tipo: "CADASTROS_METAS" },
+            { codigo: "ALL_LOJAS_METAS_INDIVIDUAIS", descricao: "Acesso a Metas Individuais de Todas as Lojas", tipo: "CADASTROS_METAS" },
+            
+            // === HISTÓRICO DE VENDAS INDIVIDUAIS ===
+            { codigo: "INSERIR_ALL_HISTORICO_VENDAS", descricao: "Inserir Histórico de Vendas de Qualquer Usuário", tipo: "CADASTROS_METAS" },
+            { codigo: "INSERIR_ALL_HISTORICO_VENDAS_LOJAS", descricao: "Inserir Histórico de Vendas em Todas as Lojas", tipo: "CADASTROS_METAS" },
+            { codigo: "VIEW_ALL_USERS_HISTORICO_VENDA_INDIVIDUAL", descricao: "Ver Histórico de Vendas de Todos os Usuários da Loja", tipo: "CADASTROS_METAS" },
+            { codigo: "VIEW_ALL_USERS_LOJAS_HISTORICO_VENDA_INDIVIDUAL", descricao: "Ver Histórico de Vendas de Todos os Usuários de Todas as Lojas", tipo: "CADASTROS_METAS" },
+            
             { codigo: "DELETE_META_INDIVIDUAL", descricao: "Excluir Metas Individuais", tipo: "CADASTROS_METAS" },
             { codigo: "ALL-META-INDIVIDUAL-DELETE", descricao: "Excluir Todas as Metas Individuais", tipo: "CADASTROS_METAS" },
             { codigo: "UPDATE_META_INDIVIDUAL_STATUS", descricao: "Atualizar Status das Metas", tipo: "CADASTROS_METAS" },

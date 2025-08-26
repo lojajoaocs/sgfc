@@ -65,6 +65,7 @@ model user {
     capacidades                         capacidade[]
     vendasCorporativasColaboradores     venda_corporativa_funcionario[]
     metaIndividual                      meta_individual[]
+    metaIndividualVendas                meta_individual_venda[]
     registrosCaixas                     registro_caixa[]
     registrosDespesas                   registro_despesa[]
     registrosCaixasVendasCorporativas   registro_caixa_venda_corporativa[]
@@ -232,12 +233,31 @@ model meta_individual {
     colaborador_id        String
     ativo                 Boolean  @default(true)
 
-    colaborador user       @relation(fields: [colaborador_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
-    meta        meta       @relation(fields: [meta_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    colaborador user                     @relation(fields: [colaborador_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
+    meta        meta                     @relation(fields: [meta_id], references: [id], onUpdate: Cascade, onDelete: Cascade)
     campanhas   campanha[]
+    vendas      meta_individual_venda[]
 
     @@unique([meta_id, colaborador_id])
     @@index([colaborador_id, ativo], name: "metas_individuais_colaborador_ativo_idx")
+}
+
+model meta_individual_venda {
+    id                  String   @id @default(uuid())
+    meta_individual_id  String?  // Made nullable to support orphan sales
+    data_venda          DateTime
+    valor               Int      // Valor em centavos
+    descricao           String?
+    created_at          DateTime @default(now())
+    updated_at          DateTime @updatedAt
+    colaborador_id      String?  // Added to track sales without meta assignment
+
+    meta_individual meta_individual? @relation(fields: [meta_individual_id], references: [id], onUpdate: Cascade, onDelete: SetNull)
+    colaborador     user?            @relation(fields: [colaborador_id], references: [id], onUpdate: Cascade, onDelete: SetNull)
+
+    @@index([meta_individual_id, data_venda], name: "meta_individual_venda_meta_individual_id_data_venda_idx")
+    @@index([colaborador_id, data_venda], name: "meta_individual_venda_colaborador_id_data_venda_idx")
+    @@index([data_venda, valor], name: "meta_individual_venda_orphan_sales_idx")
 }
 
 model ponto_extra {

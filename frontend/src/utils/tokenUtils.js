@@ -7,10 +7,10 @@ import { jwtDecode } from "jwt-decode";
 export const isTokenValid = () => {
   const token = localStorage.getItem('token');
   
-  console.log('isTokenValid - checking token:', !!token);
+  //console.log('isTokenValid - checking token:', !!token);
   
   if (!token) {
-    console.log('isTokenValid - no token found');
+    //console.log('isTokenValid - no token found');
     return false;
   }
   
@@ -23,7 +23,7 @@ export const isTokenValid = () => {
     // Check if token is expired
     if (decoded.exp < currentTime) {
       // Token expired, clear localStorage
-      console.log('isTokenValid - token expired, clearing');
+      //console.log('isTokenValid - token expired, clearing');
       localStorage.removeItem('token');
       return false;
     }
@@ -36,12 +36,12 @@ export const isTokenValid = () => {
     const seconds = Math.floor(timeLeftSeconds % 60);
     
     console.log(`Token expires in: ${days} days, ${hours} hours, ${minutes} minutes, ${seconds} seconds`);
-    console.log('isTokenValid - token is valid');
+    //console.log('isTokenValid - token is valid');
     
     return true;
   } catch (error) {
     console.error("Error decoding token:", error);
-    console.log('isTokenValid - error decoding, clearing token');
+    //console.log('isTokenValid - error decoding, clearing token');
     localStorage.removeItem('token');
     return false;
   }

@@ -408,6 +408,7 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
     };
 
     setUserStores(prev => [...prev, newStore]);
+    
     setSelectedStore('');
     setSelectedFunction('');
   };
@@ -749,6 +750,9 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
         loja_id: store.store_id,
         funcao_id: store.function_id
       }));
+      
+
+      
       formDataToSubmit.append('colaboradores', JSON.stringify(colaboradoresData));
 
       // Add capacidades (permissions)
@@ -811,20 +815,17 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
     return isCurrentUserAdmin;
   }, [capacidades]); */
 
+  // Handle modal close
+  const handleClose = useCallback(() => {
+    onClose();
+  }, [onClose]);
+
   // If modal is not open, don't render anything
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden">
-      {/* Backdrop */}
-      <div className="fixed inset-0 bg-black bg-opacity-50" onClick={onClose}></div>
-
-      {/* Modal */}
-      <div className="flex items-center justify-center min-h-screen p-4">
-        <div
-          className="relative bg-base-100 rounded-lg shadow-xl w-full max-w-md max-h-[90vh] overflow-y-auto text-sm"
-          onClick={(e) => e.stopPropagation()}
-        >
+    <dialog open={isOpen} className="modal modal-middle">
+      <div className="modal-box max-w-md mx-4 my-8 max-h-[90vh] overflow-y-auto text-sm border-white-1">
           {isLoadingAll && <Loading />}
 
           <div className="p-4">
@@ -1551,7 +1552,10 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
             </form>
           </div>
         </div>
-      </div>
+
+      <form method="dialog" className="modal-backdrop">
+        <button onClick={handleClose}>close</button>
+      </form>
 
       {/* Authorization Modal */}
       {isAuthModalOpen && (
@@ -1584,7 +1588,7 @@ export default function UserProfileModal({ userId = '', isOpen, onClose, onSave 
           title="Profile Image"
         />
       )}
-    </div>
+    </dialog>
   );
 }
 

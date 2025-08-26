@@ -148,6 +148,87 @@ const calculateTotalRevenueForPeriod = async (lojaId, dataInicial, dataFinal) =>
 };
 
 /**
+ * Validate that individual metas valor_realizado sum doesn't exceed store total revenue for the period
+ * Note: meta values can exceed revenue, but valor_realizado (actual sales) cannot
+ * @param {string} metaId - ID of the parent meta
+ * @param {string} excludeMetaIndividualId - ID of meta individual to exclude from calculation (for updates)
+ * @param {number} newValorRealizado - New valor_realizado to be added/updated
+ * @returns {Object} { isValid: boolean, storeRevenue: number, currentSum: number, newSum: number }
+ */
+export const validateMetaIndividualSum = async (metaId, excludeMetaIndividualId = null, newValorRealizado = 0) => {
+    try {
+        // Get the parent meta to find the loja and period
+        const meta = await prisma.meta.findUnique({
+            where: { id: metaId },
+            include: {
+                loja_campanha: {
+                    include: {
+                        loja: true
+                    }
+                }
+            }
+        });
+
+        if (!meta) {
+            return { isValid: false, error: 'Meta not found' };
+        }
+
+        const lojaId = meta.loja_campanha.loja_id;
+        const dataInicial = meta.data_inicial;
+        const dataFinal = meta.data_final;
+
+        // Calculate total store revenue for the period
+        const storeRevenue = await calculateTotalRevenueForPeriod(lojaId, dataInicial, dataFinal);
+
+        // Get ALL meta individuais for this meta to calculate current sum
+        const allMetasIndividuais = await prisma.meta_individual.findMany({
+            where: {
+                meta_id: metaId
+            },
+            select: { valor_realizado: true, id: true }
+        });
+        
+        console.log('Meta ID being checked:', metaId);
+        console.log('Exclude meta individual ID:', excludeMetaIndividualId);
+
+        // Calculate current sum excluding the one being updated
+        const currentSum = allMetasIndividuais.reduce((sum, meta) => {
+            // Skip the meta being updated in the sum
+            if (excludeMetaIndividualId && meta.id === excludeMetaIndividualId) {
+                console.log('Skipping meta being updated:', meta.id, 'valor:', meta.valor_realizado);
+                return sum;
+            }
+            const valor = Number(meta.valor_realizado) || 0;
+            console.log('Including meta individual valor_realizado:', valor, 'converted:', valor / 100);
+            return sum + (valor / 100); // Convert from cents to reais
+        }, 0);
+        
+        console.log('Total metas individuais count:', allMetasIndividuais.length);
+        console.log('Current sum (excluding updated):', currentSum);
+        console.log('Store revenue:', storeRevenue);
+
+        // Convert new valor from cents to reais if it's a number > 1000 (assuming it's in cents)
+        const newValorReais = newValorRealizado > 1000 ? newValorRealizado / 100 : newValorRealizado;
+        const newSum = currentSum + newValorReais;
+
+        const isValid = newSum <= storeRevenue;
+
+        return {
+            isValid,
+            storeRevenue,
+            currentSum,
+            newSum,
+            lojaName: meta.loja_campanha.loja.nome,
+            metaName: meta.nome,
+            period: `${dataInicial.toLocaleDateString('pt-BR')} - ${dataFinal.toLocaleDateString('pt-BR')}`
+        };
+    } catch (error) {
+        console.error('Error validating meta individual sum:', error);
+        return { isValid: false, error: error.message };
+    }
+};
+
+/**
  * Update metas valor_realizado for affected metas
  * @param {string} lojaId - ID of the loja
  * @param {Date} dataRegistro - Date of the caixa record

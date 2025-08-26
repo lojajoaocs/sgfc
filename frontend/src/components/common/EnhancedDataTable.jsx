@@ -131,14 +131,14 @@ export default function EnhancedDataTable({
               e.stopPropagation();
               onToggleActive(item);
             }}
-            className="btn btn-ghost btn-xs p-0"
+            className="btn btn-ghost btn-xs p-0 min-h-0 h-6"
             title={isActive ? 'Ativo' : 'Inativo'}
             disabled={isUpdatingStatus}
           >
             {isActive ? (
-              <FaToggleOn className={`text-success text-xl`} />
+              <FaToggleOn className={`text-success text-sm`} />
             ) : (
-              <FaToggleOff className={`text-error text-xl`} />
+              <FaToggleOff className={`text-error text-sm`} />
             )}
           </button>
         )}
@@ -150,7 +150,7 @@ export default function EnhancedDataTable({
               e.stopPropagation();
               onEdit(item);
             }}
-            className={`btn btn-xs btn-${primaryColor}`}
+            className={`btn btn-xs btn-${primaryColor} min-h-0 h-6 px-2 text-xs`}
             title={editLabel}
           >
             {editLabel}
@@ -164,7 +164,7 @@ export default function EnhancedDataTable({
               e.stopPropagation();
               onDelete(item);
             }}
-            className="btn btn-xs btn-error"
+            className="btn btn-xs btn-error min-h-0 h-6 px-2 text-xs"
             title={deleteLabel}
             disabled={isDeleting}
           >
@@ -205,10 +205,10 @@ export default function EnhancedDataTable({
 
     return (
       <button
-        className={`btn btn-sm btn-${primaryColor}`}
+        className={`btn btn-xs btn-${primaryColor}`}
         onClick={onCreateClick}
       >
-        <FaPlus className="mr-1" />
+        <FaPlus size={10} className="mr-1" />
         {createButtonLabel}
       </button>
     );

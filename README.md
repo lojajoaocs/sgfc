@@ -52,11 +52,13 @@ Sistema completo de gestão integrado para controle financeiro e comercial, com 
 - **Funcionários Dedicados**: Associação de colaboradores específicos
 
 ### 🎯 Sistema de Metas
-- **Metas Individuais**: Acompanhamento por colaborador
+- **Metas Individuais**: Acompanhamento por colaborador com status dinâmico
+- **Histórico de Vendas**: Rastreamento diário de vendas por meta individual
+- **Controle de Integridade**: Validação automática vs receita real da loja
 - **Metas de Loja**: Objetivos por unidade
 - **Campanhas**: Agrupamento de metas por período/evento
-- **Gamificação**: Progresso visual e conquistas
-- **Desafios**: Metas especiais com recompensas
+- **Gamificação**: Progresso visual com 4 níveis (Pendente, Meta, Super, Desafio)
+- **Sistema Hierárquico**: Meta (100%) → Super (+30%) → Desafio (+30% sobre Super = 169%)
 
 ### 💰 Controle Financeiro
 - **Registros de Caixa**: Entradas categorizadas por tipo de pagamento
@@ -65,10 +67,45 @@ Sistema completo de gestão integrado para controle financeiro e comercial, com 
 - **Categorização Inteligente**: Agrupamento automático por tipo/categoria
 
 ### 👥 Sistema de Usuários
-- **Capacidades Granulares**: Permissões específicas por funcionalidade
+- **Capacidades Granulares**: 110+ permissões específicas por funcionalidade
+- **Controle de Vendas**: Permissões para inserir/visualizar histórico por loja/usuário
 - **Funções Hierárquicas**: Níveis de acesso (Admin, Gerente, Operador)
 - **Multi-Loja**: Usuários podem ter acesso a múltiplas unidades
-- **Autenticação Segura**: JWT + OAuth (Google/Microsoft)
+- **Autenticação Segura**: JWT + OAuth (Google/Microsoft) com redirecionamento inteligente
+
+## 📈 Sistema de Vendas Individuais
+
+### 🎯 Histórico de Vendas Diárias
+- **Rastreamento Individual**: Cada venda registrada com data, valor e descrição
+- **Validação de Integridade**: Soma das vendas não pode exceder receita real da loja
+- **Interface Hierárquica**: Agrupamento por loja → colaborador → vendas
+- **Edição Granular**: Adicionar, editar ou remover vendas específicas
+
+### 🔒 Controle de Permissões de Vendas
+- **`INSERIR_ALL_HISTORICO_VENDAS`**: Inserir vendas para qualquer usuário
+- **`INSERIR_ALL_HISTORICO_VENDAS_LOJAS`**: Inserir vendas em qualquer loja
+- **`VIEW_ALL_USERS_HISTORICO_VENDA_INDIVIDUAL`**: Ver vendas de todos os usuários da loja
+- **`VIEW_ALL_USERS_LOJAS_HISTORICO_VENDA_INDIVIDUAL`**: Ver vendas de todas as lojas
+
+### 🎮 Sistema de Níveis de Meta
+```
+📊 Estrutura Hierárquica:
+┌─────────────────────────────────────┐
+│ 🥇 DESAFIO (169%)                   │ ← Super + 30%
+├─────────────────────────────────────┤
+│ 🥈 SUPER (130%)                     │ ← Meta + 30%  
+├─────────────────────────────────────┤
+│ 🥉 META (100%)                      │ ← Objetivo base
+├─────────────────────────────────────┤
+│ ⏳ PENDENTE (<100%)                 │ ← Em progresso
+└─────────────────────────────────────┘
+```
+
+### 🛡️ Anti-Fraude
+- **Validação vs Receita Real**: Vendas individuais limitadas ao faturamento da loja
+- **Auditoria Completa**: Histórico de todas as alterações
+- **Controle Temporal**: Validação por período da meta
+- **Alertas Automáticos**: Toast warnings para tentativas de fraude
 
 ## 🛠️ Tecnologias
 
@@ -244,6 +281,7 @@ SistemaGFC/
 #### 🎯 **Sistema de Metas**
 - `metas`: Metas organizacionais
 - `metas_individuais`: Metas por colaborador
+- `meta_individual_venda`: **NOVO** - Histórico diário de vendas por meta
 - `campanhas`: Agrupamento de metas por evento
 
 #### 👥 **Gestão de Usuários**
@@ -337,10 +375,20 @@ O sistema inclui **16 índices otimizados** para queries do dashboard:
 - `GET /api/lojas/:id/funcionarios` - Funcionários da loja
 
 ### 🎯 Sistema de Metas
-- `GET /api/metas` - Listar metas
-- `POST /api/metas` - Criar meta
+- `GET /api/metas` - Listar metas organizacionais
+- `POST /api/metas` - Criar meta organizacional
 - `PUT /api/metas/:id` - Atualizar meta
 - `GET /api/metas/:id/progresso` - Progresso da meta
+
+### 📈 Metas & Vendas Individuais
+- `GET /api/meta-individual/all` - Listar metas individuais
+- `POST /api/meta-individual/create` - Criar meta individual  
+- `PUT /api/meta-individual/update/id` - Atualizar meta individual
+- `GET /api/meta-individual/available-revenue` - **NOVO** - Receita disponível para distribuição
+- `GET /api/meta-individual/:metaIndividualId/vendas` - **NOVO** - Histórico de vendas
+- `POST /api/meta-individual/:metaIndividualId/vendas` - **NOVO** - Adicionar venda
+- `PUT /api/meta-individual/vendas/:vendaId` - **NOVO** - Editar venda
+- `DELETE /api/meta-individual/vendas/:vendaId` - **NOVO** - Remover venda
 
 ## 🖥️ Frontend
 
@@ -349,6 +397,8 @@ O sistema inclui **16 índices otimizados** para queries do dashboard:
 #### 🏠 **Pages (Páginas Principais)**
 - `HomePageAdmin.jsx` - Dashboard administrativo completo
 - `HomePage.jsx` - Dashboard do usuário
+- `MetaIndividualPage.jsx` - Gestão de metas individuais (otimizada)
+- `HistoricoVendasIndividualPage.jsx` - **NOVO** - Histórico de vendas com hierarquia
 - Páginas de gestão (Lojas, Metas, Usuários, etc.)
 
 #### 🧩 **Components Dashboard**
@@ -362,7 +412,15 @@ O sistema inclui **16 índices otimizados** para queries do dashboard:
 - `useAdminDashboard.js` - Dados do dashboard administrativo
 - `useDashboard.js` - Dados do dashboard do usuário
 - `useExtraPointsPerformance.js` - Performance de pontos extras
+- `useMetaIndividualVendas.js` - **NOVO** - Gestão de vendas diárias
+- `useMetaIndividualValidation.js` - **NOVO** - Validação de integridade
 - `useLojas.js` - Gestão de lojas
+
+#### 🎭 **Modais**
+- `MetaIndividualModal.jsx` - Gestão de metas (valor realizado read-only)
+- `HistoricoVendasIndividualModal.jsx` - **NOVO** - Inserção de vendas com controle de integridade  
+- `MetaModal.jsx` - Gestão de metas organizacionais
+- Outros modais de CRUD
 
 #### 🎨 **Design System**
 - **TailwindCSS**: Framework CSS utilitário
@@ -390,11 +448,14 @@ O sistema inclui **16 índices otimizados** para queries do dashboard:
 - Análise de despesas
 
 ## 🔒 Segurança
-- Autenticação JWT
-- Validação de dados
-- Sanitização de inputs
-- CORS configurado
-- Rate limiting
+- **Autenticação JWT**: Tokens seguros com validação automática
+- **Sistema Anti-Fraude**: Vendas individuais validadas vs receita real da loja  
+- **Permissões Granulares**: 110+ capacidades específicas por funcionalidade
+- **Validação de Integridade**: Soma de metas ≤ receita total da loja no período
+- **Auditoria Completa**: Histórico de todas as alterações de vendas
+- **Sanitização de inputs**: Proteção contra XSS e injection
+- **CORS configurado**: Proteção de origem cruzada
+- **Rate limiting**: Proteção contra ataques de força bruta
 
 ## 🚀 Deploy & Produção
 

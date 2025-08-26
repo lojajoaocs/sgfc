@@ -298,6 +298,8 @@ export const getUserProfileId = async (req, res, next) => {
 };
 
 export const updateUser = async (req, res, next) => {
+
+    
     const {
         fullName,
         username,
@@ -314,6 +316,18 @@ export const updateUser = async (req, res, next) => {
         vendasCorporativasFuncionarios
     } = req.body;
 
+    // Parse colaboradores if it's a string
+    let parsedColaboradores = colaboradores;
+    if (typeof colaboradores === 'string') {
+        try {
+            parsedColaboradores = JSON.parse(colaboradores);
+
+        } catch (error) {
+            console.error('❌ JSON Parse Error:', error.message);
+            return res.status(400).json({ error: `Invalid colaboradores format: ${error.message}` });
+        }
+    }
+
     // ativo will be parsed directly where needed
 
     const { id } = req.body;
@@ -325,7 +339,7 @@ export const updateUser = async (req, res, next) => {
             },
             relationLoadStrategy: "join",
             include: objectIncludesUser,
-        }).finally(async () => await prisma.$disconnect());
+        });
 
         if (!user) {
             return res.status(404).json({ error: "User not found" });
@@ -399,13 +413,13 @@ export const updateUser = async (req, res, next) => {
             })
             // 2. Handle LojaFuncionario relationships (as before)
 
-            if (colaboradores && Array.isArray(colaboradores) && colaboradores.length > 0) {
+            if (parsedColaboradores && Array.isArray(parsedColaboradores) && parsedColaboradores.length > 0) {
                 // First, get all existing LojaFuncionario records for this user
                 const existingRecords = await prisma.loja_funcionario.findMany({
                     where: {
                         user_id: id
                     }
-                }).finally(async () => await prisma.$disconnect());
+                });
 
                 // Create a map of existing records for easy lookup
                 const existingRecordsMap = new Map();
@@ -418,7 +432,7 @@ export const updateUser = async (req, res, next) => {
                 const updatedLojaIds = new Set();
 
                 // Process each colaborador entry
-                for (const colaborador of colaboradores) {
+                for (const colaborador of parsedColaboradores) {
                     const { loja_id, funcao_id } = colaborador;
 
                     if (!loja_id || !funcao_id) {
@@ -463,10 +477,10 @@ export const updateUser = async (req, res, next) => {
                 }
                 
                 // Check if user should have ADMIN capacity based on function
-                if (colaboradores && Array.isArray(colaboradores)) {
+                if (parsedColaboradores && Array.isArray(parsedColaboradores)) {
                     let shouldHaveAdminCapacity = false;
                     
-                    for (const colaborador of colaboradores) {
+                    for (const colaborador of parsedColaboradores) {
                         const { funcao_id } = colaborador;
                         if (!funcao_id) continue;
                         
@@ -681,6 +695,7 @@ export const updateUser = async (req, res, next) => {
             include: objectIncludesUser
         });
 
+        console.log('🎉 updateUser CONCLUÍDO COM SUCESSO! 🎉');
         return res.status(200).json(updatedUserRefetch);
     } catch (error) {
         next(error);

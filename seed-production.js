@@ -114,6 +114,45 @@ async function seedProductionSafe() {
       } else {
         console.log('✅ Capacidade ADMIN presente');
       }
+
+      // Check for new vendas capacidades
+      const vendasCapacidades = [
+        'INSERIR_ALL_HISTORICO_VENDAS',
+        'INSERIR_ALL_HISTORICO_VENDAS_LOJAS', 
+        'VIEW_ALL_USERS_HISTORICO_VENDA_INDIVIDUAL',
+        'VIEW_ALL_USERS_LOJAS_HISTORICO_VENDA_INDIVIDUAL'
+      ];
+
+      const metasType = await prisma.tipo_capacidade.findFirst({
+        where: { codigo: 'CADASTROS_METAS' }
+      });
+
+      if (metasType) {
+        let adicionadas = 0;
+        for (const codigo of vendasCapacidades) {
+          const existing = await prisma.capacidade.findFirst({
+            where: { codigo }
+          });
+          
+          if (!existing) {
+            await prisma.capacidade.create({
+              data: {
+                codigo,
+                descricao: getDescricaoForCodigo(codigo),
+                tipo_capacidade_id: metasType.id,
+                ativo: true
+              }
+            });
+            adicionadas++;
+          }
+        }
+        
+        if (adicionadas > 0) {
+          console.log(`✅ ${adicionadas} novas capacidades de vendas adicionadas`);
+        } else {
+          console.log('✅ Todas as capacidades de vendas já existem');
+        }
+      }
     }
 
     // 4. Check and seed Funções (safe)
@@ -423,6 +462,17 @@ async function seedProductionSafe() {
   } finally {
     await prisma.$disconnect();
   }
+}
+
+// Helper function for vendas capacidades descriptions
+function getDescricaoForCodigo(codigo) {
+  const descriptions = {
+    'INSERIR_ALL_HISTORICO_VENDAS': 'Inserir Histórico de Vendas de Qualquer Usuário',
+    'INSERIR_ALL_HISTORICO_VENDAS_LOJAS': 'Inserir Histórico de Vendas em Todas as Lojas',
+    'VIEW_ALL_USERS_HISTORICO_VENDA_INDIVIDUAL': 'Ver Histórico de Vendas de Todos os Usuários da Loja',
+    'VIEW_ALL_USERS_LOJAS_HISTORICO_VENDA_INDIVIDUAL': 'Ver Histórico de Vendas de Todos os Usuários de Todas as Lojas'
+  };
+  return descriptions[codigo] || codigo;
 }
 
 // Execute

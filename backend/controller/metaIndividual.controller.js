@@ -1,5 +1,6 @@
 import prisma from '../db/db.js';
 import { centsToMoneyBRL, stringToCentsBRL } from "../services/moneyToCents.service.js";
+import { validateMetaIndividualSum } from "../services/metaUpdate.service.js";
 
 BigInt.prototype.toJSON = function () {
     const int = Number.parseInt(this.toString());
@@ -55,6 +56,23 @@ export const createMetaIndividual = async (req, res, next) => {
             valor_meta = stringToCentsBRL(valor_meta);
         }
 
+        // Validate that the new valor_realizado won't exceed store revenue
+        if (valor_realizado > 0) {
+            const validation = await validateMetaIndividualSum(meta, null, valor_realizado);
+            if (!validation.isValid) {
+                return res.status(400).json({
+                    error: 'O valor realizado não pode exceder a receita real da loja no período. Vendedores não podem declarar vendas superiores ao faturamento real da loja.',
+                    details: {
+                        storeRevenue: validation.storeRevenue,
+                        currentSum: validation.currentSum,
+                        attemptedSum: validation.newSum,
+                        lojaName: validation.lojaName,
+                        period: validation.period
+                    }
+                });
+            }
+        }
+
         // Start a transaction
         const result = await prisma.$transaction(async (prisma) => {
             // Create the new meta individual
@@ -70,6 +88,23 @@ export const createMetaIndividual = async (req, res, next) => {
                     super_meta_percentual: super_meta_percentual
                 }
             });
+
+            // Check for orphan sales in the period that could be linked
+            const orphanSales = await prisma.meta_individual_venda.findMany({
+                where: {
+                    colaborador_id: colaborador,
+                    meta_individual_id: null,
+                    data_venda: {
+                        gte: di,
+                        lte: df
+                    }
+                }
+            });
+
+            // Store orphan sales info to return with the response
+            newRegister.orphanSalesFound = orphanSales.length > 0;
+            newRegister.orphanSalesCount = orphanSales.length;
+            newRegister.orphanSalesTotalValue = orphanSales.reduce((sum, sale) => sum + sale.valor, 0);
 
             // If there's a valor_realizado, update the parent meta
             if (valor_realizado > 0) {
@@ -214,6 +249,24 @@ export const updateMetaIndividual = async (req, res, next) => {
             valor_meta = stringToCentsBRL(valor_meta);
         }
 
+        // Validate that the updated valor_realizado won't exceed store revenue
+        if (valor_realizado > 0) {
+            const metaIdToCheck = meta || metaIndividual.meta_id;
+            const validation = await validateMetaIndividualSum(metaIdToCheck, id, valor_realizado);
+            if (!validation.isValid) {
+                return res.status(400).json({
+                    error: 'O valor realizado não pode exceder a receita real da loja no período. Vendedores não podem declarar vendas superiores ao faturamento real da loja.',
+                    details: {
+                        storeRevenue: validation.storeRevenue,
+                        currentSum: validation.currentSum,
+                        attemptedSum: validation.newSum,
+                        lojaName: validation.lojaName,
+                        period: validation.period
+                    }
+                });
+            }
+        }
+
         if (colaborador) {
             colaboradorUpdate = { connect: { id: colaborador } }
         }
@@ -355,6 +408,24 @@ export const updateMetaIndividualWithParentUpdate = async (req, res, next) => {
             valor_meta = stringToCentsBRL(valor_meta);
         }
 
+        // Validate that the updated valor_realizado won't exceed store revenue
+        if (newValorRealizado > 0) {
+            const metaIdToCheck = meta || currentMetaIndividual.meta_id;
+            const validation = await validateMetaIndividualSum(metaIdToCheck, id, newValorRealizado);
+            if (!validation.isValid) {
+                return res.status(400).json({
+                    error: 'O valor realizado não pode exceder a receita real da loja no período. Vendedores não podem declarar vendas superiores ao faturamento real da loja.',
+                    details: {
+                        storeRevenue: validation.storeRevenue,
+                        currentSum: validation.currentSum,
+                        attemptedSum: validation.newSum,
+                        lojaName: validation.lojaName,
+                        period: validation.period
+                    }
+                });
+            }
+        }
+
         // Prepare update data for meta individual
         let colaboradorUpdate = {}
         let metaUpdate = {}
@@ -426,6 +497,38 @@ export const updateMetaIndividualWithParentUpdate = async (req, res, next) => {
         return res.status(200).json(updatedMetaIndividual);
     } catch (error) {
         console.error('Error in updateMetaIndividualWithParentUpdate:', error);
+        next(error);
+    }
+};
+
+export const getAvailableRevenueForMeta = async (req, res, next) => {
+    try {
+        const { metaId, excludeMetaIndividualId } = req.query;
+        
+        if (!metaId) {
+            return res.status(400).json({ error: 'Meta ID is required' });
+        }
+
+        const validation = await validateMetaIndividualSum(metaId, excludeMetaIndividualId, 0);
+        
+        if (validation.error) {
+            return res.status(400).json({ error: validation.error });
+        }
+
+        // Also get total distributed (without excluding any meta individual)
+        const totalValidation = await validateMetaIndividualSum(metaId, null, 0);
+        
+        return res.status(200).json({
+            storeRevenue: validation.storeRevenue,
+            currentSum: validation.currentSum, // Excluding current meta (for validation)
+            totalDistributed: totalValidation.currentSum, // Total distributed (for display)
+            availableRevenue: validation.storeRevenue - totalValidation.currentSum, // Available = Revenue - Total Distributed
+            lojaName: validation.lojaName,
+            metaName: validation.metaName,
+            period: validation.period
+        });
+    } catch (error) {
+        console.error('Error getting available revenue:', error);
         next(error);
     }
 };

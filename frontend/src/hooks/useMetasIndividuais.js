@@ -8,7 +8,6 @@ import { instance } from '../services/axios';
 const fetchMetasIndividuais = async () => {
   try {
     const response = await instance.get('meta-individual/all');
-    console.log('Response data Metas Individuais:', response.data);
     return response.data;
   } catch (error) {
     console.error('Error fetching metas individuais:', error);
@@ -127,7 +126,24 @@ export const useMetasIndividuais = () => {
     },
     onError: (error) => {
       console.error('Error creating meta individual:', error);
-      toast.error(error.response?.data?.error || 'Erro ao criar meta individual', errorToastObject);
+      const errorMessage = error.response?.data?.error || 'Erro ao criar meta individual';
+      
+      // Show warning toast for validation errors
+      if (errorMessage.includes('valor realizado') && errorMessage.includes('receita')) {
+        toast.warning(errorMessage, {
+          position: "top-center",
+          autoClose: 8000,
+          hideProgressBar: false,
+          closeOnClick: true,
+          pauseOnHover: true,
+          draggable: true,
+          progress: undefined,
+          theme: "light",
+          className: "bg-yellow-500 text-white font-bold py-2 px-4 rounded-full"
+        });
+      } else {
+        toast.error(errorMessage, errorToastObject);
+      }
     }
   });
 
@@ -141,7 +157,24 @@ export const useMetasIndividuais = () => {
     },
     onError: (error) => {
       console.error('Error updating meta individual:', error);
-      toast.error(error.response?.data?.error || 'Erro ao atualizar meta individual', errorToastObject);
+      const errorMessage = error.response?.data?.error || 'Erro ao atualizar meta individual';
+      
+      // Show warning toast for validation errors
+      if (errorMessage.includes('valor realizado') && errorMessage.includes('receita')) {
+        toast.warning(errorMessage, {
+          position: "top-center",
+          autoClose: 8000,
+          hideProgressBar: false,
+          closeOnClick: true,
+          pauseOnHover: true,
+          draggable: true,
+          progress: undefined,
+          theme: "light",
+          className: "bg-yellow-500 text-white font-bold py-2 px-4 rounded-full"
+        });
+      } else {
+        toast.error(errorMessage, errorToastObject);
+      }
     }
   });
 

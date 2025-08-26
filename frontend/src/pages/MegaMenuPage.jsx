@@ -68,6 +68,9 @@ export default function MegaMenuPage() {
       // Despesas submenus (nomes exatos)
       'Despesas': <GiExpense className="w-6 h-6 text-red-600" />,
       // Note: 'Ponto Extra' e 'VCG' já definidos acima
+      
+      // VI submenus
+      'Venda Individual': <FaChartBar className="w-6 h-6 text-violet-600" />,
     };
     return iconMap[title] || <FaChevronRight className="w-6 h-6 text-gray-500" />;
   };

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { FaTimes, FaSave } from 'react-icons/fa';
+import { FaTimes, FaSave, FaStore, FaMoneyBillWave, FaChartPie, FaExclamationTriangle, FaLink } from 'react-icons/fa';
+import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { errorToastObject } from '../../utils/toastObject';
 import Loading from '../Loading';
@@ -7,11 +8,13 @@ import {
     formatDateForDisplay,
     formatDateForBackend,
     formatDateForDateInput,
-    formatCurrencyInput
+    formatCurrencyInput,
+    formatCurrency
 } from '../../utils/formattDateCurrency';
 import { useMetasIndividuais } from '../../hooks/useMetasIndividuais';
 import { useMetas } from '../../hooks/useMetas';
 import { haveMetaIndividualRecordsChanged } from '../../utils/recordComparison';
+import OrphanSalesLinkingModal from './OrphanSalesLinkingModal';
 
 export default function MetaIndividualModal({
     isOpen,
@@ -25,6 +28,7 @@ export default function MetaIndividualModal({
     canEditSelf,
     canEditOthers
 }) {
+    const navigate = useNavigate();
     // Create a function to get the initial state - this ensures dates are always fresh
     const getInitialFormState = useCallback(() => ({
         id: '',
@@ -45,12 +49,18 @@ export default function MetaIndividualModal({
     const [displayValorRealizado, setDisplayValorRealizado] = useState('');
     const [originalData, setOriginalData] = useState(null);
     const [availableColaboradores, setAvailableColaboradores] = useState([]);
+    
+    // Orphan sales linking states
+    const [showOrphanSalesModal, setShowOrphanSalesModal] = useState(false);
+    const [savedMetaIndividual, setSavedMetaIndividual] = useState(null);
 
     // Use ref to prevent infinite loops
     const isInitialMount = useRef(true);
     const dataInitialized = useRef(false);
     const metaIdChanged = useRef(false);
     const [valorMetaManuallyEdited, setValorMetaManuallyEdited] = useState(false);
+
+
 
     // Filter active metas from the passed metas prop
     const activeMetas = metas.filter(meta => meta.ativo);
@@ -440,9 +450,7 @@ export default function MetaIndividualModal({
             newErrors.valor_meta = 'Valor da meta deve ser um número positivo';
         }
 
-        if (isNaN(parseFloat(formData.valor_realizado)) || parseFloat(formData.valor_realizado) < 0) {
-            newErrors.valor_realizado = 'Valor realizado deve ser um número positivo';
-        }
+
 
         if (isNaN(parseInt(formData.desafio_percentual)) || parseInt(formData.desafio_percentual) < 0 || parseInt(formData.desafio_percentual) > 100) {
             newErrors.desafio_percentual = 'Percentual de desafio deve ser entre 0 e 100';
@@ -523,19 +531,25 @@ export default function MetaIndividualModal({
         };
 
         try {
+            let result;
             if (metaIndividualId) {
                 // Use updateMetaIndividualWithParent instead of updateMetaIndividual
-                await updateMetaIndividualWithParent(dataToSubmit);
+                result = await updateMetaIndividualWithParent(dataToSubmit);
             } else {
-                await createMetaIndividual(dataToSubmit);
+                result = await createMetaIndividual(dataToSubmit);
             }
 
-            // Simply call onSave without any assumptions about what it does
-            if (typeof onSave === 'function') {
-                onSave();
+            // Check if orphan sales were found
+            if (result && (result.orphanSalesFound || result.orphanSalesCount > 0)) {
+                setSavedMetaIndividual(result);
+                setShowOrphanSalesModal(true);
+            } else {
+                // Simply call onSave without any assumptions about what it does
+                if (typeof onSave === 'function') {
+                    onSave();
+                }
+                onClose();
             }
-
-            onClose();
         } catch (error) {
             console.error('Failed to save meta individual:', error);
 
@@ -552,6 +566,30 @@ export default function MetaIndividualModal({
             }
         }
     };
+
+    // Handle orphan sales modal
+    const handleOrphanSalesLinked = () => {
+        // Refresh the meta individual data
+        if (typeof onSave === 'function') {
+            onSave();
+        }
+        
+        setShowOrphanSalesModal(false);
+        setSavedMetaIndividual(null);
+        onClose();
+    };
+
+    const handleOrphanSalesModalClose = () => {
+        setShowOrphanSalesModal(false);
+        
+        // Still call onSave and close the main modal even if user didn't link orphan sales
+        if (typeof onSave === 'function') {
+            onSave();
+        }
+        onClose();
+    };
+
+
 
     // Handle close with toast confirmation if there are unsaved changes
     const handleClose = () => {
@@ -592,8 +630,8 @@ export default function MetaIndividualModal({
     if (!isOpen) return null;
 
     return (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-2">
-            <div className="bg-base-100 rounded-lg shadow-xl w-full max-w-xs max-h-[90vh] overflow-y-auto">
+        <dialog open={isOpen} className="modal modal-middle">
+            <div className="modal-box max-w-xs mx-4 my-8 max-h-[90vh] overflow-y-auto">
                 <div className="p-3">
                     <div className="flex justify-between items-center mb-3">
                         <h3 className="text-base font-bold">
@@ -653,46 +691,62 @@ export default function MetaIndividualModal({
                             </div>
 
                             <div className="grid grid-cols-2 gap-2">
-                                {/* Valor Meta */}
-                                <div className="form-control">
-                                    <label className="label py-0">
-                                        <span className="label-text text-xs">Valor Meta*</span>
-                                    </label>
-                                    <div className="relative">
-                                        <span className="absolute left-2 top-1/2 transform -translate-y-1/2 text-xs">R$</span>
-                                        <input
-                                            type="text"
-                                            name="valor_meta"
-                                            value={displayValorMeta}
-                                            onChange={handleChange}
-                                            onBlur={() => handleCurrencyBlur('valor_meta')}
-                                            className={`input input-bordered input-xs w-full pl-6 ${errors.valor_meta ? 'input-error' : ''}`}
-                                            placeholder="0,00"
-                                        />
-                                    </div>
-                                    {errors.valor_meta && <span className="text-error text-xs mt-1">{errors.valor_meta}</span>}
-                                </div>
-
-                                {/* Valor Realizado */}
-                                <div className="form-control">
-                                    <label className="label py-0">
-                                        <span className="label-text text-xs">Realizado*</span>
-                                    </label>
-                                    <div className="relative">
-                                        <span className="absolute left-2 top-1/2 transform -translate-y-1/2 text-xs">R$</span>
-                                        <input
-                                            type="text"
-                                            name="valor_realizado"
-                                            value={displayValorRealizado}
-                                            onChange={handleChange}
-                                            onBlur={() => handleCurrencyBlur('valor_realizado')}
-                                            className={`input input-bordered input-xs w-full pl-6 ${errors.valor_realizado ? 'input-error' : ''}`}
-                                            placeholder="0,00"
-                                        />
-                                    </div>
-                                    {errors.valor_realizado && <span className="text-error text-xs mt-1">{errors.valor_realizado}</span>}
-                                </div>
+                            {/* Valor Meta */}
+                            <div className="form-control">
+                            <label className="label py-0">
+                            <span className="label-text text-xs">Valor Meta*</span>
+                            </label>
+                            <div className="relative">
+                            <span className="absolute left-2 top-1/2 transform -translate-y-1/2 text-xs">R$</span>
+                            <input
+                            type="text"
+                            name="valor_meta"
+                            value={displayValorMeta}
+                            onChange={handleChange}
+                            onBlur={() => handleCurrencyBlur('valor_meta')}
+                            className={`input input-bordered input-xs w-full pl-6 ${errors.valor_meta ? 'input-error' : ''}`}
+                            placeholder="0,00"
+                            />
                             </div>
+                            {errors.valor_meta && <span className="text-error text-xs mt-1">{errors.valor_meta}</span>}
+                            </div>
+
+                            {/* Valor Realizado - Read Only Display */}
+                            <div className="form-control">
+                            <label className="label py-0">
+                            <span className="label-text text-xs">Realizado</span>
+                            </label>
+                            <div className="bg-base-200 rounded p-2 flex items-center gap-2">
+                            <FaMoneyBillWave className="text-success text-xs" />
+                            <span className="text-xs font-bold">
+                            R$ {typeof formData.valor_realizado === 'number'
+                            ? formatCurrency(formData.valor_realizado)
+                            : formData.valor_realizado || '0,00'}
+                            </span>
+                            </div>
+                            </div>
+                            </div>
+
+                            {/* Botão e Texto de Vendas - Linha Separada */}
+                            {metaIndividualId && (
+                            <div className="form-control text-center">
+                            <button
+                            type="button"
+                            onClick={() => {
+                            navigate(`/home/historico-vendas-individual?metaId=${metaIndividualId}`);
+                            }}
+                            className="btn btn-xs btn-outline"
+                            title="Gerenciar Histórico de Vendas"
+                            >
+                                📈 Vendas
+                            </button>
+                            <div className="text-xs text-gray-500 mt-1">
+                                    💡 Use o botão "Vendas" para gerenciar o histórico de vendas diárias
+                                    </div>
+                                </div>
+                            )}
+
+                            
 
                             <div className="grid grid-cols-2 gap-2">
                                 {/* Desafio Percentual */}
@@ -805,8 +859,22 @@ export default function MetaIndividualModal({
                     )}
                 </div>
             </div>
-        </div>
+
+            <form method="dialog" className="modal-backdrop">
+                <button onClick={handleClose}>close</button>
+            </form>
+            
+            {/* Orphan Sales Linking Modal */}
+            {showOrphanSalesModal && savedMetaIndividual && (
+                <OrphanSalesLinkingModal
+                    isOpen={showOrphanSalesModal}
+                    onClose={handleOrphanSalesModalClose}
+                    metaIndividual={savedMetaIndividual}
+                    colaboradorId={formData.colaborador_id}
+                    onLinkingComplete={handleOrphanSalesLinked}
+                />
+            )}
+        </dialog>
     );
 }
-
 

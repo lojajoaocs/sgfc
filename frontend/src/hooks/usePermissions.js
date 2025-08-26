@@ -14,21 +14,21 @@ export const usePermissions = () => {
 
   const checkAdminStatus = useCallback(async () => {
     try {
-      console.log('usePermissions - checkAdminStatus called');
+      //console.log('usePermissions - checkAdminStatus called');
       const response = await userService.checkIsAdmin();
       const isAdmin = response.data?.isAdmin || false;
       const user = response.data?.user || null;
       const userCapacidades = response.data?.user?.capacidades || [];
-      console.log('Raw userCapacidades:', userCapacidades);
+      //console.log('Raw userCapacidades:', userCapacidades);
       const capacidadesArray = capacidades(userCapacidades);
       
-      console.log('usePermissions - checkAdminStatus result:', { 
+      /*-console.log('usePermissions - checkAdminStatus result:', { 
         user: !!user, 
         userId: user?.id,
         isAdmin, 
         capacidadesArray: capacidadesArray,
         rawCapacidades: userCapacidades
-      });
+      });*/
       
       setPermissionState({
         isAdmin,
@@ -59,12 +59,12 @@ export const usePermissions = () => {
       const userCapacidades = user?.capacidades || [];
       const capacidadesArray = capacidades(userCapacidades);
       
-      console.log('usePermissions - handleUserLoggedIn:', { 
+      /*console.log('usePermissions - handleUserLoggedIn:', { 
         user: !!user, 
         userId: user?.id,
         isAdmin, 
         capacidadesArray: capacidadesArray
-      });
+      });*/
       
       setDataFromEvent(true);
       setPermissionState({

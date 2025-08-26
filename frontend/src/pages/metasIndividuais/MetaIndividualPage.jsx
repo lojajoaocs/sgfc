@@ -42,6 +42,9 @@ export default function MetaIndividualPage() {
     const { checkPermission } = usePermissions();
     const { data: currentUser } = useCurrentUser();
 
+    // State for store filter
+    const [selectedLoja, setSelectedLoja] = useState('');
+
     // Local state for modals
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [selectedMetaIndividualId, setSelectedMetaIndividualId] = useState(null);
@@ -98,13 +101,37 @@ export default function MetaIndividualPage() {
         [checkPermission]
     );
 
-    // Get visible metas based on permissions
+    const canViewAllStores = useMemo(() =>
+        checkPermission(['ADMIN', 'ALL_LOJAS_METAS_INDIVIDUAIS']),
+        [checkPermission]
+    );
+
+    // Get visible metas based on permissions and filters
     const visibleMetas = useMemo(() => {
-        if (hasFullAccess) {
-            return filteredMetasIndividuais;
+        let metas = filteredMetasIndividuais;
+
+        // Filter by permissions
+        if (!hasFullAccess) {
+            metas = metas.filter(meta => meta.colaborador_id === currentUser?.id);
         }
-        return filteredMetasIndividuais.filter(meta => meta.colaborador_id === currentUser?.id);
-    }, [filteredMetasIndividuais, hasFullAccess, currentUser]);
+
+        // Filter by store if selected and user has permission
+        if (selectedLoja && canViewAllStores) {
+            metas = metas.filter(meta =>
+                meta.colaborador?.colaboradores?.[0]?.loja_id === selectedLoja ||
+                meta.colaborador?.loja_id === selectedLoja
+            );
+        } else if (selectedLoja && !canViewAllStores) {
+            // If user doesn't have permission but tries to filter, show only their store
+            metas = metas.filter(meta => {
+                const userLojaId = currentUser?.colaboradores?.[0]?.loja_id;
+                return meta.colaborador?.colaboradores?.[0]?.loja_id === userLojaId ||
+                    meta.colaborador?.loja_id === userLojaId;
+            });
+        }
+
+        return metas;
+    }, [filteredMetasIndividuais, hasFullAccess, currentUser, selectedLoja, canViewAllStores]);
 
     // Optimized handleActiveChange with permission check
     const handleActiveChange = useCallback(async (metaIndividual) => {
@@ -401,12 +428,12 @@ export default function MetaIndividualPage() {
         {
             header: 'Meta',
             accessor: 'meta.nome',
-            className: 'min-w-[150px]',
+            className: 'min-w-[120px] max-w-[150px]',
             render: (meta) => (
-                <div className="font-medium">
-                    {meta.meta?.nome || '-'}
+                <div className="text-xs">
+                    <div className="truncate">{meta.meta?.nome || '-'}</div>
                     {!meta.ativo && (
-                        <span className="ml-2 badge badge-sm badge-ghost">Inativo</span>
+                        <span className="ml-1 badge badge-xs badge-ghost text-xs">Inativo</span>
                     )}
                 </div>
             )
@@ -414,9 +441,9 @@ export default function MetaIndividualPage() {
         {
             header: 'Colaborador',
             accessor: 'colaborador.username',
-            className: 'min-w-[150px]',
+            className: 'min-w-[100px] max-w-[120px]',
             render: (meta) => (
-                <div className="font-medium">
+                <div className="text-xs truncate">
                     {meta.colaborador?.username || meta.colaborador?.email || 'N/A'}
                 </div>
             )
@@ -424,9 +451,9 @@ export default function MetaIndividualPage() {
         {
             header: 'Meta Individual',
             accessor: 'valor_meta',
-            className: 'text-right min-w-[120px]',
+            className: 'text-right min-w-[100px] max-w-[120px]',
             render: (meta) => (
-                <div className="font-medium">
+                <div className="text-xs">
                     {typeof meta.valor_meta === 'number'
                         ? `R$ ${formatCurrency(meta.valor_meta)}`
                         : `R$ ${meta.valor_meta || '0,00'}`}
@@ -436,9 +463,9 @@ export default function MetaIndividualPage() {
         {
             header: 'Realizado',
             accessor: 'valor_realizado',
-            className: 'text-right min-w-[120px]',
+            className: 'text-right min-w-[100px] max-w-[120px]',
             render: (meta) => (
-                <div className="font-medium">
+                <div className="text-xs">
                     {typeof meta.valor_realizado === 'number'
                         ? `R$ ${formatCurrency(meta.valor_realizado)}`
                         : `R$ ${meta.valor_realizado || '0,00'}`}
@@ -448,7 +475,7 @@ export default function MetaIndividualPage() {
         {
             header: 'Progresso',
             accessor: 'progresso',
-            className: 'text-center min-w-[120px]',
+            className: 'text-center min-w-[80px] max-w-[100px]',
             render: (meta) => {
                 // Calculate percentage for this meta
                 let valorMeta = 0;
@@ -468,26 +495,26 @@ export default function MetaIndividualPage() {
 
                 const percentage = valorMeta > 0 ? (valorRealizado / valorMeta) * 100 : 0;
 
-                // Calculate achievement level
-                const desafioThreshold = 100 + (meta.desafio_percentual || 30);
-                const superMetaThreshold = 100 + (meta.super_meta_percentual || 50);
+                // Cálculo correto: Super = Meta + 30%, Desafio = Super + 30%
+                const superThreshold = 130; // Meta + 30%
+                const desafioThreshold = 169; // Super + 30% (130 * 1.3 = 169)
 
                 let progressClass = 'progress-success';
 
-                if (percentage >= superMetaThreshold) {
+                if (percentage >= desafioThreshold) {
                     progressClass = 'progress-secondary';
-                } else if (percentage >= desafioThreshold) {
+                } else if (percentage >= superThreshold) {
                     progressClass = 'progress-info';
                 }
 
                 return (
                     <div className="flex items-center justify-center gap-1">
                         <progress
-                            className={`progress ${progressClass} w-16`}
+                            className={`progress ${progressClass} w-12 h-2`}
                             value={Math.min(100, percentage)}
                             max="100"
                         ></progress>
-                        <span className="text-xs">{percentage.toFixed(1)}%</span>
+                        <span className="text-xs text-gray-600">{percentage.toFixed(0)}%</span>
                     </div>
                 );
             }
@@ -495,7 +522,7 @@ export default function MetaIndividualPage() {
         {
             header: 'Status',
             accessor: 'status',
-            className: 'text-center min-w-[100px]',
+            className: 'text-center min-w-[80px] max-w-[100px]',
             render: (meta) => {
                 // Calculate percentage for this meta
                 let valorMeta = 0;
@@ -514,24 +541,26 @@ export default function MetaIndividualPage() {
                 }
 
                 const percentage = valorMeta > 0 ? (valorRealizado / valorMeta) * 100 : 0;
-                const desafioThreshold = 100 + (meta.desafio_percentual || 30);
-                const superMetaThreshold = 100 + (meta.super_meta_percentual || 50);
+                
+                // Cálculo correto: Super = Meta + 30%, Desafio = Super + 30% 
+                const superThreshold = 130; // Meta + 30%
+                const desafioThreshold = 169; // Super + 30% (130 * 1.3 = 169)
 
-                if (percentage >= superMetaThreshold) {
-                    return <span className="badge badge-sm badge-secondary">Super Meta</span>;
-                } else if (percentage >= desafioThreshold) {
-                    return <span className="badge badge-sm badge-info">Desafio</span>;
+                if (percentage >= desafioThreshold) {
+                    return <span className="badge badge-xs badge-secondary text-xs">Desafio</span>;
+                } else if (percentage >= superThreshold) {
+                    return <span className="badge badge-xs badge-info text-xs">Super</span>;
                 } else if (percentage >= 100) {
-                    return <span className="badge badge-sm badge-success">Completa</span>;
+                    return <span className="badge badge-xs badge-success text-xs">Meta</span>;
                 } else {
-                    return <span className="badge badge-sm badge-primary">Pendente</span>;
+                    return <span className="badge badge-xs badge-primary text-xs">Pendente</span>;
                 }
             }
         },
         {
             header: 'Período',
             accessor: 'periodo',
-            className: 'text-center min-w-[120px]',
+            className: 'text-center min-w-[90px] max-w-[110px]',
             render: (meta) => (
                 <div className="text-xs">
                     <div>{new Date(meta.data_inicial).toLocaleDateString('pt-BR')}</div>
@@ -701,8 +730,8 @@ export default function MetaIndividualPage() {
                             <div className="flex justify-between text-xs mt-1">
                                 <span>0%</span>
                                 <span>Meta: 100%</span>
-                                <span>Desafio: {desafioThreshold}%</span>
                                 <span>Super: {superMetaThreshold}%</span>
+                                <span>Desafio: {desafioThreshold}%</span>
                             </div>
                         </div>
                     </div>
@@ -838,6 +867,24 @@ export default function MetaIndividualPage() {
                             </select>
                         </div>
 
+                        {/* Store Dropdown - Only show if user has access to all stores */}
+                        {canViewAllStores && (
+                            <div className="form-control">
+                                <select
+                                    className="select select-bordered select-sm min-w-[150px] w-auto"
+                                    value={selectedLoja}
+                                    onChange={(e) => setSelectedLoja(e.target.value)}
+                                >
+                                    <option value="">Todas as Lojas</option>
+                                    {lojas.map(loja => (
+                                        <option key={loja.id} value={loja.id}>
+                                            {loja.nome}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                        )}
+
                         {/* Colaborador Dropdown - Only show if user has full access */}
                         {hasFullAccess && (
                             <div className="form-control">
@@ -898,19 +945,19 @@ export default function MetaIndividualPage() {
                 <div className="card bg-base-200 shadow-sm">
                     <div className="card-body p-3">
                         <div className="flex items-center gap-2">
-                            <FaChartLine className="text-info" />
-                            <h3 className="card-title text-sm">Metas no Desafio</h3>
-                        </div>
-                        <p className="text-2xl font-bold text-info">{achievementCounts.desafio}</p>
-                    </div>
-                </div>
-                <div className="card bg-base-200 shadow-sm">
-                    <div className="card-body p-3">
-                        <div className="flex items-center gap-2">
                             <FaChartLine className="text-secondary" />
                             <h3 className="card-title text-sm">Super Metas</h3>
                         </div>
                         <p className="text-2xl font-bold text-secondary">{achievementCounts.super}</p>
+                    </div>
+                </div>
+                 <div className="card bg-base-200 shadow-sm">
+                    <div className="card-body p-3">
+                        <div className="flex items-center gap-2">
+                            <FaChartLine className="text-info" />
+                            <h3 className="card-title text-sm">Metas no Desafio</h3>
+                        </div>
+                        <p className="text-2xl font-bold text-info">{achievementCounts.desafio}</p>
                     </div>
                 </div>
             </div>

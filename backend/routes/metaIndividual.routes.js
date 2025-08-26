@@ -1,5 +1,5 @@
 import express from 'express';
-import { createMetaIndividual, deleteMetaIndividual, getAllMetaIndividual, getAllMetaIndividualByUser, getMetaIndividual,  updateMetaIndividual, updateMetaIndividualWithParentUpdate } from '../controller/metaIndividual.controller.js';
+import { createMetaIndividual, deleteMetaIndividual, getAllMetaIndividual, getAllMetaIndividualByUser, getMetaIndividual,  updateMetaIndividual, updateMetaIndividualWithParentUpdate, getAvailableRevenueForMeta } from '../controller/metaIndividual.controller.js';
 import { validateToken } from '../middleware/auth.js';
 import { exportLojasToPDF, exportMetasIndividuaisToExcel, exportMetasIndividuaisToPDF } from '../controller/export.controller.js';
 
@@ -13,6 +13,7 @@ router.post("/create", validateToken, createMetaIndividual);
 router.put("/update/id", validateToken, updateMetaIndividual);
 router.delete("/delete/id", validateToken, deleteMetaIndividual);
 router.put("/update-with-parent/id", validateToken, updateMetaIndividualWithParentUpdate);
+router.get("/available-revenue", validateToken, getAvailableRevenueForMeta);
 
 //relatorios
 router.get("/export/excel", validateToken, exportMetasIndividuaisToExcel);

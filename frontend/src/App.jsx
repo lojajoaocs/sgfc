@@ -39,6 +39,7 @@ const RegistroCaixaPontoExtraSistemaPage = lazy(() => import("./pages/registrosC
 const RegistroCaixaVendaCorporativaPage = lazy(() => import("./pages/registrosCaixaVendaCorporativa/RegistroCaixaVendaCorporativaPage"));
 const RegistroCaixaVendaCorporativaSistemaPage = lazy(() => import("./pages/registrosCaixaVendaCorporativa/RegistroCaixaVendaCorporativaSistemaPage"));
 const MegaMenuPage = lazy(() => import("./pages/MegaMenuPage"));
+const HistoricoVendasIndividualPage = lazy(() => import("./pages/historicoVendasIndividual/HistoricoVendasIndividualPage"));
 
 // Error Boundary Component
 const ErrorBoundary = ({ children }) => {
@@ -66,7 +67,6 @@ const TokenValidationProvider = ({ children }) => {
     
     // Skip validation immediately after login to avoid race condition
     if (justLoggedIn) {
-      console.log('TokenValidation - skipping check, just logged in');
       return true;
     }
     
@@ -77,7 +77,6 @@ const TokenValidationProvider = ({ children }) => {
       setLastChecked(now);
 
       if (!valid && location.pathname !== '/') {
-        console.log('TokenValidation - invalid token, redirecting to /');
         navigate('/', { replace: true });
       }
 
@@ -89,13 +88,11 @@ const TokenValidationProvider = ({ children }) => {
   // Listen for login event to skip immediate validation
   useEffect(() => {
     const handleUserLoggedIn = () => {
-      console.log('TokenValidation - user logged in, setting justLoggedIn flag');
       setJustLoggedIn(true);
       setIsValid(true);
       
       // Reset the flag after a short delay
       setTimeout(() => {
-        console.log('TokenValidation - resetting justLoggedIn flag');
         setJustLoggedIn(false);
       }, 500);
     };
@@ -132,41 +129,28 @@ const ProtectedRoute = ({ children, requiredPermission = [] }) => {
   const { isValid, checkTokenValidity } = useTokenValidation();
 
   useEffect(() => {
-    console.log('ProtectedRoute effect:', { 
-      isLoading, 
-      user: !!user, 
-      userId: user?.id,
-      isValid, 
-      requiredPermission,
-      path: window.location.pathname 
-    });
-
     // Call checkTokenValidity to ensure token is checked when component mounts
     const tokenIsValid = checkTokenValidity();
 
     // If token is invalid, redirect to login
     if (!tokenIsValid) {
-      console.log('Token invalid, redirecting to /');
       navigate('/', { replace: true });
       return;
     }
 
     // If not loading and no user, redirect to login
     if (!isLoading && !user) {
-      console.log('Not loading and no user, redirecting to /');
       navigate('/', { replace: true });
     }
 
     // If user exists but doesn't have required permission, redirect to home
     if (!isLoading && user && requiredPermission.length > 0) {
       const hasPermission = checkPermission(requiredPermission);
-      console.log('Permission check:', { hasPermission, requiredPermission });
       if (!hasPermission) {
-        console.log('No permission, redirecting to /home');
         navigate('/home', { replace: true });
       }
     }
-  }, [isLoading, user, requiredPermission, checkPermission, navigate, checkTokenValidity]);
+  }, [isLoading, user, requiredPermission, checkPermission, navigate, checkTokenValidity, isValid]);
 
   // Use the cached token validity result
   if (isValid === false) {
@@ -242,6 +226,11 @@ export default function App() {
               <Route path="metas-individuais" element={
                 <ProtectedRoute requiredPermission={['VIEW_METAS_INDIVIDUAIS', 'ADMIN']}>
                   <MetaIndividualPage />
+                </ProtectedRoute>
+              } />
+              <Route path="historico-vendas-individual" element={
+                <ProtectedRoute requiredPermission={['VIEW_ALL_USERS_HISTORICO_VENDA_INDIVIDUAL', 'ADMIN']}>
+                  <HistoricoVendasIndividualPage />
                 </ProtectedRoute>
               } />
               <Route path="tipos-despesas" element={

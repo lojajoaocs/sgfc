@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   FaBars, FaSignOutAlt, FaHome, FaTools, FaUsers, FaChartBar,
   FaCog, FaChevronDown, FaChevronRight, FaFile, FaRegUser, FaSignInAlt, FaFileAlt,
-  FaCashRegister
+  FaCashRegister, FaBookmark
 } from 'react-icons/fa';
 import { GiExpense } from "react-icons/gi";
 
@@ -322,6 +322,18 @@ export default function Sidebar({ children, user }) {
           title: 'VCG',
           path: '/home/registros-despesas-vcg',
           permission: 'VIEW-MENU-DESPESAS-VCG'
+        },
+      ]
+    },
+    {
+      title: 'VI',
+      icon: <FaBookmark className="w-5 h-5" />,
+      permission: 'VIEW-MENU-VI',
+      submenu: [
+        {
+          title: 'Venda Individual',
+          path: '/home/historico-vendas-individual',
+          permission: 'VIEW_ALL_USERS_HISTORICO_VENDA_INDIVIDUAL'
         },
       ]
     },
