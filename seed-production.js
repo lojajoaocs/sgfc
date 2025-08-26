@@ -1,4 +1,4 @@
-import dotenv from 'dotenv';
+﻿import dotenv from 'dotenv';
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 
@@ -22,7 +22,7 @@ import categoriaPagamentoSeed from "./backend/prisma/seeders/categoria_pagamento
 
 async function seedProductionSafe() {
   try {
-    console.log('🛡️  Iniciando seed SEGURO para produção...');
+    console.log('🛡️  Iniciando seed SEGURO para PRODUÇÃO...');
     console.log('🔍 Verificando dados existentes antes de fazer alterações...\n');
 
     // Test connection
@@ -156,7 +156,7 @@ async function seedProductionSafe() {
     }
 
     // 4. Check and seed Funções (safe)
-    console.log('\n📋 4/10 - Verificando funções...');
+    console.log('\n📋 4/10 - Verificando Funções...');
     const existingFuncoes = await prisma.funcao.count();
     
     if (existingFuncoes === 0) {
@@ -209,9 +209,9 @@ async function seedProductionSafe() {
           }
         });
         usersCreated++;
-        console.log(`  ✅ Usuário ${defaultUser.username} criado`);
+        console.log(`  ✅ usuário ${defaultUser.username} criado`);
       } else {
-        console.log(`  ℹ️  Usuário ${defaultUser.username} já existe`);
+        console.log(`  ℹ️  usuário ${defaultUser.username} já existe`);
       }
     }
     
@@ -252,7 +252,7 @@ async function seedProductionSafe() {
           usersConnected++;
           console.log(`  ✅ Capacidade ADMIN adicionada ao usuário ${user.username}`);
         } else {
-          console.log(`  ℹ️  Usuário ${user.username} já possui capacidade ADMIN`);
+          console.log(`  ℹ️  usuário ${user.username} já possui capacidade ADMIN`);
         }
       }
       
@@ -449,7 +449,7 @@ async function seedProductionSafe() {
     console.log(`  - ${finalCounts.tiposCapacidade} Tipos de Capacidade`);
     console.log(`  - ${finalCounts.capacidades} Capacidades`);
     console.log(`  - ${finalCounts.funcoes} Funções`);
-    console.log(`  - ${finalCounts.users} Usuários`);
+    console.log(`  - ${finalCounts.users} usuários`);
     console.log(`  - ${finalCounts.lojas} Lojas`);
     console.log(`  - ${finalCounts.tiposPagamento} Tipos de Pagamento`);
     console.log(`  - ${finalCounts.categoriasPagamento} Categorias de Pagamento`);
@@ -457,7 +457,7 @@ async function seedProductionSafe() {
     console.log(`  - ${finalCounts.categoriasDespesa} Categorias de Despesa`);
 
   } catch (error) {
-    console.error('❌ Erro durante o seed de produção:', error);
+    console.error('❌ Erro durante o seed de PRODUÇÃO:', error);
     throw error;
   } finally {
     await prisma.$disconnect();
@@ -467,13 +467,14 @@ async function seedProductionSafe() {
 // Helper function for vendas capacidades descriptions
 function getDescricaoForCodigo(codigo) {
   const descriptions = {
-    'INSERIR_ALL_HISTORICO_VENDAS': 'Inserir Histórico de Vendas de Qualquer Usuário',
+    'INSERIR_ALL_HISTORICO_VENDAS': 'Inserir Histórico de Vendas de Qualquer usuário',
     'INSERIR_ALL_HISTORICO_VENDAS_LOJAS': 'Inserir Histórico de Vendas em Todas as Lojas',
-    'VIEW_ALL_USERS_HISTORICO_VENDA_INDIVIDUAL': 'Ver Histórico de Vendas de Todos os Usuários da Loja',
-    'VIEW_ALL_USERS_LOJAS_HISTORICO_VENDA_INDIVIDUAL': 'Ver Histórico de Vendas de Todos os Usuários de Todas as Lojas'
+    'VIEW_ALL_USERS_HISTORICO_VENDA_INDIVIDUAL': 'Ver Histórico de Vendas de Todos os usuários da Loja',
+    'VIEW_ALL_USERS_LOJAS_HISTORICO_VENDA_INDIVIDUAL': 'Ver Histórico de Vendas de Todos os usuários de Todas as Lojas'
   };
   return descriptions[codigo] || codigo;
 }
 
 // Execute
 seedProductionSafe();
+

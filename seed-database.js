@@ -32,7 +32,7 @@ async function seedDatabase() {
     
     console.log("Available models:", Object.keys(prisma).filter(key => typeof prisma[key] === 'object' && prisma[key].findMany).slice(0, 5));
     
-    // 1. Campanhas (sem dependÃªncias)
+    // 1. Campanhas (sem dependências)
     console.log("1/10 - Seeding campanhas...");
     console.log("About to call prisma.campanha.deleteMany...");
     await prisma.campanha.deleteMany({});
@@ -54,8 +54,8 @@ async function seedDatabase() {
     await capacidadeSeed();
     console.log("✅ Capacidades criadas");
 
-    // 4. FunÃ§Ãµes
-    console.log(" 4/10 - Seeding funÃ§Ãµes...");
+    // 4. Funções
+    console.log(" 4/10 - Seeding funções...");
     await prisma.funcao.deleteMany({});
     await prisma.funcao.createMany({
       data: [
@@ -108,14 +108,14 @@ async function seedDatabase() {
         usersCreated++;
         console.log(`Usuario ${defaultUser.username} criado`);
       } else {
-        console.log(`Usuario ${defaultUser.username} jÃ¡ existe`);
+        console.log(`Usuario ${defaultUser.username} já existe`);
       }
     }
     
     if (usersCreated > 0) {
-      console.log(`✅ ${usersCreated} novos usuarios criados`);
+      console.log(`✅ ${usersCreated} novos usuários criados`);
     } else {
-      console.log("✅ Todos os usuarios padrao ja existem");
+      console.log("✅ Todos os usuários padrão já existem");
     }
 
     // 5.1. Connect users with ADMIN capacity
@@ -207,7 +207,7 @@ async function seedDatabase() {
         { nome: "Despesas Financeiras", ativo: true },
         { nome: "Despesas com Pessoal", ativo: true },
         { nome: "Despesas de Marketing", ativo: true },
-        { nome: "ManutenÃ§Ã£o e Reparos", ativo: true },
+        { nome: "Manutenção e Reparos", ativo: true },
       ]
     });
     console.log("✅ Tipos de despesa criados");
@@ -224,33 +224,33 @@ async function seedDatabase() {
     await prisma.categoria_despesa.createMany({
       data: [
         // Despesas Operacionais
-        { nome: "Energia ElÃ©trica", tipo_despesa_id: operacional.id, ativo: true },
+        { nome: "Energia Elétrica", tipo_despesa_id: operacional.id, ativo: true },
         { nome: "Ãgua e Esgoto", tipo_despesa_id: operacional.id, ativo: true },
         { nome: "Internet e Telefone", tipo_despesa_id: operacional.id, ativo: true },
         { nome: "Aluguel", tipo_despesa_id: operacional.id, ativo: true },
-        { nome: "SeguranÃ§a", tipo_despesa_id: operacional.id, ativo: true },
+        { nome: "Segurança", tipo_despesa_id: operacional.id, ativo: true },
         // Despesas Administrativas
-        { nome: "Material de EscritÃ³rio", tipo_despesa_id: administrativo.id, ativo: true },
-        { nome: "Software e LicenÃ§as", tipo_despesa_id: administrativo.id, ativo: true },
+        { nome: "Material de Escritório", tipo_despesa_id: administrativo.id, ativo: true },
+        { nome: "Software e Licenças", tipo_despesa_id: administrativo.id, ativo: true },
         { nome: "Contabilidade", tipo_despesa_id: administrativo.id, ativo: true },
         // Despesas com Pessoal
-        { nome: "SalÃ¡rios", tipo_despesa_id: pessoal.id, ativo: true },
-        { nome: "BenefÃ­cios", tipo_despesa_id: pessoal.id, ativo: true },
+        { nome: "Salários", tipo_despesa_id: pessoal.id, ativo: true },
+        { nome: "Benefícios", tipo_despesa_id: pessoal.id, ativo: true },
         { nome: "Encargos Sociais", tipo_despesa_id: pessoal.id, ativo: true },
         // Despesas de Vendas
-        { nome: "ComissÃµes", tipo_despesa_id: vendas.id, ativo: true },
+        { nome: "Comissões", tipo_despesa_id: vendas.id, ativo: true },
         { nome: "Frete e Entregas", tipo_despesa_id: vendas.id, ativo: true },
       ]
     });
     console.log("✅ Categorias de despesa criadas");
 
-    console.log("\nSeed concluido com sucesso!");
+    console.log("\nSeed concluído com sucesso!");
     console.log("\nDados criados:");
     console.log(`  - 1 Campanha`);
     console.log(`  - 13 Tipos de Capacidade`);
     console.log(`  - 105 Capacidades`);
     console.log(`  - 7 Funções`);
-    console.log(`  - 3 Users (com capacidade e funçãoo ADMIN)`);
+    console.log(`  - 3 Users (com capacidade e função ADMIN)`);
     console.log(`  - 3 Lojas com relacionamentos de campanha`);
     console.log(`  - 3 LojaFuncionario relationships (todos na Loja Principal)`);
     console.log(`  - 9 Tipos de Pagamento (incluindo Vale Presente)`);

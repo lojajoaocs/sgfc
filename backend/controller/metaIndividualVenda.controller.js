@@ -225,19 +225,22 @@ export const updateMetaIndividualVenda = async (req, res, next) => {
 
         const valorCents = typeof valor === 'string' ? stringToCentsBRL(valor) : valor;
 
-        // Calculate new total (excluding current sale, adding new value)
-        const otherVendasSum = currentVenda.meta_individual.vendas
-            .filter(v => v.id !== vendaId)
-            .reduce((sum, venda) => sum + Number(venda.valor), 0);
-        const newTotal = otherVendasSum + valorCents;
+        // Calculate new total (excluding current sale, adding new value) - only for non-orphan sales
+        let newTotal = 0;
+        if (currentVenda.meta_individual) {
+            const otherVendasSum = currentVenda.meta_individual.vendas
+                .filter(v => v.id !== vendaId)
+                .reduce((sum, venda) => sum + Number(venda.valor), 0);
+            newTotal = otherVendasSum + valorCents;
 
-        // Validate against store revenue
-        const validation = await validateMetaIndividualSum(currentVenda.meta_individual.meta_id, null, newTotal);
-        if (!validation.isValid) {
-            return res.status(400).json({
-                error: 'Atualizar esta venda excederia a receita total da loja no período.',
-                details: validation
-            });
+            // Validate against store revenue (only for non-orphan sales)
+            const validation = await validateMetaIndividualSum(currentVenda.meta_individual.meta_id, null, newTotal);
+            if (!validation.isValid) {
+                return res.status(400).json({
+                    error: 'Atualizar esta venda excederia a receita total da loja no período.',
+                    details: validation
+                });
+            }
         }
 
         // Start transaction
@@ -253,11 +256,13 @@ export const updateMetaIndividualVenda = async (req, res, next) => {
                 }
             });
 
-            // Update meta individual valor_realizado with new total
-            await prisma.meta_individual.update({
-                where: { id: currentVenda.meta_individual_id },
-                data: { valor_realizado: newTotal }
-            });
+            // Update meta individual valor_realizado with new total (only if not orphan)
+            if (currentVenda.meta_individual_id) {
+                await prisma.meta_individual.update({
+                    where: { id: currentVenda.meta_individual_id },
+                    data: { valor_realizado: newTotal }
+                });
+            }
 
             return updatedVenda;
         });
@@ -293,10 +298,13 @@ export const deleteMetaIndividualVenda = async (req, res, next) => {
             return res.status(404).json({ error: 'Venda not found' });
         }
 
-        // Calculate new total (excluding this sale)
-        const newTotal = venda.meta_individual.vendas
-            .filter(v => v.id !== vendaId)
-            .reduce((sum, vendaItem) => sum + Number(vendaItem.valor), 0);
+        // Calculate new total (excluding this sale) - only if not orphan
+        let newTotal = 0;
+        if (venda.meta_individual) {
+            newTotal = venda.meta_individual.vendas
+                .filter(v => v.id !== vendaId)
+                .reduce((sum, vendaItem) => sum + Number(vendaItem.valor), 0);
+        }
 
         // Start transaction
         await prisma.$transaction(async (prisma) => {
@@ -305,11 +313,13 @@ export const deleteMetaIndividualVenda = async (req, res, next) => {
                 where: { id: vendaId }
             });
 
-            // Update meta individual valor_realizado
-            await prisma.meta_individual.update({
-                where: { id: venda.meta_individual_id },
-                data: { valor_realizado: newTotal }
-            });
+            // Update meta individual valor_realizado (only if not orphan)
+            if (venda.meta_individual_id) {
+                await prisma.meta_individual.update({
+                    where: { id: venda.meta_individual_id },
+                    data: { valor_realizado: newTotal }
+                });
+            }
         });
 
         return res.status(200).json({ message: 'Venda removida com sucesso' });
