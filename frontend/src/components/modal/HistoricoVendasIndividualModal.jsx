@@ -19,7 +19,8 @@ export default function HistoricoVendasIndividualModal({
     canInsertAllLojas,
     colaboradores,
     lojas,
-    metasIndividuais = []
+    metasIndividuais = [],
+    onMetasIndividuaisRefresh
 }) {
     const { createVenda, isCreating } = useCreateVendaIndividual();
     const { updateVenda, isUpdating } = useUpdateVendaIndividual();
@@ -46,7 +47,7 @@ export default function HistoricoVendasIndividualModal({
     const selectedMetaIndividual = metasIndividuais?.find(meta => meta.id === formData.meta_individual_id);
     
     // Validation hook for integrity control
-    const { validateValue, validationData, refetch: refetchValidation } = useMetaIndividualValidation(
+    const {validationData, refetch: refetchValidation } = useMetaIndividualValidation(
         formData.meta_individual_id !== 'orphan' ? selectedMetaIndividual?.meta_id : null,
         vendaId // Pass vendaId to exclude from validation when editing
     );
@@ -216,12 +217,17 @@ export default function HistoricoVendasIndividualModal({
         setIsMetaModalOpen(true);
     };
 
-    const handleCloseMetaModal = (shouldRefresh = false) => {
+    const handleCloseMetaModal = () => {
         setIsMetaModalOpen(false);
-        if (shouldRefresh) {
-            // Could trigger a refresh of metasIndividuais here if needed
-            window.location.reload();
+    };
+
+    const handleSaveMetaIndividual = () => {
+        setIsMetaModalOpen(false);
+        // Trigger refresh of metasIndividuais list
+        if (onMetasIndividuaisRefresh) {
+            onMetasIndividuaisRefresh();
         }
+        toast.success('Meta Individual criada com sucesso!');
     };
 
     if (!isOpen) return null;
@@ -601,7 +607,7 @@ export default function HistoricoVendasIndividualModal({
                 isOpen={isMetaModalOpen}
                 onClose={handleCloseMetaModal}
                 metaIndividualId={null}
-                onSave={handleCloseMetaModal}
+                onSave={handleSaveMetaIndividual}
                 colaboradores={colaboradores}
                 metas={metas}
                 metasIndividuais={metasIndividuais}

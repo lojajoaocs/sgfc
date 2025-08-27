@@ -1,6 +1,6 @@
 import prisma from '../db/db.js';
 import { centsToMoney, stringToCentsBRL } from "../services/moneyToCents.service.js";
-import { updateMetasRealizadoForCaixa } from "../services/metaUpdate.service.js";
+import { updateMetasValorRealizadoForLoja } from "./meta.controller.js";
 
 export const getRegistroCaixaVendaCorporativa = async (req, res, next) => {
     const { id } = req.body;
@@ -89,6 +89,10 @@ export const createRegistroCaixaVendaCorporativa = async (req, res, next) => {
                 tipo_pagamento_id: tipo_pagamento_id
             }
         });
+
+        // Update metas valor_realizado for affected loja
+        await updateMetasValorRealizadoForLoja(vendaCorporativa.loja_id, dataRegistro);
+
         return res.status(201).json(newRegister);
     } catch (error) {
         next(error);
@@ -197,6 +201,10 @@ export const deleteRegistroCaixaVendaCorporativa = async (req, res, next) => {
         if (!registroCaixaVendaCorporativa) {
             return res.status(404).json({ error: "Registro Caixa Venda Corporativa not found" });
         }
+
+        // Update metas valor_realizado for affected loja
+        await updateMetasValorRealizadoForLoja(registroCaixaVendaCorporativa.loja_id, registroCaixaVendaCorporativa.data);
+
         return res.status(200).json({ message: "Registro deletado" });
 
     } catch (error) {
@@ -301,6 +309,11 @@ export const updateRegistroCaixaVendaCorporativa = async (req, res, next) => {
             where: { id },
             data: updateData
         });
+
+        // Update metas valor_realizado for affected loja  
+        const finalLojaId = updateData.loja_id || registroCaixaVendaCorporativa.loja_id;
+        const finalData = updateData.data || registroCaixaVendaCorporativa.data;
+        await updateMetasValorRealizadoForLoja(finalLojaId, finalData);
         
         registroCaixaVendaCorporativa.valor = centsToMoney(registroCaixaVendaCorporativa.valor);
 

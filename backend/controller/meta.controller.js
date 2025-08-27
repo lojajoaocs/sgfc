@@ -2,6 +2,265 @@ import prisma from '../db/db.js';
 import { centsToMoney, centsToMoneyBRL, stringToCentsBRL } from "../services/moneyToCents.service.js";
 import { getAllUsersInternal } from './user.controller.js';
 
+/**
+ * Calculate store total revenue (receita + despesas) for a given period
+ */
+const calculateStoreRevenue = async (loja_id, data_inicial, data_final) => {
+    try {
+        const startDate = new Date(data_inicial);
+        const endDate = new Date(data_final);
+        
+        // 1. Get total receitas from main store (registros_caixa)
+        const totalReceitas = await prisma.registro_caixa.aggregate({
+            where: {
+                loja_id,
+                data: {
+                    gte: startDate,
+                    lte: endDate
+                }
+            },
+            _sum: {
+                valor: true
+            }
+        });
+
+        // 2. Get total despesas from main store (registros_despesa)
+        const totalDespesas = await prisma.registro_despesa.aggregate({
+            where: {
+                loja_id,
+                data: {
+                    gte: startDate,
+                    lte: endDate
+                }
+            },
+            _sum: {
+                valor: true
+            }
+        });
+
+        // 3. Get receitas from pontos extras of this loja
+        const totalReceitasPontosExtras = await prisma.registro_caixa_ponto_extra.aggregate({
+            where: {
+                loja_id,
+                data: {
+                    gte: startDate,
+                    lte: endDate
+                }
+            },
+            _sum: {
+                valor: true
+            }
+        });
+
+        // 4. Get despesas from pontos extras of this loja
+        const totalDespesasPontosExtras = await prisma.registro_despesa_ponto_extra.aggregate({
+            where: {
+                loja_id,
+                data: {
+                    gte: startDate,
+                    lte: endDate
+                }
+            },
+            _sum: {
+                valor: true
+            }
+        });
+
+        // 5. Get receitas from vendas corporativas of this loja
+        const totalReceitasVCG = await prisma.registro_caixa_venda_corporativa.aggregate({
+            where: {
+                loja_id,
+                data: {
+                    gte: startDate,
+                    lte: endDate
+                }
+            },
+            _sum: {
+                valor: true
+            }
+        });
+
+        // 6. Get despesas from vendas corporativas of this loja
+        const totalDespesasVCG = await prisma.registro_despesa_venda_corporativa.aggregate({
+            where: {
+                loja_id,
+                data: {
+                    gte: startDate,
+                    lte: endDate
+                }
+            },
+            _sum: {
+                valor: true
+            }
+        });
+
+        // Calculate total revenue from all sources
+        const receita = totalReceitas._sum.valor || 0;
+        const despesas = totalDespesas._sum.valor || 0;
+        const receitaPontosExtras = totalReceitasPontosExtras._sum.valor || 0;
+        const despesasPontosExtras = totalDespesasPontosExtras._sum.valor || 0;
+        const receitaVCG = totalReceitasVCG._sum.valor || 0;
+        const despesasVCG = totalDespesasVCG._sum.valor || 0;
+        
+        const receitaTotal = receita + despesas + receitaPontosExtras + despesasPontosExtras + receitaVCG + despesasVCG;
+
+        console.log('Calculated store revenue for period:', {
+            loja_id,
+            period: `${startDate.toISOString()} - ${endDate.toISOString()}`,
+            breakdown: {
+                loja_receita: receita,
+                loja_despesas: despesas,
+                pontos_extras_receita: receitaPontosExtras,
+                pontos_extras_despesas: despesasPontosExtras,
+                vcg_receita: receitaVCG,
+                vcg_despesas: despesasVCG
+            },
+            receitaTotal
+        });
+
+        return receitaTotal;
+    } catch (error) {
+        console.error('Error calculating store revenue:', error);
+        return 0;
+    }
+};
+
+/**
+ * Update all metas valor_realizado for a specific loja when financial records change
+ * This function should be called whenever registros are created/updated/deleted
+ */
+export const updateMetasValorRealizadoForLoja = async (loja_id, operationDate = new Date()) => {
+    try {
+        console.log('Updating metas valor_realizado for loja:', loja_id);
+        
+        // Get all active metas for this loja that intersect with the operation date
+        const metas = await prisma.meta.findMany({
+            where: {
+                ativo: true,
+                loja_campanha: {
+                    loja_id: loja_id
+                },
+                // Meta period intersects with operation date
+                data_inicial: { lte: operationDate },
+                data_final: { gte: operationDate }
+            },
+            include: {
+                loja_campanha: {
+                    include: {
+                        loja: true
+                    }
+                }
+            }
+        });
+
+        console.log(`Found ${metas.length} metas to update for loja ${loja_id}`);
+
+        // Update each meta's valor_realizado
+        for (const meta of metas) {
+            const newValorRealizado = await calculateStoreRevenue(loja_id, meta.data_inicial, meta.data_final);
+            
+            await prisma.meta.update({
+                where: { id: meta.id },
+                data: { valor_realizado: newValorRealizado }
+            });
+
+            console.log(`Updated meta "${meta.nome}" valor_realizado: ${newValorRealizado / 100}`);
+        }
+
+        return metas.length; // Return count of updated metas
+    } catch (error) {
+        console.error('Error updating metas valor_realizado for loja:', error);
+        throw error;
+    }
+};
+
+/**
+ * Verify meta valor_realizado against calculated store revenue
+ * Endpoint: POST /api/meta/verify-valor-realizado/:metaId
+ */
+export const verifyMetaValorRealizado = async (req, res, next) => {
+    try {
+        const { metaId } = req.params;
+        
+        // Get the meta with loja info
+        const meta = await prisma.meta.findUnique({
+            where: { id: metaId },
+            include: {
+                loja_campanha: {
+                    include: {
+                        loja: true
+                    }
+                }
+            }
+        });
+
+        if (!meta) {
+            return res.status(404).json({ error: 'Meta not found' });
+        }
+
+        // Calculate actual store revenue for the meta period
+        // Add 1 day buffer to handle timezone issues
+        const startDate = new Date(meta.data_inicial);
+        startDate.setDate(startDate.getDate() - 1); // Day before start
+        
+        const endDate = new Date(meta.data_final);
+        endDate.setDate(endDate.getDate() + 1); // Day after end
+
+        const calculatedValue = await calculateStoreRevenue(
+            meta.loja_campanha.loja_id, 
+            startDate, 
+            endDate
+        );
+
+        const currentValue = Number(meta.valor_realizado) || 0;
+        const hasDiscrepancy = Math.abs(calculatedValue - currentValue) > 100; // Tolerance of R$ 1.00
+
+        return res.status(200).json({
+            metaId: meta.id,
+            metaName: meta.nome,
+            lojaName: meta.loja_campanha.loja.nome,
+            period: {
+                start: meta.data_inicial,
+                end: meta.data_final
+            },
+            currentValue,
+            calculatedValue,
+            hasDiscrepancy,
+            difference: calculatedValue - currentValue
+        });
+
+    } catch (error) {
+        console.error('Error verifying meta valor_realizado:', error);
+        next(error);
+    }
+};
+
+/**
+ * Auto-adjust meta valor_realizado to calculated value
+ * Endpoint: POST /api/meta/auto-adjust-valor-realizado/:metaId
+ */
+export const autoAdjustMetaValorRealizado = async (req, res, next) => {
+    try {
+        const { metaId } = req.params;
+        const { valor_realizado } = req.body;
+        
+        const updatedMeta = await prisma.meta.update({
+            where: { id: metaId },
+            data: { valor_realizado: Number(valor_realizado) }
+        });
+
+        return res.status(200).json({
+            success: true,
+            message: 'Meta valor_realizado ajustado com sucesso',
+            updatedValue: updatedMeta.valor_realizado
+        });
+
+    } catch (error) {
+        console.error('Error auto-adjusting meta valor_realizado:', error);
+        next(error);
+    }
+};
+
 BigInt.prototype.toJSON = function () {
     const int = Number.parseInt(this.toString());
     return int ?? this.toString();
@@ -147,13 +406,16 @@ export const createMeta = async (req, res, next) => {
                 });
             }
 
-            // 2. Create the Meta record
+            // 2. Calculate store revenue for the period
+            const storeRevenue = await calculateStoreRevenue(loja_id, di, df);
+            
+            // 3. Create the Meta record
             const newMeta = await prisma.meta.create({
                 data: {
                     nome: nome,
                     descricao: descricao,
                     valor: valor,
-                    valor_realizado: valor_realizado || 0,
+                    valor_realizado: storeRevenue, // Auto-calculated from store revenue
                     desafio_percentual: desafio_percentual || 30,
                     super_meta_percentual: super_meta_percentual || 50,
                     data_inicial: di,
@@ -363,7 +625,27 @@ export const updateMeta = async (req, res, next) => {
                 }
             }
 
-            // 2. Update the Meta record
+            // 2. Calculate store revenue if needed
+            let finalValorRealizado = valor_realizado;
+            
+            // Auto-calculate valor_realizado if not provided explicitly
+            if (valor_realizado === undefined) {
+                const finalLojaId = loja_id || meta.loja_campanha?.loja_id;
+                const finalDataInicial = data_inicial || meta.data_inicial;
+                const finalDataFinal = data_final || meta.data_final;
+                
+                if (finalLojaId && finalDataInicial && finalDataFinal) {
+                    const calculatedRevenue = await calculateStoreRevenue(finalLojaId, finalDataInicial, finalDataFinal);
+                    finalValorRealizado = calculatedRevenue;
+                    console.log('Auto-calculated valor_realizado for meta update:', calculatedRevenue);
+                } else {
+                    console.log('Cannot auto-calculate: missing loja_id, data_inicial, or data_final');
+                }
+            } else {
+                console.log('Using provided valor_realizado:', valor_realizado);
+            }
+
+            // 3. Update the Meta record
             const updatedMeta = await prisma.meta.update({
                 where: {
                     id: id
@@ -372,7 +654,7 @@ export const updateMeta = async (req, res, next) => {
                     nome: nome || meta.nome,
                     descricao: descricao || meta.descricao,
                     valor: valor || meta.valor,
-                    valor_realizado: valor_realizado !== undefined ? valor_realizado : meta.valor_realizado,
+                    valor_realizado: finalValorRealizado !== undefined ? finalValorRealizado : meta.valor_realizado,
                     desafio_percentual: desafio_percentual !== undefined ? desafio_percentual : meta.desafio_percentual,
                     super_meta_percentual: super_meta_percentual !== undefined ? super_meta_percentual : meta.super_meta_percentual,
                     data_inicial: data_inicial || meta.data_inicial,

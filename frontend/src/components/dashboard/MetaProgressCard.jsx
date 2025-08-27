@@ -1,5 +1,5 @@
 import React from 'react';
-import { FaBullseye, FaCheckCircle, FaTimesCircle } from 'react-icons/fa';
+import { FaBullseye, FaCheckCircle, FaTimesCircle, FaExclamationTriangle } from 'react-icons/fa';
 import { formatCurrency } from '../../utils/formattDateCurrency';
 
 export default function MetaProgressCard({ meta, onClick }) {
@@ -25,9 +25,12 @@ export default function MetaProgressCard({ meta, onClick }) {
 
   // Determine status color
   const getStatusColor = () => {
-    if (percentage >= 100) return 'bg-success';
-    if (percentage >= 70) return 'bg-warning';
-    return 'bg-error';
+    if (!meta.hasMeta && meta.hasMeta !== undefined) return 'bg-base-300'; // No meta - Gray
+    if (percentage >= 169) return 'bg-error';    // Desafio - Red
+    if (percentage >= 130) return 'bg-warning';  // Super Meta - Yellow
+    if (percentage >= 100) return 'bg-success';  // Meta - Green
+    if (percentage >= 80) return 'bg-info';      // Próxima - Blue
+    return 'bg-base-300';  // Em Progresso - Gray
   };
 
   return (
@@ -42,7 +45,9 @@ export default function MetaProgressCard({ meta, onClick }) {
             <p className="text-sm text-gray-500">{meta.store}</p>
           </div>
           <div className="badge badge-lg p-3">
-            {meta.isCompleted ? (
+            {!meta.hasMeta && meta.hasMeta !== undefined ? (
+              <FaExclamationTriangle className="text-warning" />
+            ) : meta.isCompleted ? (
               <FaCheckCircle className="text-success" />
             ) : (
               <FaTimesCircle className="text-error" />
@@ -63,16 +68,22 @@ export default function MetaProgressCard({ meta, onClick }) {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-2 text-center">
-          <div className="bg-base-200 p-2 rounded">
-            <p className="text-xs text-gray-500">Meta</p>
-            <p className="font-bold">{formatCurrency(target)}</p>
+        {!meta.hasMeta && meta.hasMeta !== undefined ? (
+          <div className="text-center p-3 bg-base-200 rounded">
+            <p className="text-sm text-gray-500">Sem meta atribuída no período</p>
           </div>
-          <div className="bg-base-200 p-2 rounded">
-            <p className="text-xs text-gray-500">Realizado</p>
-            <p className="font-bold">{formatCurrency(achieved)}</p>
+        ) : (
+          <div className="grid grid-cols-2 gap-2 text-center">
+            <div className="bg-base-200 p-2 rounded">
+              <p className="text-xs text-gray-500">Meta</p>
+              <p className="font-bold">{formatCurrency(target)}</p>
+            </div>
+            <div className="bg-base-200 p-2 rounded">
+              <p className="text-xs text-gray-500">Realizado</p>
+              <p className="font-bold">{formatCurrency(achieved)}</p>
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </div>
   );

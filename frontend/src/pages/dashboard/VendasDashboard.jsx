@@ -422,14 +422,20 @@ export default function VendasDashboard() {
                             </div>
                         </div>
                         
-                        <div className="h-64">
-                            <Line
-                                data={{
-                                    labels: Array.from({ length: new Date(new Date().getFullYear(), selectedMonth + 1, 0).getDate() }, (_, i) => i + 1),
-                                    datasets: [...new Set(filteredData.filter(v => {
-                                        const vDate = new Date(v.data_venda);
-                                        return vDate.getMonth() === selectedMonth && vDate.getFullYear() === selectedYearDaily;
-                                    }).map(v => v.meta_individual?.colaborador_id || v.colaborador_id))].filter(Boolean).map((userId, index) => {
+                        {(() => {
+                            const monthData = filteredData.filter(v => {
+                                const vDate = new Date(v.data_venda);
+                                return vDate.getMonth() === selectedMonth && vDate.getFullYear() === selectedYearDaily;
+                            });
+                            
+                            const hasData = monthData.length > 0;
+                            
+                            return hasData ? (
+                                <div className="h-64">
+                                    <Line
+                                        data={{
+                                            labels: Array.from({ length: new Date(new Date().getFullYear(), selectedMonth + 1, 0).getDate() }, (_, i) => i + 1),
+                                            datasets: [...new Set(monthData.map(v => v.meta_individual?.colaborador_id || v.colaborador_id))].filter(Boolean).map((userId, index) => {
                                         const user = colaboradores?.find(c => c.id === userId);
                                         const colors = [
                                             'rgba(255, 99, 132, 0.8)', 'rgba(54, 162, 235, 0.8)', 'rgba(255, 205, 86, 0.8)',
@@ -437,12 +443,9 @@ export default function VendasDashboard() {
                                         ];
                                         
                                         const userValuesByDay = {};
-                                        filteredData.filter(v => {
-                                            const vDate = new Date(v.data_venda);
-                                            return vDate.getMonth() === selectedMonth && 
-                                                   vDate.getFullYear() === selectedYearDaily &&
-                                                   (v.meta_individual?.colaborador_id || v.colaborador_id) === userId;
-                                        }).forEach(v => {
+                                        monthData.filter(v => 
+                                            (v.meta_individual?.colaborador_id || v.colaborador_id) === userId
+                                        ).forEach(v => {
                                             const day = new Date(v.data_venda).getDate();
                                             const valor = typeof v.valor === 'string' 
                                                 ? parseFloat(v.valor.replace(/[^\d,]/g, '').replace(',', '.')) 
@@ -461,12 +464,24 @@ export default function VendasDashboard() {
                                         };
                                     })
                                 }}
-                                options={{
-                                    responsive: true,
-                                    maintainAspectRatio: false
-                                }}
-                            />
-                        </div>
+                                        options={{
+                                        responsive: true,
+                                        maintainAspectRatio: false
+                                        }}
+                                        />
+                                       </div>
+                            ) : (
+                                <div className="flex items-center justify-center h-64">
+                                    <div className="text-center text-gray-500">
+                                        <p className="text-lg font-medium">Nenhuma venda encontrada</p>
+                                        <p className="text-sm">
+                                            Não há dados para {['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 
+                                            'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'][selectedMonth]} de {selectedYearDaily}
+                                        </p>
+                                    </div>
+                                </div>
+                            );
+                        })()}
                     </div>
                 </div>
 

@@ -30,7 +30,7 @@ export default function HistoricoVendasIndividualPage() {
         deleteVenda,
     } = useHistoricoVendasIndividuais();
 
-    const { metasIndividuais } = useMetasIndividuais();
+    const { metasIndividuais, refetchMetasIndividuais } = useMetasIndividuais();
     const { lojas } = useLojas();
 
     const { colaboradores, useCurrentUser } = useUsuarios({
@@ -849,6 +849,7 @@ export default function HistoricoVendasIndividualPage() {
                 colaboradores={colaboradores}
                 lojas={lojas}
                 metasIndividuais={metasIndividuais}
+                onMetasIndividuaisRefresh={refetchMetasIndividuais}
             />
 
             {/* Multiple Entry Modal */}

@@ -5,7 +5,7 @@ import path from 'path';
 import fs from 'fs';
 import { v4 as uuidv4 } from 'uuid';
 import { centsToMoney, stringToCentsBRL } from "../services/moneyToCents.service.js";
-import { updateMetasRealizadoForCaixa } from "../services/metaUpdate.service.js";
+import { updateMetasValorRealizadoForLoja } from "./meta.controller.js";
 
 // Helper functions for Cloudinary operations
 export const uploadToCloudinary = async (file) => {
@@ -100,8 +100,8 @@ export const createRegistroDespesa = async (req, res, next) => {
             }
         });
 
-        // Update meta valor_realizado if applicable
-        await updateMetasRealizadoForCaixa(loja_id, dataRegistro);
+        // Update metas valor_realizado for affected loja
+        await updateMetasValorRealizadoForLoja(loja_id, dataRegistro);
 
         return res.status(201).json(newRegistro);
     } catch (error) {
@@ -178,16 +178,21 @@ export const updateRegistroDespesa = async (req, res, next) => {
         const updatedRegistro = await prisma.registro_despesa.update({
             where: { id },
             data: {
-                data: dataRegistro || registroDespesa.data,
-                descricao: descricao || registroDespesa.descricao,
-                valor: valor || registroDespesa.valor,
+                data: dataRegistro || existingRegistro.data,
+                descricao: descricao || existingRegistro.descricao,
+                valor: valor || existingRegistro.valor,
                 usuario: usuarioUpdate,
                 loja: lojaUpdate,
                 categoriaDespesa: categoriaDespesaUpdate,
                 tipoDespesa: tipoDespesaUpdate,
-                comprovante: comprovante || registroDespesa.comprovante
+                comprovante: comprovante || existingRegistro.comprovante
             }
         });
+
+        // Update metas valor_realizado for affected loja  
+        const finalLojaId = loja_id || existingRegistro.loja_id;
+        const finalData = dataRegistro || existingRegistro.data;
+        await updateMetasValorRealizadoForLoja(finalLojaId, finalData);
 
         updatedRegistro.valor = centsToMoney(updatedRegistro.valor);
         return res.status(200).json(updatedRegistro);
@@ -219,6 +224,9 @@ export const deleteRegistroDespesa = async (req, res, next) => {
         await prisma.registro_despesa.delete({
             where: { id }
         });
+
+        // Update metas valor_realizado for affected loja
+        await updateMetasValorRealizadoForLoja(existingRegistro.loja_id, existingRegistro.data);
 
         return res.status(200).json({ message: "Registro deleted" });
     } catch (error) {

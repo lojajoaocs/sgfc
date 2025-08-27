@@ -128,6 +128,15 @@ export default function HomePageAdminClean() {
            chartData.datasets[0].data.some(value => value > 0);
   };
 
+  // Helper function for meta chart - shows even with zero values
+  const hasValidMetaChartData = (chartData) => {
+    return chartData && 
+           chartData.datasets && 
+           chartData.datasets.length > 0 && 
+           chartData.datasets[0].data && 
+           chartData.datasets[0].data.length > 0;
+  };
+
   // Function to toggle year selection for comparison
   const toggleYearSelection = (year) => {
     setSelectedYears(prev => {
@@ -247,27 +256,44 @@ export default function HomePageAdminClean() {
     });
   }, [comprehensiveData]);
 
-  // Process meta data
+  // Process meta data - include all lojas even without metas
   const metaData = useMemo(() => {
-    if (!comprehensiveData?.metas) {
-      console.log('No metas data available');
-      return [];
-    }
+    // Create cards for all lojas
+    const allLojasWithMetas = lojas?.map(loja => {
+      // Find meta for this loja
+      const metaForLoja = comprehensiveData?.metas?.find(meta => meta.store === loja.nome);
+      
+      if (metaForLoja) {
+        return {
+          id: metaForLoja.id,
+          name: metaForLoja.name,
+          store: metaForLoja.store,
+          target: metaForLoja.target?.raw || 0,
+          achieved: metaForLoja.achieved?.raw || 0,
+          achievementPercentage: metaForLoja.achievementPercentage || 0,
+          isCompleted: metaForLoja.isCompleted || false,
+          isSuperMeta: metaForLoja.isSuperMeta || false,
+          isDesafio: metaForLoja.isDesafio || false,
+          hasMeta: true
+        };
+      } else {
+        return {
+          id: `no-meta-${loja.id}`,
+          name: "Sem meta atribuída",
+          store: loja.nome,
+          target: 0,
+          achieved: 0,
+          achievementPercentage: 0,
+          isCompleted: false,
+          isSuperMeta: false,
+          isDesafio: false,
+          hasMeta: false
+        };
+      }
+    }) || [];
 
-    console.log('Processing metas data:', comprehensiveData.metas);
-
-    return comprehensiveData.metas.map(meta => ({
-      id: meta.id,
-      name: meta.name,
-      store: meta.store,
-      target: meta.target?.raw || 0,
-      achieved: meta.achieved?.raw || 0,
-      achievementPercentage: meta.achievementPercentage || 0,
-      isCompleted: meta.isCompleted || false,
-      isSuperMeta: meta.isSuperMeta || false,
-      isDesafio: meta.isDesafio || false
-    }));
-  }, [comprehensiveData]);
+    return allLojasWithMetas;
+  }, [comprehensiveData, lojas]);
 
   // Process extra points data for display - group by store
   const processedExtraPointsData = useMemo(() => {
@@ -644,7 +670,17 @@ export default function HomePageAdminClean() {
                 Ver todas
               </button>
             </h2>
-            {hasValidChartData(comprehensiveData?.charts?.metaAchievement) ? (
+            {(() => {
+               console.log('DEBUG - Meta Achievement Chart Data:', {
+                 exists: !!comprehensiveData?.charts?.metaAchievement,
+                 chartData: comprehensiveData?.charts?.metaAchievement,
+                 hasValidData: hasValidChartData(comprehensiveData?.charts?.metaAchievement),
+                 metaDataLength: metaData?.length,
+                 datasetData: comprehensiveData?.charts?.metaAchievement?.datasets?.[0]?.data,
+                 hasAnyPositiveValue: comprehensiveData?.charts?.metaAchievement?.datasets?.[0]?.data?.some(value => value > 0)
+               });
+               return hasValidMetaChartData(comprehensiveData?.charts?.metaAchievement);
+             })() ? (
               <div className="h-64">
                 <Bar
                   data={comprehensiveData.charts.metaAchievement}
@@ -653,35 +689,53 @@ export default function HomePageAdminClean() {
                     maintainAspectRatio: false,
                     indexAxis: 'y',
                     plugins: {
-                      legend: {
-                        position: 'top',
-                      },
-                      tooltip: {
-                        callbacks: {
-                          label: function (context) {
-                            let label = context.dataset.label || '';
-                            if (label) {
-                              label += ': ';
-                            }
-                            if (context.parsed.x !== null) {
-                              label += context.parsed.x.toFixed(1) + '%';
-                            }
-                            return label;
-                          }
-                        }
-                      }
+                    legend: {
+                    position: 'top',
                     },
-                    scales: {
-                      x: {
-                        min: 0,
-                        max: 100,
-                        ticks: {
-                          callback: function (value) {
-                            return value + '%';
-                          }
-                        }
-                      }
+                    tooltip: {
+                    callbacks: {
+                    label: function (context) {
+                    let label = context.dataset.label || '';
+                    if (label) {
+                    label += ': ';
                     }
+                    if (context.parsed.x !== null) {
+                    const value = context.parsed.x;
+                      let status = '';
+                      if (value >= 169) status = ' (🎯 Desafio)';
+                        else if (value >= 130) status = ' (🏆 Super Meta)';
+                          else if (value >= 100) status = ' (✅ Meta Atingida)';
+                            else if (value >= 80) status = ' (🟡 Próxima)';
+                              else if (value > 0) status = ' (🔴 Em Progresso)';
+                               else status = ' (⚪ Sem Meta)';
+                               
+                               label += value.toFixed(1) + '%' + status;
+                             }
+                             return label;
+                           }
+                         }
+                       }
+                     },
+                    scales: {
+                    x: {
+                    min: 0,
+                    max: 170,
+                    ticks: {
+                    stepSize: 20,
+                    callback: function (value) {
+                      return value + '%';
+                      }
+                      },
+                        grid: {
+                        color: function(context) {
+                        if (context.tick.value === 100) return 'rgba(34, 197, 94, 0.8)';   // Meta - Green
+                        if (context.tick.value === 130) return 'rgba(245, 158, 11, 0.8)';  // Super Meta - Orange  
+                        if (context.tick.value === 169) return 'rgba(239, 68, 68, 0.8)';   // Desafio - Red
+                        return 'rgba(0, 0, 0, 0.1)';
+                        }
+                        }
+                       }
+                     }
                   }}
                 />
               </div>

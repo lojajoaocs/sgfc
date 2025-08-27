@@ -1,6 +1,6 @@
 import prisma from '../db/db.js';
 import { centsToMoney, stringToCentsBRL } from "../services/moneyToCents.service.js";
-import { updateMetasRealizadoForCaixa } from "../services/metaUpdate.service.js";
+import { updateMetasValorRealizadoForLoja } from "./meta.controller.js";
 
 export const getRegistroCaixa = async (req, res, next) => {
     const { id } = req.body;
@@ -66,8 +66,8 @@ export const createRegistroCaixa = async (req, res, next) => {
             }
         });
 
-        // Update meta valor_realizado if applicable
-        await updateMetasRealizadoForCaixa(loja_id, dataRegistro);
+        // Update metas valor_realizado for affected loja
+        await updateMetasValorRealizadoForLoja(loja_id, dataRegistro);
 
         return res.status(201).json(newRegister);
     } catch (error) {
@@ -154,8 +154,8 @@ export const deleteRegistroCaixa = async (req, res, next) => {
             return res.status(404).json({ error: "Registro Caixa not found" });
         }
 
-        // Update meta valor_realizado after deletion
-        await updateMetasRealizadoForCaixa(registroCaixa.loja_id, registroCaixa.data);
+        // Update metas valor_realizado for affected loja
+        await updateMetasValorRealizadoForLoja(registroCaixa.loja_id, registroCaixa.data);
 
         return res.status(200).json({ message: "Registro deletado" });
 
@@ -279,10 +279,10 @@ export const updateRegistroCaixa = async (req, res, next) => {
         if (!registroCaixa) {
             return res.status(404).json({ error: "Registro Caixa not found" });
         }
-        // Update meta valor_realizado for the affected loja and period
+        // Update metas valor_realizado for affected loja  
         const finalLojaId = loja || registroCaixa.loja_id;
         const finalData = dataRegistro || registroCaixa.data;
-        await updateMetasRealizadoForCaixa(finalLojaId, finalData);
+        await updateMetasValorRealizadoForLoja(finalLojaId, finalData);
 
         registroCaixa.valor = centsToMoney(registroCaixa.valor);
 

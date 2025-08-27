@@ -1,6 +1,6 @@
 import prisma from '../db/db.js';
 import { centsToMoney, stringToCentsBRL } from "../services/moneyToCents.service.js";
-import { updateMetasRealizadoForCaixa } from "../services/metaUpdate.service.js";
+import { updateMetasValorRealizadoForLoja } from "./meta.controller.js";
 
 export const getRegistroCaixaPontoExtra = async (req, res, next) => {
     const { id } = req.body;
@@ -90,8 +90,8 @@ export const createRegistroCaixaPontoExtra = async (req, res, next) => {
             }
         });
 
-        // Update meta valor_realizado if applicable
-        await updateMetasRealizadoForCaixa(pontoExtra.loja_id, dataRegistro);
+        // Update metas valor_realizado for affected loja
+        await updateMetasValorRealizadoForLoja(pontoExtra.loja_id, dataRegistro);
 
         return res.status(201).json(newRegister);
     } catch (error) {
@@ -201,6 +201,10 @@ export const deleteRegistroCaixaPontoExtra = async (req, res, next) => {
         if (!registroCaixaPontoExtra) {
             return res.status(404).json({ error: "Registro Caixa Ponto Extra not found" });
         }
+
+        // Update metas valor_realizado for affected loja
+        await updateMetasValorRealizadoForLoja(registroCaixaPontoExtra.loja_id, registroCaixaPontoExtra.data);
+
         return res.status(200).json({ message: "Registro deletado" });
 
     } catch (error) {
@@ -305,6 +309,11 @@ export const updateRegistroCaixaPontoExtra = async (req, res, next) => {
             where: { id },
             data: updateData
         });
+
+        // Update metas valor_realizado for affected loja  
+        const finalLojaId = updateData.loja_id || registroCaixaPontoExtra.loja_id;
+        const finalData = updateData.data || registroCaixaPontoExtra.data;
+        await updateMetasValorRealizadoForLoja(finalLojaId, finalData);
 
         registroCaixaPontoExtra.valor = centsToMoney(registroCaixaPontoExtra.valor);
 

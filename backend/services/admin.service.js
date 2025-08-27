@@ -141,7 +141,7 @@ export const formatRelativeTime = (date) => {
 /**
  * Prepare chart data for dashboard
  */
-export const prepareChartData = (monthlyData, expenseCategories, metas, year) => {
+export const prepareChartData = (monthlyData, expenseCategories, metas, year, lojas = []) => {
     // Revenue vs Expenses chart
     const revenueVsExpensesChart = {
         labels: monthlyData.map(data => data.month),
@@ -188,22 +188,63 @@ export const prepareChartData = (monthlyData, expenseCategories, metas, year) =>
         ]
     };
 
-    // Meta achievement chart
+    // Meta achievement chart - 1 bar per store showing percentage up to 170%
+    // Create array with all lojas, adding meta data where exists
+    const lojasWithMetas = lojas.map(loja => {
+        const metaForLoja = metas.find(meta => meta.store === loja.nome);
+        if (metaForLoja) {
+            return {
+                ...metaForLoja,
+                loja: loja.nome
+            };
+        } else {
+            return {
+                id: `no-meta-${loja.id}`,
+                name: `${loja.nome} - Sem meta`,
+                store: loja.nome,
+                loja: loja.nome,
+                target: 0,
+                achieved: 0,
+                achievementPercentage: 0,
+                hasMeta: false
+            };
+        }
+    });
+
     const metaAchievementChart = {
-        labels: metas.slice(0, 5).map(meta => meta.name),
+        labels: lojasWithMetas.map(item => item.loja),
         datasets: [
             {
-                label: 'Meta',
-                data: metas.slice(0, 5).map(meta => meta.target),
-                backgroundColor: 'rgba(54, 162, 235, 0.2)',
-                borderColor: 'rgba(54, 162, 235, 1)',
-                borderWidth: 1
-            },
-            {
-                label: 'Realizado',
-                data: metas.slice(0, 5).map(meta => meta.achieved),
-                backgroundColor: 'rgba(75, 192, 192, 0.2)',
-                borderColor: 'rgba(75, 192, 192, 1)',
+                label: 'Progresso das Metas (%)',
+                data: lojasWithMetas.map(item => {
+                    if (!item.hasMeta && item.hasMeta !== undefined) {
+                        return 0; // No meta
+                    }
+                    const percentage = item.target > 0 ? (item.achieved / item.target) * 100 : 0;
+                    return Math.min(170, percentage); // Cap at 170% (Desafio level)
+                }),
+                backgroundColor: lojasWithMetas.map(item => {
+                    if (!item.hasMeta && item.hasMeta !== undefined) {
+                        return 'rgba(201, 203, 207, 0.3)'; // No meta - Light Gray
+                    }
+                    const percentage = item.target > 0 ? (item.achieved / item.target) * 100 : 0;
+                    if (percentage >= 169) return 'rgba(255, 99, 132, 0.6)'; // Desafio - Red
+                    if (percentage >= 130) return 'rgba(255, 205, 86, 0.6)'; // Super Meta - Yellow  
+                    if (percentage >= 100) return 'rgba(75, 192, 192, 0.6)'; // Meta - Green
+                    if (percentage >= 80) return 'rgba(54, 162, 235, 0.6)';  // Próxima - Blue
+                    return 'rgba(201, 203, 207, 0.6)'; // Em Progresso - Gray
+                }),
+                borderColor: lojasWithMetas.map(item => {
+                    if (!item.hasMeta && item.hasMeta !== undefined) {
+                        return 'rgba(201, 203, 207, 0.8)'; // No meta - Gray border
+                    }
+                    const percentage = item.target > 0 ? (item.achieved / item.target) * 100 : 0;
+                    if (percentage >= 169) return 'rgba(255, 99, 132, 1)';
+                    if (percentage >= 130) return 'rgba(255, 205, 86, 1)';
+                    if (percentage >= 100) return 'rgba(75, 192, 192, 1)';
+                    if (percentage >= 80) return 'rgba(54, 162, 235, 1)';
+                    return 'rgba(201, 203, 207, 1)';
+                }),
                 borderWidth: 1
             }
         ]

@@ -450,12 +450,18 @@ export default function MetaModal({ isOpen, onClose, metaId, meta, onSave }) {
     };
 
     // Handle saving new campanha
-    const handleSaveCampanha = () => {
-        // Refresh campanhas list
-        refetchCampanhas();
-        setIsCampanhaModalOpen(false);
-        // Show success message
-        toast.success('Campanha criada com sucesso! Agora você pode selecioná-la na lista.');
+    const handleSaveCampanha = async () => {
+        try {
+            // Refresh campanhas list
+            await refetchCampanhas();
+            setIsCampanhaModalOpen(false);
+            // Show success message
+            toast.success('Campanha criada com sucesso! Agora você pode selecioná-la na lista.');
+        } catch (error) {
+            console.error('Error refreshing campanhas:', error);
+            setIsCampanhaModalOpen(false);
+            toast.success('Campanha criada com sucesso!');
+        }
     };
 
     const validateForm = () => {

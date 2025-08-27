@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useMemo, useEffect } from 'react';
-import { FaPlus, FaChartLine, FaCalendarAlt, FaTrophy, FaCheck, FaTable, FaFire } from 'react-icons/fa';
+import { FaPlus, FaChartLine, FaCalendarAlt, FaTrophy, FaCheck, FaTable, FaFire, FaSearch } from 'react-icons/fa';
 import Loading from '../../components/Loading';
 import MetaModal from '../../components/modal/MetaModal';
 import { useMetas } from '../../hooks/useMetas';
@@ -10,6 +10,7 @@ import { toast } from 'react-toastify';
 import { formatCurrency } from '../../utils/formattDateCurrency';
 import AdvancedExportButtons from '../../components/export/AdvancedExportButtons';
 import EnhancedDataTable from '../../components/common/EnhancedDataTable';
+import { useVerificationMeta } from '../../hooks/useVerificationMeta.jsx';
 
 // Utility function for responsive text sizing
 const getResponsiveTextClass = (value, baseSize = 'text-2xl') => {
@@ -71,6 +72,9 @@ export default function MetaPage() {
 
     // Use the usePermissions hook which handles both admin status and specific capabilities
     const { checkPermission } = usePermissions();
+
+    // Use the verification hook
+    const { verifyMeta, isVerifying } = useVerificationMeta(refetchMetas);
 
     // Local state for modals
     const [isModalOpen, setIsModalOpen] = useState(false);
@@ -240,6 +244,20 @@ export default function MetaPage() {
         refetchMetas();
         setIsModalOpen(false);
     }, [refetchMetas]);
+
+    // Handle meta verification
+    const handleVerifyMeta = useCallback(async (meta) => {
+        if (!checkPermission(['ADMIN'])) {
+            toast.warning('Você não tem permissão para verificar metas');
+            return;
+        }
+
+        try {
+            await verifyMeta(meta.id);
+        } catch (error) {
+            console.error('Error verifying meta:', error);
+        }
+    }, [checkPermission, verifyMeta]);
 
     // Calculate progress percentage for a meta
     const calculateProgress = useCallback((meta) => {
@@ -747,7 +765,24 @@ export default function MetaPage() {
 
                             canDelete: () => checkPermission(['ADMIN', 'DELETE_META']),
                             onDelete: openDeleteModal,
-                            deleteLabel: 'Excluir'
+                            deleteLabel: 'Excluir',
+
+                            customActions: (meta) => (
+                                checkPermission(['ADMIN']) && (
+                                    <button
+                                        className="btn btn-xs btn-error btn-soft"
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            handleVerifyMeta(meta);
+                                        }}
+                                        disabled={isVerifying}
+                                        title="Verificar valor realizado da meta"
+                                    >
+                                        <FaSearch size={10} />
+                                        {isVerifying ? 'Verificando...' : 'Verificar'}
+                                    </button>
+                                )
+                            )
                         }}
                     />
 

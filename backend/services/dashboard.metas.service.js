@@ -11,14 +11,14 @@ export class DashboardMetasService {
      * Get meta achievement data with real calculations
      */
     static async getMetaAchievement(startDate, endDate, lojaId = null) {
-        console.log('Getting metas for period:', { startDate, endDate, lojaId });
+        // console.log('Getting metas for period:', { startDate, endDate, lojaId });
         
         // Ensure connection
         await prisma.$connect();
         
         // First, let's get ALL active metas to see what we have
         const allActiveMetas = await prisma.meta.count({ where: { ativo: true } });
-        console.log('Total active metas in database:', allActiveMetas);
+        // console.log('Total active metas in database:', allActiveMetas);
         
         // Filter metas based on the selected period - STRICT FILTERING
         const selectedYear = startDate.getFullYear();
@@ -26,12 +26,7 @@ export class DashboardMetasService {
         const isYearFilter = (endDate.getFullYear() === startDate.getFullYear()) && 
                            (endDate.getMonth() - startDate.getMonth() >= 11);
         
-        console.log('Filtering metas for:', { 
-            selectedYear, 
-            selectedMonth, 
-            isYearFilter,
-            dateRange: { startDate, endDate }
-        });
+        // console.log('Filtering metas for:', { selectedYear, selectedMonth, isYearFilter });
         
         let whereClause;
         
@@ -77,7 +72,7 @@ export class DashboardMetasService {
             take: 20
         });
 
-        console.log('Metas found:', metas.length);
+        // console.log('Metas found:', metas.length);
         
         // Handle empty metas case
         if (metas.length === 0) {
@@ -125,8 +120,8 @@ export class DashboardMetasService {
             return {
                 id: meta.id,
                 name: meta.nome,
-                store: meta.lojaCampanha?.loja?.nome || 'N/A',
-                campaign: meta.lojaCampanha?.campanha?.nome || 'N/A',
+                store: meta.loja_campanha?.loja?.nome || 'N/A',
+                campaign: meta.loja_campanha?.campanha?.nome || 'N/A',
                 target: {
                     total: metaValor,
                     formatted: centsToMoneyBRL(metaValor),
@@ -154,23 +149,66 @@ export class DashboardMetasService {
             };
         });
 
+        // Get all active lojas to ensure all appear in chart
+        const allLojas = await prisma.loja.findMany({
+            where: { ativo: true },
+            select: { id: true, nome: true }
+        });
+
+        // Create chart data with all lojas (with or without meta)
+        const lojasChartData = allLojas.map(loja => {
+            const metaForLoja = formattedMetas.find(meta => meta.store === loja.nome);
+            if (metaForLoja) {
+                console.log(`DEBUG - Loja ${loja.nome} com meta:`, {
+                    target: metaForLoja.target,
+                    achieved: metaForLoja.achieved,
+                    achievementPercentage: metaForLoja.achievementPercentage
+                });
+                return {
+                    loja: loja.nome,
+                    percentage: metaForLoja.achievementPercentage,
+                    hasMeta: true,
+                    meta: metaForLoja
+                };
+            } else {
+                console.log(`DEBUG - Loja ${loja.nome} sem meta`);
+                return {
+                    loja: loja.nome,
+                    percentage: 0,
+                    hasMeta: false,
+                    meta: null
+                };
+            }
+        });
+
         // Prepare chart data
+        console.log('DEBUG - Final chart data:', {
+            lojasChartData,
+            dataArray: lojasChartData.map(item => Math.min(170, item.percentage))
+        });
+
         const chartData = {
-            labels: formattedMetas.map(meta => meta.name),
+            labels: lojasChartData.map(item => item.hasMeta ? item.loja : `${item.loja} - Sem meta`),
             datasets: [{
                 label: 'Progresso das Metas (%)',
-                data: formattedMetas.map(meta => meta.achievementPercentage),
-                backgroundColor: formattedMetas.map(meta => {
-                    if (meta.isSuperMeta) return 'rgba(147, 51, 234, 0.5)'; // Purple
-                    if (meta.isDesafio) return 'rgba(245, 158, 11, 0.5)'; // Yellow
-                    if (meta.isCompleted) return 'rgba(34, 197, 94, 0.5)'; // Green
-                    return 'rgba(59, 130, 246, 0.5)'; // Blue
+                data: lojasChartData.map(item => Math.min(170, item.percentage)),
+                backgroundColor: lojasChartData.map(item => {
+                    if (!item.hasMeta) return 'rgba(201, 203, 207, 0.3)'; // No meta - Light Gray
+                    const percentage = item.percentage;
+                    if (percentage >= 169) return 'rgba(239, 68, 68, 0.6)';   // Desafio - Red
+                    if (percentage >= 130) return 'rgba(245, 158, 11, 0.6)';  // Super Meta - Orange
+                    if (percentage >= 100) return 'rgba(34, 197, 94, 0.6)';   // Meta Atingida - Green
+                    if (percentage >= 80) return 'rgba(59, 130, 246, 0.6)';   // Próxima - Blue
+                    return 'rgba(156, 163, 175, 0.6)'; // Em Progresso - Gray
                 }),
-                borderColor: formattedMetas.map(meta => {
-                    if (meta.isSuperMeta) return 'rgb(147, 51, 234)';
-                    if (meta.isDesafio) return 'rgb(245, 158, 11)';
-                    if (meta.isCompleted) return 'rgb(34, 197, 94)';
-                    return 'rgb(59, 130, 246)';
+                borderColor: lojasChartData.map(item => {
+                    if (!item.hasMeta) return 'rgba(201, 203, 207, 0.8)'; // No meta - Gray border
+                    const percentage = item.percentage;
+                    if (percentage >= 169) return 'rgb(239, 68, 68)';   // Desafio - Red
+                    if (percentage >= 130) return 'rgb(245, 158, 11)';  // Super Meta - Orange
+                    if (percentage >= 100) return 'rgb(34, 197, 94)';   // Meta Atingida - Green
+                    if (percentage >= 80) return 'rgb(59, 130, 246)';   // Próxima - Blue
+                    return 'rgb(156, 163, 175)'; // Em Progresso - Gray
                 }),
                 borderWidth: 1
             }]

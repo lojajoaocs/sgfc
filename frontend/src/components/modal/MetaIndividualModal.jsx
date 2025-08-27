@@ -955,7 +955,10 @@ export default function MetaIndividualModal({
                     onSave={() => {
                         setIsMetaModalOpen(false);
                         toast.success('Meta criada com sucesso!');
-                        // Optionally refresh metas list here
+                        // Force parent refresh to update metas list
+                        if (typeof onSave === 'function') {
+                            onSave();
+                        }
                     }}
                 />
             )}

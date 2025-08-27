@@ -5,6 +5,7 @@ import path from 'path';
 import fs from 'fs';
 import { v4 as uuidv4 } from 'uuid';
 import { centsToMoney, stringToCentsBRL } from "../services/moneyToCents.service.js";
+import { updateMetasValorRealizadoForLoja } from "./meta.controller.js";
 
 // Helper functions for Cloudinary operations
 export const uploadToCloudinary = async (file) => {
@@ -155,6 +156,9 @@ export const createRegistroDespesaVendaCorporativa = async (req, res, next) => {
             }
         });
 
+        // Update metas valor_realizado for affected loja
+        await updateMetasValorRealizadoForLoja(loja_id, dataRegistro);
+
         return res.status(201).json(newRegistro);
     } catch (error) {
         next(error);
@@ -259,6 +263,11 @@ export const updateRegistroDespesaVendaCorporativa = async (req, res, next) => {
             }
         });
 
+        // Update metas valor_realizado for affected loja  
+        const finalLojaId = loja_id || existingRegistro.loja_id;
+        const finalData = dataRegistro || existingRegistro.data;
+        await updateMetasValorRealizadoForLoja(finalLojaId, finalData);
+
         updatedRegistro.valor = centsToMoney(updatedRegistro.valor);
         return res.status(200).json(updatedRegistro);
     } catch (error) {
@@ -293,6 +302,9 @@ export const deleteRegistroDespesaVendaCorporativa = async (req, res, next) => {
         await prisma.registro_despesa_venda_corporativa.delete({
             where: { id }
         });
+
+        // Update metas valor_realizado for affected loja
+        await updateMetasValorRealizadoForLoja(existingRegistro.loja_id, existingRegistro.data);
 
         return res.status(200).json({ message: "Registro deleted" });
     } catch (error) {

@@ -678,6 +678,18 @@ export const fetchMetas = async (loja_id, startDate, endDate) => {
 
     // Process metas data
     return metas.map(meta => {
+        console.log('DEBUG - Processing meta for admin dashboard:', {
+            id: meta.id,
+            nome: meta.nome,
+            valor_realizado: meta.valor_realizado,
+            metasIndividuais: meta.metasIndividuais?.length || 0,
+            metasIndividuaisValor: meta.metasIndividuais?.map(mi => ({
+                id: mi.id,
+                valor_realizado: mi.valor_realizado,
+                colaborador: mi.colaborador?.username
+            }))
+        });
+        
         const achievementPercentage = meta.valor > 0 ? (meta.valor_realizado / meta.valor) * 100 : 0;
         const isCompleted = meta.valor > 0 && meta.valor_realizado >= meta.valor;
 
@@ -685,8 +697,8 @@ export const fetchMetas = async (loja_id, startDate, endDate) => {
             id: meta.id,
             name: meta.nome,
             description: meta.descricao,
-            store: meta.lojaCampanha.loja.nome,
-            campaign: meta.lojaCampanha.campanha.nome,
+            store: meta.lojaCampanha?.loja?.nome || 'N/A',
+            campaign: meta.lojaCampanha?.campanha?.nome || 'N/A',
             target: meta.valor,
             achieved: meta.valor_realizado,
             achievementPercentage,
